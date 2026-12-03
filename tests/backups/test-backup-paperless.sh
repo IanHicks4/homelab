@@ -1,0 +1,512 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
+temp=$(mktemp -d)
+worker=
+cleanup() {
+    if [[ -n $worker ]]; then kill -TERM "$worker" 2>/dev/null || :; wait "$worker" || :; fi
+    rm -rf -- "$temp"
+}
+trap cleanup EXIT
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+
+export MOCK=$temp/mock
+mkdir -- "$MOCK" "$temp/bin" "$temp/local" "$temp/share"
+command -v gzip > "$MOCK/real-gzip"
+command -v cp > "$MOCK/real-cp"
+command -v mkdir > "$MOCK/real-mkdir"
+export PATH="$temp/bin:$PATH"
+export PL_APP_CONTAINER=app PL_DB_CONTAINER=db PL_BROKER_CONTAINER=broker PL_COMPOSE_PROJECT=synthetic
+export PL_SOURCE_MOUNT=$temp/local PL_SOURCE_FSTYPE=ext4 PL_SOURCE_DEVICE=/dev/synthetic
+export PL_STORAGE_ROOT=$PL_SOURCE_MOUNT/paperless
+export PL_COMPOSE_FILE=$PL_STORAGE_ROOT/compose.yaml PL_ENV_FILE=$PL_STORAGE_ROOT/.env
+export PL_STAGE_ROOT=$PL_SOURCE_MOUNT/stage PL_DOCKER_SOCKET=$PL_SOURCE_MOUNT/docker.sock
+export PL_LOCK_FILE=$PL_STAGE_ROOT/paperless.lock
+export PL_CIFS_MOUNT=$temp/share PL_CIFS_SOURCE=//synthetic/share PL_RECORD_ROOT=$temp/share/records
+export PL_DB_NAME=paperless PL_DB_USER=paperless PL_WRITERS_PAUSED=yes PL_STOPPED_BROKER_RDB_CONFIRMED=yes
+export PL_CAPTURE_BUDGET=1048576 PL_DB_BUDGET=1048576 PL_DEST_RESERVE=1048576 PL_OP_TIMEOUT=60 PL_STOP_TIMEOUT=5
+mkdir -p -- "$PL_STORAGE_ROOT"/{data,media,export,consume,postgres,valkey} "$PL_STAGE_ROOT" \
+    "$PL_RECORD_ROOT" "$PL_CIFS_MOUNT"/{archive,postgres,redis}
+printf 'prior archive\n' > "$PL_CIFS_MOUNT/archive/paperless-old.tar.gz"
+printf 'prior dump\n' > "$PL_CIFS_MOUNT/postgres/paperless-postgres-old.sql.gz"
+printf 'prior broker\n' > "$PL_CIFS_MOUNT/redis/paperless-redis-old.tar.gz"
+printf 'services: {}\n' > "$PL_COMPOSE_FILE"
+printf 'TEST_ONLY=synthetic-confidential-value\n' > "$PL_ENV_FILE"
+printf 'synthetic SQLite-free PostgreSQL storage\n' > "$PL_STORAGE_ROOT/postgres/raw"
+printf 'VALKEY080fixture RDB payload\n' > "$PL_STORAGE_ROOT/valkey/dump.rdb"
+printf 'synthetic index\n' > "$PL_STORAGE_ROOT/data/index"
+printf 'synthetic document\n' > "$PL_STORAGE_ROOT/media/private-fixture.pdf"
+printf 'synthetic export\n' > "$PL_STORAGE_ROOT/export/export.txt"
+printf 'synthetic pending input\n' > "$PL_STORAGE_ROOT/consume/input.pdf"
+chmod 0400 -- "$PL_ENV_FILE"
+chmod 0640 -- "$PL_STORAGE_ROOT/media/private-fixture.pdf" "$PL_STORAGE_ROOT/valkey/dump.rdb"
+chmod 0750 -- "$PL_STORAGE_ROOT/media" "$PL_STORAGE_ROOT/valkey"
+
+python3 -I - "$PL_DOCKER_SOCKET" <<'PY'
+import socket, sys
+with socket.socket(socket.AF_UNIX) as endpoint:
+    endpoint.bind(sys.argv[1])
+PY
+
+cat > "$MOCK/hold.py" <<'PY'
+import fcntl
+import os
+import pathlib
+import signal
+
+root = pathlib.Path(os.environ["MOCK"])
+stage = pathlib.Path(os.environ["PL_STAGE_ROOT"])
+rfd, wfd = os.pipe()
+child = os.fork()
+
+def verify_and_exit(marker):
+    with open(os.environ["PL_LOCK_FILE"]) as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if any(stage.glob(".paperless-*")) and (root / "broker").read_text().startswith("exited"):
+                (root / marker).touch()
+                os._exit(0)
+    os._exit(90)
+
+if child == 0:
+    os.close(rfd)
+    def stop_child(_signal, _frame):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        verify_and_exit("child-stopped")
+    signal.signal(signal.SIGTERM, stop_child)
+    signal.alarm(20)
+    os.write(wfd, b"1")
+    os.close(wfd)
+else:
+    os.close(wfd)
+    def stop_parent(_signal, _frame):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        if os.waitpid(child, 0)[1] != 0:
+            os._exit(90)
+        verify_and_exit("export-stopped")
+    signal.signal(signal.SIGTERM, stop_parent)
+    signal.alarm(20)
+    if os.read(rfd, 1) != b"1":
+        os._exit(90)
+    os.close(rfd)
+    (root / "actors").write_text(f"{os.getpid()} {child}\n")
+    (root / "ready").touch()
+while True:
+    signal.pause()
+PY
+
+cat > "$temp/bin/docker" <<'PY'
+#!/usr/bin/env python3
+import json
+import os
+import pathlib
+import signal
+import sys
+
+root = pathlib.Path(os.environ["MOCK"])
+storage = pathlib.Path(os.environ["PL_STORAGE_ROOT"])
+mode = (root / "mode").read_text().strip()
+args = sys.argv[1:]
+if args[:2] != ["--host", "unix://" + os.environ["PL_DOCKER_SOCKET"]]:
+    sys.exit(90)
+args = args[2:]
+roles = {"app": 1, "db": 2, "broker": 3}
+running = "running true false false 0 false\n"
+exited = "exited false false false 0 false\n"
+
+def event(text):
+    with (root / "actions").open("a") as out:
+        print(text, file=out)
+
+def role_of(value):
+    for role, number in roles.items():
+        if value in (role, f"{number:064d}"):
+            return role
+    sys.exit(90)
+
+if args[0] == "inspect":
+    role = role_of(args[-1])
+    fmt = args[4]
+    if fmt.startswith('{"id"'):
+        source = {
+            "app": {f"/usr/src/paperless/{name}": name for name in ("data", "media", "export", "consume")},
+            "broker": {"/data": "valkey"},
+            "db": {"/var/lib/postgresql": "postgres"},
+        }[role]
+        mounts = [dict(Type="bind", RW=True, Destination=dest, Source=str(storage / name))
+                  for dest, name in source.items()]
+        if mode == "wrong_bind" and role == "app":
+            mounts[0]["Source"] += "/wrong"
+        image_refs = {"app": "synthetic/paperless:test", "db": "postgres:18",
+                      "broker": "docker.io/valkey/valkey:9-alpine"}
+        print(json.dumps(dict(id=f"{roles[role]:064d}", image_id=f"sha256:{roles[role]:064d}",
+                              image_ref=image_refs[role], project="synthetic",
+                              service="paperless-ngx" if role == "app" else role, mounts=mounts,
+                              networks={"default": {"Aliases": [role, "paperless-ngx"]}})))
+    elif fmt.startswith("{{range"):
+        if mode == "external_config":
+            print("unsupported")
+        else:
+            print("PAPERLESS_DBENGINE\nPAPERLESS_DBHOST\nPAPERLESS_DBNAME\nPAPERLESS_DBUSER\nPAPERLESS_REDIS")
+    else:
+        print((root / role).read_text(), end="")
+elif args[:2] == ["image", "inspect"]:
+    print("synthetic/image@sha256:" + "b" * 64)
+elif args[0] == "stop":
+    role = role_of(args[-1])
+    if role == "db":
+        sys.exit(90)
+    event("stop-" + role)
+    if mode == "stop_" + role + "_failed":
+        sys.exit(1)
+    if mode == "forced_stop" and role == "app":
+        (root / role).write_text("exited false false false 137 true\n")
+    else:
+        (root / role).write_text(exited)
+elif args[0] == "start":
+    role = role_of(args[-1])
+    if role == "db":
+        sys.exit(90)
+    event("start-" + role)
+    if role == "app" and (root / "broker").read_text() != running:
+        sys.exit(90)
+    if mode == "interrupt_recovery" and role == "broker":
+        marker, = pathlib.Path(os.environ["PL_STAGE_ROOT"]).glob(".control-*/worker")
+        os.kill(int(marker.read_text()), signal.SIGTERM)
+        event("recovery-signal")
+    if mode == role + "_restart_failed" or (mode == "combined_failure" and role == "broker"):
+        print("synthetic-confidential-value private-fixture.pdf", file=sys.stderr)
+        sys.exit(1)
+    if mode == "broker_no_running_state" and role == "broker":
+        sys.exit(0)
+    (root / role).write_text(running)
+elif args[0] == "exec":
+    role = role_of(args[1])
+    if (root / role).read_text() != running:
+        sys.exit(90)
+    if args[2:4] == ["pg_dump", "--version"]:
+        print("pg_dump (PostgreSQL) 18.1")
+    elif args[2:4] == ["valkey-cli", "--raw"]:
+        cmd = args[4]
+        if cmd == "INFO":
+            print("valkey_version:9.0.2")
+        elif cmd == "CONFIG":
+            print("dir\n/data\ndbfilename\ndump.rdb\nsave\n3600 1\nappendonly")
+            print("yes" if mode == "aof" else "no")
+        elif cmd == "SAVE":
+            if (root / "app").read_text() != exited:
+                sys.exit(90)
+            event("broker-save")
+            if mode == "missing_rdb":
+                (storage / "valkey/dump.rdb").unlink()
+            print("OK")
+        elif cmd == "PING":
+            print("PONG")
+        else:
+            sys.exit(90)
+    elif "psql" in args:
+        if mode == "db_unavailable":
+            sys.exit(1)
+        if "SELECT 1;" in args:
+            print("1")
+        else:
+            print("180001\nplpgsql=1.0")
+    elif "pg_dump" in args:
+        event("database-export")
+        if (root / "app").read_text() != exited or (root / "broker").read_text() != exited:
+            sys.exit(90)
+        if mode == "interrupt_capture":
+            os.execv(sys.executable, [sys.executable, str(root / "hold.py")])
+        if mode not in ("empty_database",):
+            print("-- synthetic SQL with no actual Paperless data")
+        if mode in ("capture_failed", "combined_failure"):
+            print("synthetic-confidential-value private-fixture.pdf", file=sys.stderr)
+            sys.exit(1)
+    else:
+        sys.exit(90)
+else:
+    sys.exit(90)
+PY
+
+cat > "$temp/bin/mountpoint" <<'SH'
+#!/usr/bin/env bash
+set -eu
+mode=$(<"$MOCK/mode")
+case ${*: -1} in
+    "$PL_SOURCE_MOUNT") [[ $mode != missing_source ]] || exit 32 ;;
+    "$PL_CIFS_MOUNT")
+        [[ $mode != destination_missing ]] || exit 32
+        if [[ $mode == destination_disappeared ]] && grep -qx start-app "$MOCK/actions"; then exit 32; fi
+        ;;
+    *) exit 90 ;;
+esac
+SH
+
+cat > "$temp/bin/findmnt" <<'SH'
+#!/usr/bin/env bash
+set -eu
+mode=$(<"$MOCK/mode")
+if [[ $* == *--list* ]]; then
+    printf '%s\n' "$PL_SOURCE_MOUNT" "$PL_CIFS_MOUNT"
+    if [[ $mode == nested_mount ]]; then printf '%s/media/nested\n' "$PL_STORAGE_ROOT"; fi
+    exit 0
+fi
+case $3 in
+    "$PL_SOURCE_MOUNT"|"$PL_SOURCE_MOUNT/"*) root=$PL_SOURCE_MOUNT; type=ext4; source=/dev/synthetic ;;
+    "$PL_CIFS_MOUNT"|"$PL_CIFS_MOUNT/"*) root=$PL_CIFS_MOUNT; type=cifs; source=//synthetic/share ;;
+    *) exit 90 ;;
+esac
+if [[ $root == "$PL_CIFS_MOUNT" && $mode == destination_wrong ]]; then source=//synthetic/wrong; fi
+case ${*: -1} in
+    TARGET) printf '%s\n' "$root" ;;
+    FSTYPE,SOURCE) printf '%s %s\n' "$type" "$source" ;;
+    *) exit 90 ;;
+esac
+SH
+
+cat > "$temp/bin/gzip" <<'SH'
+#!/usr/bin/env bash
+set -eu
+if [[ $(<"$MOCK/mode") == corrupt_database && ${1-} == -c && ${*: -1} == */database.sql ]]; then
+    printf 'corrupt gzip fixture\n'
+    exit 0
+fi
+exec "$(<"$MOCK/real-gzip")" "$@"
+SH
+
+cat > "$temp/bin/df" <<'SH'
+#!/usr/bin/env bash
+set -eu
+printf 'Avail\n'
+if [[ $(<"$MOCK/mode") == low_capacity ]]; then printf '1\n'; else printf '1000000000\n'; fi
+SH
+
+cat > "$temp/bin/cp" <<'SH'
+#!/usr/bin/env bash
+set -eu
+target=${*: -1}
+if [[ $target == "$PL_RECORD_ROOT/"* ]]; then
+    printf 'remote-transfer\n' >> "$MOCK/actions"
+    if grep -qx stop-app "$MOCK/actions"; then
+        [[ $(<"$MOCK/app") == 'running true false false 0 false' ]] || exit 90
+    fi
+    if grep -qx stop-broker "$MOCK/actions"; then
+        [[ $(<"$MOCK/broker") == 'running true false false 0 false' ]] || exit 90
+    fi
+fi
+"$(<"$MOCK/real-cp")" "$@"
+if [[ $target == "$PL_RECORD_ROOT/"* && $(<"$MOCK/mode") == partial_transfer ]]; then
+    rm -- "${target%/}/broker.tar.gz"
+fi
+SH
+
+cat > "$temp/bin/mkdir" <<'SH'
+#!/usr/bin/env bash
+set -eu
+if [[ ${*: -1} == */.complete && $(<"$MOCK/mode") == marker_failed ]]; then exit 1; fi
+exec "$(<"$MOCK/real-mkdir")" "$@"
+SH
+chmod +x -- "$temp/bin/"*
+
+running='running true false false 0 false'
+exited='exited false false false 0 false'
+reset() {
+    printf '%s\n' "$1" > "$MOCK/mode"
+    printf '%s\n' "${2:-$running}" > "$MOCK/app"
+    printf '%s\n' "${3:-$running}" > "$MOCK/broker"
+    printf '%s\n' "${4:-$running}" > "$MOCK/db"
+    : > "$MOCK/actions"
+    : > "$MOCK/log"
+    rm -f -- "$MOCK/"{ready,actors,child-stopped,export-stopped}
+}
+clean_run() {
+    if grep -Eq 'private-fixture.pdf|synthetic-confidential-value' "$MOCK/log"; then fail 'sensitive fixture leaked'; fi
+    [[ -z $(find "$PL_STAGE_ROOT" -mindepth 1 ! -name paperless.lock -print) ]] || fail 'local staging leaked'
+    [[ -z $(find "$PL_RECORD_ROOT" -maxdepth 1 -name '.stage-*' -print) ]] || fail 'remote staging leaked'
+}
+run_status() {
+    local actual=0
+    bash "$repo/scripts/backups/backup-paperless.sh" > "$MOCK/log" 2>&1 || actual=$?
+    [[ $actual == "$1" ]] || fail "$(<"$MOCK/mode"): expected $1, got $actual"
+    clean_run
+}
+has() { grep -qx -- "$1" "$MOCK/actions" || fail "missing action $1"; }
+missing() { if grep -qx -- "$1" "$MOCK/actions"; then fail "unexpected action $1"; fi; }
+reported() { grep -q -- "$1" "$MOCK/log" || fail "missing outcome $1"; }
+no_success() { if grep -q 'outcome=validated' "$MOCK/log"; then fail 'false validated outcome'; fi; }
+complete_count() {
+    local actual
+    actual=$(find "$PL_RECORD_ROOT" -type d -name .complete -printf x | wc -c)
+    [[ $actual == "$1" ]] || fail "expected $1 completed recovery sets, got $actual"
+}
+
+for case_status in destination_missing:75 destination_wrong:64 missing_source:64 nested_mount:64 wrong_bind:64 external_config:64 aof:64 db_unavailable:64 low_capacity:74; do
+    reset "${case_status%:*}"
+    run_status "${case_status#*:}"
+    missing stop-app
+    missing stop-broker
+    missing database-export
+done
+reset ok 'paused true true false 0 false'
+run_status 64
+missing stop-app
+reset ok "$running" "$running" "$exited"
+run_status 64
+missing stop-app
+reset ok
+ln -s -- "$temp" "$PL_STORAGE_ROOT/data/redirect"
+run_status 64
+rm -- "$PL_STORAGE_ROOT/data/redirect"
+missing stop-app
+chmod 644 -- "$PL_ENV_FILE"
+run_status 64
+chmod 400 -- "$PL_ENV_FILE"
+missing stop-app
+(
+    flock -x 9
+    run_status 73
+) 9>>"$PL_LOCK_FILE"
+missing stop-app
+complete_count 0
+printf 'PASS: fail-closed preflight, explicit persistence and advisory locking\n'
+
+reset ok
+run_status 0
+reported 'outcome=validated'
+[[ $(<"$MOCK/actions") == $'stop-app\nbroker-save\nstop-broker\ndatabase-export\nstart-broker\nstart-app\nremote-transfer' ]] ||
+    fail 'backup and recovery operation order was unsafe'
+complete_count 1
+set_dir=$(find "$PL_RECORD_ROOT" -type d -name .complete -printf '%h\n')
+# shellcheck source=scripts/backups/lib/backup-common.sh
+source "$repo/scripts/backups/lib/backup-common.sh"
+backup_verify_manifest "$set_dir" application.tar.gz database.sql.gz broker.tar.gz capture.json ||
+    fail 'manifest verification failed'
+mkdir -- "$temp/restore"
+tar --same-permissions --numeric-owner -xzf "$set_dir/application.tar.gz" -C "$temp/restore"
+tar --same-permissions --numeric-owner -xzf "$set_dir/broker.tar.gz" -C "$temp/restore"
+for path in .env compose.yaml data/index media/private-fixture.pdf export/export.txt consume/input.pdf valkey/dump.rdb; do
+    cmp -s -- "$PL_STORAGE_ROOT/$path" "$temp/restore/$path" || fail 'recovered content differs'
+    [[ $(stat -c '%a:%u:%g' -- "$PL_STORAGE_ROOT/$path") == $(stat -c '%a:%u:%g' -- "$temp/restore/$path") ]] ||
+        fail 'recovered file metadata differs'
+done
+for path in data media export consume valkey; do
+    [[ $(stat -c '%a:%u:%g' -- "$PL_STORAGE_ROOT/$path") == $(stat -c '%a:%u:%g' -- "$temp/restore/$path") ]] ||
+        fail 'recovered directory metadata differs'
+done
+[[ ! -e $temp/restore/postgres ]] || fail 'raw PostgreSQL storage captured'
+gzip -dc -- "$set_dir/database.sql.gz" | grep -q 'synthetic SQL' || fail 'dump not recoverable'
+python3 -I - "$set_dir/capture.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    capture = json.load(file)
+assert capture["postgres_server_version_num"] == 180001
+assert capture["capture_started_at_utc"] <= capture["database_captured_at_utc"] <= capture["capture_ended_at_utc"]
+assert set(capture["images"]) == {"app", "db", "broker"}
+assert all(image["repo_digest"] for image in capture["images"].values())
+PY
+reported 'event=published'
+printf 'PASS: quiesced SQL and RDB order, numeric metadata and complete synthetic extraction\n'
+
+reset ok "$exited" "$exited"
+run_status 0
+missing start-app
+missing start-broker
+missing broker-save
+complete_count 2
+reset ok "$exited" "$running"
+run_status 0
+missing start-app
+has start-broker
+complete_count 3
+for test in stop_app_failed stop_broker_failed forced_stop; do
+    reset "$test"
+    run_status 74
+    missing database-export
+    no_success
+    [[ $(<"$MOCK/app") == "$running" && $(<"$MOCK/broker") == "$running" ]] || fail 'stop failure left service down'
+done
+for test in empty_database corrupt_database missing_rdb capture_failed; do
+    reset "$test"
+    run_status 74
+    has start-broker
+    has start-app
+    missing remote-transfer
+    no_success
+    if [[ $test == missing_rdb ]]; then printf 'VALKEY080fixture RDB payload\n' > "$PL_STORAGE_ROOT/valkey/dump.rdb"; fi
+done
+for test in broker_restart_failed broker_no_running_state; do
+    reset "$test"
+    run_status 70
+    reported 'job=paperless-broker outcome=service_recovery_failed'
+    reported 'job=paperless-app outcome=service_recovery_failed'
+    missing start-app
+    no_success
+done
+reset app_restart_failed
+run_status 70
+has start-broker
+has start-app
+reported 'job=paperless-app outcome=service_recovery_failed'
+no_success
+reset combined_failure
+run_status 74
+reported 'job=paperless-broker outcome=service_recovery_failed'
+reported 'job=paperless outcome=backup_failed'
+missing start-app
+no_success
+printf 'PASS: stopped-state preservation and stop, capture and dependency recovery failures\n'
+
+reset interrupt_recovery
+run_status 143
+has recovery-signal
+has start-app
+missing remote-transfer
+no_success
+[[ $(<"$MOCK/app") == "$running" && $(<"$MOCK/broker") == "$running" ]] || fail 'signal bypassed recovery'
+reset interrupt_capture
+bash "$repo/scripts/backups/backup-paperless.sh" > "$MOCK/log" 2>&1 &
+worker=$!
+for ((attempt=0; attempt<250; attempt++)); do
+    [[ ! -e $MOCK/ready ]] || break
+    sleep 0.02
+done
+[[ -e $MOCK/ready ]] || fail 'database capture did not reach readiness marker'
+read -r export_pid child_pid < "$MOCK/actors"
+kill -TERM "$worker"
+for ((attempt=0; attempt<250; attempt++)); do
+    kill -0 "$worker" 2>/dev/null || break
+    sleep 0.02
+done
+if kill -0 "$worker" 2>/dev/null; then fail 'capture did not cancel promptly'; fi
+status=0
+wait "$worker" || status=$?
+worker=
+[[ $status == 143 && -e $MOCK/export-stopped && -e $MOCK/child-stopped ]] ||
+    fail 'termination did not precede service recovery, cleanup or lock release'
+for pid in "$export_pid" "$child_pid"; do
+    if kill -0 "$pid" 2>/dev/null; then fail 'capture left a live child'; fi
+done
+has start-broker
+has start-app
+missing remote-transfer
+no_success
+clean_run
+flock -n "$PL_LOCK_FILE" true || fail 'lock unavailable after interrupted capture'
+printf 'PASS: interruption during capture and recovery, process termination and lock handoff\n'
+
+for test in destination_disappeared partial_transfer marker_failed; do
+    reset "$test"
+    run_status 74
+    no_success
+    complete_count 3
+done
+[[ $(<"$PL_CIFS_MOUNT/archive/paperless-old.tar.gz") == 'prior archive' &&
+   $(<"$PL_CIFS_MOUNT/postgres/paperless-postgres-old.sql.gz") == 'prior dump' &&
+   $(<"$PL_CIFS_MOUNT/redis/paperless-redis-old.tar.gz") == 'prior broker' &&
+   -d $set_dir/.complete ]] || fail 'previous recovery points changed'
+backup_verify_manifest "$set_dir" application.tar.gz database.sql.gz broker.tar.gz capture.json ||
+    fail 'previous set did not survive'
+printf 'PASS: failed CIFS and partial publication preserve completed and legacy recovery points\n'
