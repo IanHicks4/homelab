@@ -1,0 +1,432 @@
+rule_files:
+- ../../configs/monitoring/backup-status-candidates.rules.yml
+evaluation_interval: 1h
+tests:
+- name: healthy collector with all workloads pending rollout
+  interval: 1h
+  input_series:
+  - series: up{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x50
+  - series: homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}
+    values: 180000+0x50
+  - series: homelab_backup_v2_collector_healthy{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x50
+  - series: node_textfile_scrape_error{job="node",instance="host.docker.internal:9100"}
+    values: 0+0x50
+  - series: node_filesystem_avail_bytes{job="node",instance="host.docker.internal:9100",mountpoint="/",fstype="ext4"}
+    values: 107374182400+0x50
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 0+0x50
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x50
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 0+0x50
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: -1+0x50
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="vaultwarden",operation="backup"}
+    values: 0+0x50
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: -1+0x50
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 0+0x50
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 0+0x50
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x50
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 0+0x50
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: -1+0x50
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="immich",operation="backup"}
+    values: 0+0x50
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: -1+0x50
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 0+0x50
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: 0+0x50
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: 1+0x50
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: 0+0x50
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: -1+0x50
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="paperless",operation="backup"}
+    values: 0+0x50
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: -1+0x50
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: 0+0x50
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 0+0x50
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x50
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 0+0x50
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: -1+0x50
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="restic",operation="backup"}
+    values: 0+0x50
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: -1+0x50
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 0+0x50
+  promql_expr_test:
+  - expr: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="paperless"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="paperless"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_missing",severity="critical",service="vaultwarden"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_missing",severity="critical",service="vaultwarden"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="warning",service="immich"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="warning",service="immich"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="structural_overdue",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="structural_overdue",severity="warning"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="warning"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="ssd_series_missing",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="ssd_series_missing",severity="warning"}
+      value: 0
+- name: warning, critical, intermittent destination, missing one series and overdue checks
+  interval: 1h
+  input_series:
+  - series: up{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x200
+  - series: homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}
+    values: 720000+0x200
+  - series: homelab_backup_v2_collector_healthy{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x200
+  - series: node_textfile_scrape_error{job="node",instance="host.docker.internal:9100"}
+    values: 0+0x200
+  - series: node_filesystem_avail_bytes{job="node",instance="host.docker.internal:9100",mountpoint="/",fstype="ext4"}
+    values: 26843545600+0x200
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x200
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x200
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x200
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 702000+0x200
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="vaultwarden",operation="backup"}
+    values: 4+0x200
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: -1+0x200
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 0+0x200
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x200
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x200
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x200
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 630000+0x200
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="immich",operation="backup"}
+    values: 3+0x200
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: -1+0x200
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 2+0x200
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: 1+0x200
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: 1+0x200
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: 0+0x200
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="paperless",operation="backup"}
+    values: 7+0x200
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: -1+0x200
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: 0+0x200
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x200
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x200
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x200
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 540000+0x200
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="restic",operation="backup"}
+    values: 2+0x200
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: -1+0x200
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x200
+  - series: homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}
+    values: 1000+0x200
+  - series: homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}
+    values: -1+0x200
+  - series: homelab_backup_v2_check_result{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}
+    values: 2+0x200
+  promql_expr_test:
+  - expr: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="warning",service="vaultwarden"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="warning",service="vaultwarden"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="backup_failed",severity="warning",service="vaultwarden"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="backup_failed",severity="warning",service="vaultwarden"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="backup_failed",severity="warning",service="immich"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="backup_failed",severity="warning",service="immich"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="immich"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="immich"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="warning",service="immich"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="warning",service="immich"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_not_present",severity="warning",service="immich"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_not_present",severity="warning",service="immich"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_missing",severity="critical",service="paperless"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_missing",severity="critical",service="paperless"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="paperless"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="paperless"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="paperless"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="paperless"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="immich"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="immich"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="restic"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="restic"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="structural_overdue",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="structural_overdue",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="full_data_overdue",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="full_data_overdue",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_failed",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="restic_maintenance_failed",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="critical"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="critical"}
+      value: 0
+- name: service recovery failure with valid capture, plus low SSD
+  interval: 1h
+  input_series:
+  - series: up{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x50
+  - series: homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}
+    values: 180000+0x50
+  - series: homelab_backup_v2_collector_healthy{job="node",instance="host.docker.internal:9100"}
+    values: 0+0x50
+  - series: node_textfile_scrape_error{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x50
+  - series: node_filesystem_avail_bytes{job="node",instance="host.docker.internal:9100",mountpoint="/",fstype="ext4"}
+    values: 20401094656+0x50
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x50
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x50
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x50
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 179000+0x50
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="vaultwarden",operation="backup"}
+    values: 3+0x50
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x50
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x50
+  promql_expr_test:
+  - expr: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="service_recovery_failed",severity="critical",service="vaultwarden"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="service_recovery_failed",severity="critical",service="vaultwarden"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="backup_failed",severity="warning",service="vaultwarden"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="backup_failed",severity="warning",service="vaultwarden"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="recovery_missing",severity="critical",service="vaultwarden"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_missing",severity="critical",service="vaultwarden"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="textfile_scrape_error",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="textfile_scrape_error",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="warning"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="critical"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="critical"}
+      value: 1
+- name: stale collector on reachable target
+  interval: 1h
+  input_series:
+  - series: up{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x50
+  - series: homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}
+    values: 170000+0x50
+  - series: homelab_backup_v2_collector_healthy{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x50
+  - series: node_textfile_scrape_error{job="node",instance="host.docker.internal:9100"}
+    values: 0+0x50
+  promql_expr_test:
+  - expr: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="immich"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="immich"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="ssd_series_missing",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="ssd_series_missing",severity="warning"}
+      value: 1
+- name: completely missing collector on reachable target
+  interval: 1h
+  input_series:
+  - series: up{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x50
+  - series: node_textfile_scrape_error{job="node",instance="host.docker.internal:9100"}
+    values: 0+0x50
+  promql_expr_test:
+  - expr: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="immich"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="immich"}
+      value: 0
+- name: absent scrape target with an unrelated node still up
+  interval: 1h
+  input_series:
+  - series: up{job="pihole-lxc",instance="synthetic:9100"}
+    values: 1+0x50
+  promql_expr_test:
+  - expr: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing_stale_or_invalid",severity="warning"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="immich"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_series_missing",severity="warning",service="immich"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="ssd_series_missing",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="ssd_series_missing",severity="warning"}
+      value: 0

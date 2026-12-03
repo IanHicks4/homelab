@@ -1,6 +1,6 @@
 # Homelab 2.0
 
-**Status:** Phase 0 through Phase 1.2 complete. Phases 1.3a through 1.3c.2 merged. Phase 1.3d repository implementation and mocked regression tests are ready for review.
+**Status:** Phase 0 through Phase 1.2 complete. Phases 1.3a through 1.3d merged. Phase 1.3e status reporting and alert candidates are available for repository review.
 **Discovery baseline:** 2026-12-02
 **Change class:** Repository engineering and isolated synthetic validation
 
@@ -23,6 +23,7 @@ The first implementation milestone is recovery readiness. No production configur
 | [Immich backup engineering](immich-backup-engineering.md) | Versioned capture, exact snapshot verification and deployment blockers |
 | [Paperless backup engineering](paperless-backup-engineering.md) | Quiesced capture, dependency-ordered recovery and synthetic validation |
 | [Local Restic and retention engineering](restic-backup-engineering.md) | Supplemental snapshots, permissions migration, independent checks and retention evaluation |
+| [Backup status reporting](backup-status-engineering.md) | Versioned local status, candidate textfile metrics and RPO-aligned alerts |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
@@ -36,4 +37,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49, the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) in PR #50, the [Phase 1.2 recovery policy](recovery-objectives.md) in PR #51, the [Phase 1.3a safeguards](backup-engineering.md) in PR #52, [Vaultwarden backup engineering](vaultwarden-backup-engineering.md) in PR #53, and [Immich backup engineering](immich-backup-engineering.md) in PR #54. The [Paperless integration](paperless-backup-engineering.md) merged in PR #55 after synthetic capture and recovery-set extraction tests. [Phase 1.3d](restic-backup-engineering.md) adds the local Restic backup and maintenance candidates, with real Restic lab validation pending. Phase 1.3f records the owner-accepted deployment and scheduling workstream. Application recovery, real CIFS validation, repository provisioning, monitoring compatibility, scheduling, production promotion and independent disaster destination selection remain pending.
+The architecture baseline merged in PR #49, the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) in PR #50, the [Phase 1.2 recovery policy](recovery-objectives.md) in PR #51, the [Phase 1.3a safeguards](backup-engineering.md) in PR #52, [Vaultwarden backup engineering](vaultwarden-backup-engineering.md) in PR #53, and [Immich backup engineering](immich-backup-engineering.md) in PR #54. The [Paperless integration](paperless-backup-engineering.md) merged in PR #55 after synthetic capture and recovery-set extraction tests. [Phase 1.3d](restic-backup-engineering.md) merged in PR #56 with real Restic lab validation pending. [Phase 1.3e](backup-status-engineering.md) adds candidate status metrics and alert definitions for later phased rollout. Phase 1.3f records the owner-accepted deployment and scheduling workstream. Application recovery, real CIFS validation, repository provisioning, monitoring compatibility, scheduling, production promotion and independent disaster destination selection remain pending.
