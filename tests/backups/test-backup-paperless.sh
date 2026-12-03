@@ -27,6 +27,7 @@ export PL_LOCK_FILE=$PL_STAGE_ROOT/paperless.lock
 export PL_CIFS_MOUNT=$temp/share PL_CIFS_SOURCE=//synthetic/share PL_RECORD_ROOT=$temp/share/records
 export PL_DB_NAME=paperless PL_DB_USER=paperless PL_WRITERS_PAUSED=yes PL_STOPPED_BROKER_RDB_CONFIRMED=yes
 export PL_CAPTURE_BUDGET=1048576 PL_DB_BUDGET=1048576 PL_DEST_RESERVE=1048576 PL_OP_TIMEOUT=60 PL_STOP_TIMEOUT=5
+export PL_BROKER_READY_DEADLINE=3 PL_DB_READY_DEADLINE=3 PL_READINESS_INTERVAL=1 PL_READINESS_PROBE_TIMEOUT=5
 mkdir -p -- "$PL_STORAGE_ROOT"/{data,media,export,consume,postgres,valkey} "$PL_STAGE_ROOT" \
     "$PL_RECORD_ROOT" "$PL_CIFS_MOUNT"/{archive,postgres,redis}
 printf 'prior archive\n' > "$PL_CIFS_MOUNT/archive/paperless-old.tar.gz"
@@ -35,7 +36,9 @@ printf 'prior broker\n' > "$PL_CIFS_MOUNT/redis/paperless-redis-old.tar.gz"
 printf 'services: {}\n' > "$PL_COMPOSE_FILE"
 printf 'TEST_ONLY=synthetic-confidential-value\n' > "$PL_ENV_FILE"
 printf 'synthetic SQLite-free PostgreSQL storage\n' > "$PL_STORAGE_ROOT/postgres/raw"
-printf 'VALKEY080fixture RDB payload\n' > "$PL_STORAGE_ROOT/valkey/dump.rdb"
+# A mock checker fixture only. This does not represent a loadable RDB.
+printf 'VALKEY080fixture RDB payload\n' > "$MOCK/accepted-rdb-fixture"
+cp -- "$MOCK/accepted-rdb-fixture" "$PL_STORAGE_ROOT/valkey/dump.rdb"
 printf 'synthetic index\n' > "$PL_STORAGE_ROOT/data/index"
 printf 'synthetic document\n' > "$PL_STORAGE_ROOT/media/private-fixture.pdf"
 printf 'synthetic export\n' > "$PL_STORAGE_ROOT/export/export.txt"
@@ -182,6 +185,8 @@ elif args[0] == "start":
         sys.exit(1)
     if mode == "broker_no_running_state" and role == "broker":
         sys.exit(0)
+    if mode == "bad_rdb_payload" and role == "broker":
+        (storage / "valkey/dump.rdb").write_bytes((root / "accepted-rdb-fixture").read_bytes())
     (root / role).write_text(running)
 elif args[0] == "exec":
     role = role_of(args[1])
@@ -204,6 +209,17 @@ elif args[0] == "exec":
                 (storage / "valkey/dump.rdb").unlink()
             print("OK")
         elif cmd == "PING":
+            if mode in ("broker_slow", "broker_unready", "interrupt_polling"):
+                first = not (root / "broker-probed").exists()
+                (root / "broker-probed").touch()
+                event("probe-broker")
+                if mode == "interrupt_polling" and first:
+                    marker, = pathlib.Path(os.environ["PL_STAGE_ROOT"]).glob(".control-*/worker")
+                    os.kill(int(marker.read_text()), signal.SIGTERM)
+                    event("polling-signal")
+                if mode == "broker_unready" or first:
+                    print("LOADING fixture persistence")
+                    sys.exit(0)
             print("PONG")
         else:
             sys.exit(90)
@@ -211,6 +227,12 @@ elif args[0] == "exec":
         if mode == "db_unavailable":
             sys.exit(1)
         if "SELECT 1;" in args:
+            if mode in ("db_slow", "db_unready"):
+                first = not (root / "db-probed").exists()
+                (root / "db-probed").touch()
+                event("probe-db")
+                if mode == "db_unready" or first:
+                    sys.exit(1)
             print("1")
         else:
             print("180001\nplpgsql=1.0")
@@ -309,6 +331,21 @@ set -eu
 if [[ ${*: -1} == */.complete && $(<"$MOCK/mode") == marker_failed ]]; then exit 1; fi
 exec "$(<"$MOCK/real-mkdir")" "$@"
 SH
+
+cat > "$temp/bin/valkey-check-rdb" <<'SH'
+#!/usr/bin/env bash
+set -eu
+[[ $# == 1 && $1 == "$PL_STAGE_ROOT/".paperless-*/captured.rdb && -f $1 && ! -L $1 ]] || exit 90
+for role in app broker; do
+    if grep -qx "stop-$role" "$MOCK/actions"; then
+        [[ $(<"$MOCK/$role") == 'running true false false 0 false' ]] || exit 90
+    fi
+done
+printf 'rdb-check\n' >> "$MOCK/actions"
+printf 'checker fixture diagnostic private-fixture.pdf synthetic-confidential-value\n' >&2
+[[ $(<"$MOCK/mode") != checker_failed ]] || exit 2
+cmp -s -- "$MOCK/accepted-rdb-fixture" "$1"
+SH
 chmod +x -- "$temp/bin/"*
 
 running='running true false false 0 false'
@@ -320,7 +357,7 @@ reset() {
     printf '%s\n' "${4:-$running}" > "$MOCK/db"
     : > "$MOCK/actions"
     : > "$MOCK/log"
-    rm -f -- "$MOCK/"{ready,actors,child-stopped,export-stopped}
+    rm -f -- "$MOCK/"{ready,actors,child-stopped,export-stopped,broker-probed,db-probed}
 }
 clean_run() {
     if grep -Eq 'private-fixture.pdf|synthetic-confidential-value' "$MOCK/log"; then fail 'sensitive fixture leaked'; fi
@@ -361,6 +398,22 @@ ln -s -- "$temp" "$PL_STORAGE_ROOT/data/redirect"
 run_status 64
 rm -- "$PL_STORAGE_ROOT/data/redirect"
 missing stop-app
+PL_BROKER_READY_DEADLINE=0 run_status 64
+missing stop-app
+PL_READINESS_INTERVAL=invalid run_status 64
+missing stop-app
+
+# Hide the checker even on a host where a real Valkey binary is installed.
+mkdir -- "$temp/tools"
+for tool in bash dirname python3 timeout realpath stat grep find df du head flock ps sleep awk date tar gzip \
+    sha256sum cmp wc cp mkdir mktemp mv rm rmdir; do
+    ln -s -- "$(command -v "$tool")" "$temp/tools/$tool"
+done
+mv -- "$temp/bin/valkey-check-rdb" "$MOCK/rdb-checker"
+PATH="$temp/bin:$temp/tools" run_status 64
+missing stop-app
+missing stop-broker
+mv -- "$MOCK/rdb-checker" "$temp/bin/valkey-check-rdb"
 chmod 644 -- "$PL_ENV_FILE"
 run_status 64
 chmod 400 -- "$PL_ENV_FILE"
@@ -376,7 +429,7 @@ printf 'PASS: fail-closed preflight, explicit persistence and advisory locking\n
 reset ok
 run_status 0
 reported 'outcome=validated'
-[[ $(<"$MOCK/actions") == $'stop-app\nbroker-save\nstop-broker\ndatabase-export\nstart-broker\nstart-app\nremote-transfer' ]] ||
+[[ $(<"$MOCK/actions") == $'stop-app\nbroker-save\nstop-broker\ndatabase-export\nstart-broker\nstart-app\nrdb-check\nremote-transfer' ]] ||
     fail 'backup and recovery operation order was unsafe'
 complete_count 1
 set_dir=$(find "$PL_RECORD_ROOT" -type d -name .complete -printf '%h\n')
@@ -459,6 +512,57 @@ missing start-app
 no_success
 printf 'PASS: stopped-state preservation and stop, capture and dependency recovery failures\n'
 
+for dependency in broker db; do
+    reset "${dependency}_slow"
+    run_status 0
+    [[ $(grep -cx "probe-$dependency" "$MOCK/actions") -ge 2 ]] || fail 'transient readiness was not polled'
+    [[ $(grep -cx start-broker "$MOCK/actions") == 1 && $(grep -cx start-app "$MOCK/actions") == 1 ]] ||
+        fail 'readiness restarted a service more than once'
+    reported 'outcome=validated'
+done
+complete_count 5
+for dependency in broker db; do
+    reset "${dependency}_unready"
+    PL_BROKER_READY_DEADLINE=2 PL_DB_READY_DEADLINE=2 run_status 70
+    [[ $(grep -cx "probe-$dependency" "$MOCK/actions") -ge 2 ]] || fail 'readiness deadline was not exercised'
+    [[ $(grep -cx start-broker "$MOCK/actions") == 1 ]] || fail 'failed readiness repeated a start'
+    reported "job=paperless-$dependency outcome=service_recovery_failed"
+    reported 'job=paperless-app outcome=service_recovery_failed'
+    missing start-app
+    missing rdb-check
+    no_success
+    complete_count 5
+done
+reset interrupt_polling
+run_status 143
+has polling-signal
+[[ $(grep -cx probe-broker "$MOCK/actions") -ge 2 &&
+   $(grep -cx start-broker "$MOCK/actions") == 1 ]] || fail 'signal interrupted the bounded recovery obligation'
+has start-app
+missing rdb-check
+no_success
+complete_count 5
+printf 'PASS: bounded broker and PostgreSQL polling, recovery despite interruption and no repeated starts\n'
+
+for test in bad_rdb_header bad_rdb_payload checker_failed; do
+    reset "$test"
+    case $test in
+        bad_rdb_header) printf 'INVALID00 fixture bytes\n' > "$PL_STORAGE_ROOT/valkey/dump.rdb" ;;
+        bad_rdb_payload) printf 'VALKEY080invalid partial payload\n' > "$PL_STORAGE_ROOT/valkey/dump.rdb" ;;
+    esac
+    run_status 74
+    has start-broker
+    has start-app
+    if [[ $test == bad_rdb_header ]]; then missing rdb-check; else has rdb-check; fi
+    missing remote-transfer
+    no_success
+    complete_count 5
+    backup_verify_manifest "$set_dir" application.tar.gz database.sql.gz broker.tar.gz capture.json ||
+        fail 'previous recovery set changed during RDB validation failure'
+    cp -- "$MOCK/accepted-rdb-fixture" "$PL_STORAGE_ROOT/valkey/dump.rdb"
+done
+printf 'PASS: captured RDB checker runs after recovery and rejects invalid snapshots\n'
+
 reset interrupt_recovery
 run_status 143
 has recovery-signal
@@ -501,7 +605,7 @@ for test in destination_disappeared partial_transfer marker_failed; do
     reset "$test"
     run_status 74
     no_success
-    complete_count 3
+    complete_count 5
 done
 [[ $(<"$PL_CIFS_MOUNT/archive/paperless-old.tar.gz") == 'prior archive' &&
    $(<"$PL_CIFS_MOUNT/postgres/paperless-postgres-old.sql.gz") == 'prior dump' &&

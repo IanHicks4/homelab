@@ -8,6 +8,7 @@ source "$script_dir/lib/backup-common.sh"
 
 work= work_identity= operation_pid= interrupted=0
 operation_starting=false recovering=false recovery_done=false
+rdb_checker=
 declare -A ids=() original=() pending=()
 app_paths=(compose.yaml .env data media export consume)
 artifacts=(application.tar.gz database.sql.gz broker.tar.gz capture.json)
@@ -251,14 +252,43 @@ broker_cli() {
 
 broker_ready() {
     local reply
-    reply=$(broker_cli 5 PING) && [[ $reply == PONG ]]
+    reply=$(broker_cli "$1" PING) && [[ $reply == PONG ]]
 }
 
 database_ready() {
-    local state reply
-    state=$(service_state db) && is_running "$state" &&
-        reply=$(pg_local 5 psql -XAt --set=ON_ERROR_STOP=on --command 'SELECT 1;') &&
+    local reply
+    reply=$(pg_local "$1" psql -XAt --set=ON_ERROR_STOP=on --command 'SELECT 1;') &&
         [[ $reply == 1 ]]
+}
+
+monotonic_ticks() {
+    local uptime
+    read -r uptime _ </proc/uptime || return 70
+    [[ $uptime =~ ^([0-9]+)\.([0-9]{2})$ ]] || return 70
+    printf '%s\n' "$((10#${BASH_REMATCH[1]} * 100 + 10#${BASH_REMATCH[2]}))"
+}
+
+wait_ready() {
+    local probe=$1 budget=$2 now deadline remaining ticks duration
+    now=$(monotonic_ticks) || return 70
+    deadline=$((now + budget * 100))
+    while (( now < deadline )); do
+        remaining=$((deadline - now))
+        ticks=$((PL_READINESS_PROBE_TIMEOUT * 100))
+        (( ticks <= remaining )) || ticks=$remaining
+        printf -v duration '%d.%02d' "$((ticks / 100))" "$((ticks % 100))"
+        "$probe" "$duration" && return 0
+
+        now=$(monotonic_ticks) || return 70
+        remaining=$((deadline - now))
+        (( remaining > 0 )) || break
+        ticks=$((PL_READINESS_INTERVAL * 100))
+        (( ticks <= remaining )) || ticks=$remaining
+        printf -v duration '%d.%02d' "$((ticks / 100))" "$((ticks % 100))"
+        sleep "$duration" || return 70
+        now=$(monotonic_ticks) || return 70
+    done
+    return 70
 }
 
 check_broker() {
@@ -320,23 +350,28 @@ restore_service() {
         state=$(service_state "$role") || return 70
     fi
     is_running "$state" || return 70
-    if [[ $role == broker ]]; then broker_ready || return 70; fi
-    unset 'pending[$role]'
+    if [[ $role == app ]]; then unset 'pending[app]'; fi
 }
 
 recover_services() {
     local broker_ok=true status=0
     [[ $recovery_done == false ]] || return 0
     recovering=true
-    if ! restore_service broker; then
-        backup_log paperless-broker service_recovery_failed
-        broker_ok=false
-        status=70
+    if [[ ${pending[broker]-} == yes || ${pending[app]-} == yes ]]; then
+        if restore_service broker && wait_ready broker_ready "$PL_BROKER_READY_DEADLINE"; then
+            unset 'pending[broker]'
+        else
+            backup_log paperless-broker service_recovery_failed
+            broker_ok=false
+            status=70
+        fi
     fi
     if [[ ${pending[app]-} == yes ]]; then
-        if [[ $broker_ok == false ]] ||
-            ! database_ready || ! broker_ready ||
-            ! restore_service app; then
+        if [[ $broker_ok == true ]] && ! wait_ready database_ready "$PL_DB_READY_DEADLINE"; then
+            backup_log paperless-db service_recovery_failed
+            status=70
+        fi
+        if (( status != 0 )) || ! restore_service app; then
             backup_log paperless-app service_recovery_failed
             status=70
         fi
@@ -406,8 +441,19 @@ sys.exit(bool(expected))
 PY
 }
 
+validate_captured_rdb() {
+    local captured=$work/captured.rdb
+    # Check the frozen archive member, never the possibly changed live broker file.
+    timeout --foreground --kill-after=2s "${PL_OP_TIMEOUT}s" tar -xOf "$work/broker.tar" \
+        -- valkey/dump.rdb > "$captured" 2>/dev/null || return 74
+    timeout --foreground --kill-after=2s "${PL_OP_TIMEOUT}s" "$rdb_checker" "$captured" \
+        >/dev/null 2>&1 || return 74
+    rm -- "$captured" || return 74
+}
+
 assemble_artifacts() {
     local name
+    validate_captured_rdb || return 74
     for name in application broker; do
         timeout --foreground --kill-after=2s "${PL_OP_TIMEOUT}s" gzip -c -- "$work/$name.tar" \
             > "$work/artifacts/$name.tar.gz" 2>/dev/null || return 74
@@ -573,6 +619,14 @@ interrupt_job() {
 
 check_settings() {
     local name
+    PL_BROKER_READY_DEADLINE=${PL_BROKER_READY_DEADLINE-60}
+    PL_DB_READY_DEADLINE=${PL_DB_READY_DEADLINE-30}
+    PL_READINESS_INTERVAL=${PL_READINESS_INTERVAL-2}
+    PL_READINESS_PROBE_TIMEOUT=${PL_READINESS_PROBE_TIMEOUT-5}
+    for name in PL_BROKER_READY_DEADLINE PL_DB_READY_DEADLINE PL_READINESS_INTERVAL PL_READINESS_PROBE_TIMEOUT; do
+        [[ ${!name} =~ ^[1-9][0-9]{0,3}$ ]] && (( ${!name} <= 3600 )) || return 64
+    done
+    [[ -r /proc/uptime ]] || return 64
     for name in PL_DOCKER_SOCKET PL_SOURCE_MOUNT PL_STORAGE_ROOT PL_COMPOSE_FILE PL_ENV_FILE \
         PL_STAGE_ROOT PL_LOCK_FILE PL_CIFS_MOUNT PL_RECORD_ROOT; do
         [[ ${!name-} =~ ^/[A-Za-z0-9._/-]+$ ]] || return 64
@@ -597,6 +651,8 @@ check_settings() {
         date head tar gzip sha256sum cmp wc cp mkdir mktemp mv rm rmdir; do
         command -v "$name" >/dev/null || return 64
     done
+    rdb_checker=$(command -v valkey-check-rdb) || return 64
+    [[ $rdb_checker == /* && -x $rdb_checker ]] || return 64
     canonical "$PL_DOCKER_SOCKET" &&
         backup_require_mount source "$PL_SOURCE_MOUNT" "$PL_SOURCE_FSTYPE" "$PL_SOURCE_DEVICE" &&
         on_mount "$PL_STAGE_ROOT" "$PL_SOURCE_MOUNT" && no_nested_mounts "$PL_STAGE_ROOT" || return 64
