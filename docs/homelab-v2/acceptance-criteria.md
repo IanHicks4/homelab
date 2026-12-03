@@ -1,0 +1,47 @@
+# Acceptance criteria
+
+All implementation checks below are pending. Record test date, scope, result, measured timing, evidence location, residual risk and owner approval. Do not mark a test passed solely because configuration exists in Git. Keep private evidence outside this public repository.
+
+## Recovery readiness (gate before disruptive changes)
+
+- [ ] Critical backup scope includes required data, configuration, database and independent recovery credentials.
+- [ ] Current backup scripts match reviewed desired state or have documented exceptions.
+- [ ] Actual remote filesystem and required source mounts verified; failed mount, partial artifact, concurrency and restart failure tests pass.
+- [ ] Versioned critical backups resist accidental deletion propagation; independent offline/offsite copy and key recovery demonstrated or owner-approved blocking exception documented.
+- [ ] Current DNS exports and off-host guest backups exist and a recovery sample succeeds.
+- [ ] Vaultwarden and Paperless restored in isolated test environment; representative data and login validated.
+- [ ] Immich database and required originals restored/validated in safe environment; full-library recovery capability and timing established or gap explicitly accepted.
+- [ ] Backup alerts detect stale, missing and failed recovery points; restore runbooks match artifacts.
+- [ ] RPO and RTO agreed per failure scenario; one-hour target tested where applicable; unmet objective documented rather than claimed.
+
+## Network and DNS
+
+- [ ] Address allocation policy avoids conflicts with static hosts, DHCP, VPN and container networks.
+- [ ] Required LAN, remote and public flows pass; unauthorized public/private/admin paths fail.
+- [ ] Router security changes validated without losing household connectivity; rollback tested.
+- [ ] Tailnet access and subnet routing reviewed; local administration remains available if remote access fails.
+- [ ] Both DNS hosts run supported minimal systems, validate DNSSEC and resolve independently; intended records, lists and client filtering consistent.
+- [ ] Client resolution survives each single-resolver outage and both services recover on boot; monitor detects failed resolver.
+- [ ] DNS configuration changes are repeatable and independently recoverable.
+
+## Compute, applications and observation
+
+- [ ] Hypervisor backups, startup order, package status and provisioning validated; no unused service retired without dependency check.
+- [ ] Resource budget accounts for simultaneous guest operation and recovery headroom.
+- [ ] Core workloads recover from failed deployment using version-compatible rollback.
+- [ ] Media acquisition hardlinks and application data access preserved; no unnecessary cross-application write access.
+- [ ] Docker API access restricted to reviewed needs; secrets and backup contents absent from Git.
+- [ ] Mount prerequisites prevent silent writes to underlying system filesystem; health checks and controlled updates tested.
+- [ ] Independent monitoring remains reachable and alerts during controlled primary-host outage.
+- [ ] SMART health trends, capacity alerts and power-recovery plan documented.
+
+## Experimentation and operational acceptance
+
+- [ ] Virtual lab isolated by explicit firewall policy, including IPv6 where enabled; only intended egress/management flows pass.
+- [ ] Codex/CI uses isolated credentials and scoped permissions; no uncontrolled production changes.
+- [ ] Each retained workload has an owner-approved placement, service access class and recovery policy.
+- [ ] Performance and energy measurements support changes where claimed; optional optimizations deferred when benefit is unproven.
+- [ ] Final current-state inventories, ADRs, runbooks, alerts and rollback records reflect deployed evidence.
+- [ ] Owner reviews residual risks and accepts final state.
+
+Exceptions must specify scope, rationale, compensating control, review date and approval. A failed prerequisite is a stop condition for dependent changes unless the owner explicitly accepts a safe alternative.
