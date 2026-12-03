@@ -1,0 +1,46 @@
+# Findings register and implementation backlog
+
+Sanitized public-facing backlog as of 2026-12-02. Keep exact live configuration differences, security test results and recovery artifacts in private operator records. Earlier discovery identifiers are grouped below to avoid duplicate work. Priority is remediation order, not an exploitability or severity score.
+
+- P0: recovery prerequisite before disruptive changes.
+- P1: significant reliability/security or architecture improvement.
+- P2: optimization, learning or lower-risk cleanup.
+- All entries are open unless explicitly noted; evidence is observational or historical, not proof of exploitability or failure.
+
+| ID | Work item | Priority | Phase | Closure evidence |
+|---|---|---|---|---|
+| REC-01 | Reconcile critical backup scripts with Git; verify remote target, consistent recovery points, integrity, retention and restart/error handling | P0 | 1 | Reviewed diff and failure-path tests |
+| REC-02 | Verify freshness and restore critical applications; correct runbooks | P0 | 1 | Timed isolated restores with validation |
+| REC-03 | Establish independent versioned and offline/offsite protection for critical data and recovery credentials | P0 | 1 | Verified copy and key recovery test |
+| REC-04 | Export both DNS configurations and implement recurring external guest backups | P0 | 1 | Recent independent backups and test restore |
+| REC-05 | Inventory local staging/archive usage, share capacity and backup monitoring coverage | P0 | 1 | Approved retention/capacity plan, freshness alert test |
+| REC-06 | Establish recovery targets and measure outage/recovery times | P0 | 1 | Agreed objectives and documented gaps |
+| NET-01 | Reconcile address allocations, reservations and DNS responsibilities | P1 | 2 | Reviewed allocation/record inventory and conflict-free rollout |
+| NET-02 | Validate explicit private/public/admin ingress boundaries and existing direct-port dependencies | P1 | 2 | Positive and negative reachability tests |
+| NET-03 | Design least-privilege Tailnet access, preserve subnet routes and local recovery | P1 | 2 | Reviewed access matrix, lab tests and rollback |
+| NET-04 | Review router Wi-Fi security, automatic port mappings, legacy rules and DNS rebind exceptions | P1 | 2 | Owner-approved settings and compatibility tests |
+| AUT-01 | Define Git/Ansible source-of-truth and provisioning, safe drift reporting and validation | P1 | 3 | Repeatable dry run and scoped deployment |
+| DNS-01 | Rebuild primary DNS on supported OS, omit unneeded legacy packages and verify independent recursion | P1 | 4 | Both resolvers independently pass DNS/DNSSEC tests |
+| DNS-02 | Automate shared records/filter policies and validate resolver failure, recovery and startup | P1 | 4 | Parity and client failover results |
+| CMP-01 | Review hypervisor package lifecycle, unused services, snapshots and boot order | P1 | 5 | Verified supported baseline and recoverable guest startup |
+| CMP-02 | Standardize guest provisioning, firewall assignment and lifecycle | P1 | 5 | Golden image/cloud-init test and documented templates |
+| OBS-01 | Separate monitoring/alerts from primary app failure domain | P1 | 6 | Controlled outage detection and independent access |
+| APP-01 | Review container socket permissions, network membership and filesystem scope | P1 | 7 | Least-privilege tests preserving app function |
+| APP-02 | Standardize image policy, health checks, resource limits and mount prerequisites | P1 | 7 | Reviewed deployment and rollback tests |
+| APP-03 | Reconcile app/DNS/ingress inventory and retire obsolete services only with owner approval | P2 | 7 | No stale entries; required data preserved |
+| LAB-01 | Establish isolated virtual network and firewall | P1 | 8 | Demonstrated isolation and intended egress |
+| ENG-01 | Build isolated Git/CI and Codex workflow | P2 | 9 | Reviewed pipeline using non-production credentials/data |
+| ENG-02 | Evaluate GPU offload and historical resource consumption | P2 | 9 | Measured benefit and rollback, or explicit defer |
+| STO-01 | Trend SMART, schedule safe self-tests, investigate report warning and unsafe shutdown history | P1 | 1/5 | Baseline and documented test results |
+| STO-02 | Evaluate UPS and independent backup hardware before compute/network purchases | P1 | 1 | Owner-approved budget and sizing |
+| STO-03 | Track bulk-storage growth and media quality/capacity tradeoffs | P2 | 7 | Capacity alert and growth forecast |
+| DOC-01 | Reconcile operational inventories, backup scheduler and runbooks as changes are deployed | P1 | All | Updated reviewed docs reflect verified state |
+
+## Evidence and traceability
+
+- REC items consolidate DNS recovery/startup, compute backup and storage findings from discovery. [Backup drift audit](../audits/backup-script-drift-2026-08-21.md), [alerting](../alerting.md), [backup scripts](../../scripts/backups/) and [runbooks](../../runbooks/) establish historical context.
+- NET/DNS items consolidate router, DNS, Tailnet and ingress findings. Start from [Tailnet access audit](../../homelab-audits/tailscale-access-requirements/tailscale-access-requirements.md) and [service inventory](../service-inventory.md).
+- APP/CMP/OBS items consolidate application and virtualization discovery. See [repo health review](../homelab-repo-health-review.md) and [books audit](../audits/books-stack-review-2026-08-21.md).
+- Owner's December runtime diagnostics are summarized in [current state](current-state.md); no raw diagnostics are tracked.
+
+Before closing a finding, record evidence date, owner approval where required, test result, residual risk and related PR. Preserve historical notes; do not treat a repository change alone as remediation of deployed state.
