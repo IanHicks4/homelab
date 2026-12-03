@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "scheduled": {
+    "backup": false,
+    "structural": false,
+    "full_data": false,
+    "retention": false
+  },
+  "manual": {
+    "backup": false,
+    "structural": false,
+    "full_data": false,
+    "retention": false
+  },
+  "deadlines": {
+    "backup": 28800,
+    "structural": 36000,
+    "full_data": 86400,
+    "retention": 36000
+  },
+  "recovery_seconds": {
+    "backup": 180,
+    "structural": 180,
+    "full_data": 180,
+    "retention": 180
+  },
+  "env": {
+    "LR_REPOSITORY": "/srv/backups/restic",
+    "LR_REPOSITORY_MOUNT": "/REVIEW/repository_mount",
+    "LR_CREDENTIAL_FILE": "/etc/homelab/credentials/local-restic",
+    "LR_LOCK_FILE": "/var/lib/homelab/locks/local-restic.lock",
+    "LR_STAGE_ROOT": "/var/lib/homelab/backup-staging/restic",
+    "LR_SOURCE": "/srv/docker",
+    "LR_SOURCE_MOUNT": "/REVIEW/source_mount",
+    "LR_STATUS_ROOT": "/var/lib/homelab/backup-staging/restic-records",
+    "LR_REPOSITORY_DEVICE": "/dev/REVIEW",
+    "LR_SOURCE_DEVICE": "/dev/REVIEW",
+    "LR_REPOSITORY_ID": "REVIEW_AUTHENTICATED_REPOSITORY_ID",
+    "LR_SNAPSHOT_HOST": "REVIEW_SNAPSHOT_HOST",
+    "LR_MIN_FREE_BYTES": null,
+    "LR_BACKUP_SECONDS": 14400,
+    "LR_MAINTENANCE_SECONDS": 28800,
+    "LR_PROBE_SECONDS": 30
+  }
+}

@@ -120,6 +120,16 @@ tests:
     exp_samples:
     - labels: homelab_backup_v2_candidate_signal{condition="ssd_series_missing",severity="warning"}
       value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_telemetry_lost",severity="warning"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="restic_maintenance_telemetry_lost",severity="warning"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_never_succeeded",severity="warning",operation="full_data"}
+    eval_time: 50h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="restic_maintenance_never_succeeded",severity="warning",operation="full_data"}
+      value: 0
 - name: warning, critical, intermittent destination, missing one series and overdue checks
   interval: 1h
   input_series:
@@ -281,7 +291,7 @@ tests:
     eval_time: 200h
     exp_samples:
     - labels: homelab_backup_v2_candidate_signal{condition="full_data_overdue",severity="warning"}
-      value: 1
+      value: 0
   - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_failed",severity="warning"}
     eval_time: 200h
     exp_samples:
@@ -297,6 +307,16 @@ tests:
     exp_samples:
     - labels: homelab_backup_v2_candidate_signal{condition="ssd_available_space",severity="critical"}
       value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_never_succeeded",severity="warning",operation="full_data"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="restic_maintenance_never_succeeded",severity="warning",operation="full_data"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_telemetry_lost",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="restic_maintenance_telemetry_lost",severity="warning"}
+      value: 1
 - name: service recovery failure with valid capture, plus low SSD
   interval: 1h
   input_series:
@@ -1167,3 +1187,88 @@ tests:
     exp_samples:
     - labels: homelab_backup_v2_candidate_signal{condition="backup_failed",severity="warning",service="paperless"}
       value: 0
+- name: Restic overdue, never successful, failed and interrupted are distinct from missing telemetry
+  interval: 15m
+  input_series:
+  - series: up{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x800
+  - series: homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}
+    values: 720000+0x800
+  - series: homelab_backup_v2_collector_healthy{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x800
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x800
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x800
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x800
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 719990+0x800
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: -1+0x800
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x800
+  - series: homelab_backup_v2_destination_state{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 1+0x800
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="restic",operation="backup"}
+    values: 2+0x800
+  - series: homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}
+    values: 1000+0x800
+  - series: homelab_backup_v2_check_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}
+    values: 719000+0x800
+  - series: homelab_backup_v2_check_result{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}
+    values: 2+0x800
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}
+    values: 3+0x800
+  - series: homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}
+    values: -1+0x800
+  - series: homelab_backup_v2_check_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}
+    values: -1+0x800
+  - series: homelab_backup_v2_check_result{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}
+    values: 0+0x800
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}
+    values: 7+0x800
+  - series: homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="retention"}
+    values: 700000+0x800
+  - series: homelab_backup_v2_check_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="retention"}
+    values: 719000+0x800
+  - series: homelab_backup_v2_check_result{job="node",instance="host.docker.internal:9100",service="restic",operation="retention"}
+    values: 1+0x800
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="restic",operation="retention"}
+    values: 2+0x800
+  promql_expr_test:
+  - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_telemetry_lost",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="restic_maintenance_telemetry_lost",severity="warning"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="structural_overdue",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="structural_overdue",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="full_data_overdue",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="full_data_overdue",severity="warning"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_failed",severity="warning"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="restic_maintenance_failed",severity="warning"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_never_succeeded",severity="warning",operation="full_data"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="restic_maintenance_never_succeeded",severity="warning",operation="full_data"}
+      value: 1
+  - expr: homelab_backup_v2_candidate_signal{condition="restic_maintenance_never_succeeded",severity="warning",operation="structural"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="restic_maintenance_never_succeeded",severity="warning",operation="structural"}
+      value: 0
+  - expr: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="restic"}
+    eval_time: 200h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="restic"}
+      value: 1

@@ -191,14 +191,38 @@ groups:
           severity: warning
       - record: homelab_backup_v2_candidate_signal
         expr: |
-          (clamp_max((max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}) < bool 1) + ((time() - max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"})) > bool 691200), 1) or vector(0))
+          (1 - ((count(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation=~"structural|full_data|retention"}) or vector(0)) == bool 3)
+            * ((count(homelab_backup_v2_check_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation=~"structural|full_data|retention"}) or vector(0)) == bool 3)
+            * ((count(homelab_backup_v2_check_result{job="node",instance="host.docker.internal:9100",service="restic",operation=~"structural|full_data|retention"}) or vector(0)) == bool 3)
+            * ((count(homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="restic",operation=~"structural|full_data|retention"}) or vector(0)) == bool 3))
+            * scalar(homelab_backup_v2_candidate_active{service="restic"})
+            * homelab_backup_v2_candidate_target_up * homelab_backup_v2_candidate_collector_present
+        labels:
+          condition: restic_maintenance_telemetry_lost
+          severity: warning
+      - record: homelab_backup_v2_candidate_maintenance_operations
+        expr: |
+          label_replace(vector(0), "operation", "structural", "__name__", ".*")
+            or label_replace(vector(0), "operation", "full_data", "__name__", ".*")
+            or label_replace(vector(0), "operation", "retention", "__name__", ".*")
+      - record: homelab_backup_v2_candidate_signal
+        expr: |
+          ((max by (operation) (homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation=~"structural|full_data|retention"} == bool -1)
+            or on (operation) homelab_backup_v2_candidate_maintenance_operations)
+            * scalar(homelab_backup_v2_candidate_active{service="restic"}))
+        labels:
+          condition: restic_maintenance_never_succeeded
+          severity: warning
+      - record: homelab_backup_v2_candidate_signal
+        expr: |
+          (((max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}) > bool 0) * ((time() - max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"})) > bool 691200)) or vector(0))
             * scalar(homelab_backup_v2_candidate_active{service="restic"})
         labels:
           condition: structural_overdue
           severity: warning
       - record: homelab_backup_v2_candidate_signal
         expr: |
-          (clamp_max((max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}) < bool 1) + ((time() - max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"})) > bool 8640000), 1) or vector(0))
+          (((max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}) > bool 0) * ((time() - max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"})) > bool 8640000)) or vector(0))
             * scalar(homelab_backup_v2_candidate_active{service="restic"})
         labels:
           condition: full_data_overdue

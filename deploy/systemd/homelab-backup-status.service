@@ -1,0 +1,11 @@
+[Unit]
+Description=Collect Homelab candidate backup metrics
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flock --no-fork --shared --nonblock --conflict-exit-code 73 /var/lib/homelab/locks/deployment.lock /usr/bin/python3 -I /opt/homelab/current/scripts/deployment/backup-launcher.py collect
+KillMode=mixed
+TimeoutStartSec=90s
+TimeoutStopSec=60s
+UMask=0077
+SuccessExitStatus=73

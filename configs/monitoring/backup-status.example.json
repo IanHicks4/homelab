@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "probe_seconds": 3,
+  "workloads": {
+    "vaultwarden": {
+      "enabled": false,
+      "destination": null
+    },
+    "immich": {
+      "enabled": false,
+      "destination": null
+    },
+    "paperless": {
+      "enabled": false,
+      "destination": null
+    },
+    "restic": {
+      "enabled": false,
+      "destination": null
+    }
+  }
+}

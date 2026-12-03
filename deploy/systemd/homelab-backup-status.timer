@@ -1,0 +1,11 @@
+[Unit]
+Description=Collect Homelab candidate backup metrics every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:02/15:00 UTC
+AccuracySec=15s
+Persistent=false
+Unit=homelab-backup-status.service
+
+[Install]
+WantedBy=timers.target

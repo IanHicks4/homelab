@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "scheduled": {
+    "backup": false
+  },
+  "manual": {
+    "backup": false
+  },
+  "deadlines": {
+    "backup": 14400
+  },
+  "recovery_seconds": {
+    "backup": 720
+  },
+  "env": {
+    "PL_DOCKER_SOCKET": "/REVIEW/docker_socket",
+    "PL_SOURCE_MOUNT": "/REVIEW/source_mount",
+    "PL_STORAGE_ROOT": "/REVIEW/storage_root",
+    "PL_COMPOSE_FILE": "/REVIEW/compose_file",
+    "PL_ENV_FILE": "/REVIEW/env_file",
+    "PL_STAGE_ROOT": "/var/lib/homelab/backup-staging/paperless",
+    "PL_LOCK_FILE": "/var/lib/homelab/backup-staging/paperless/.paperless.lock",
+    "PL_CIFS_MOUNT": "/REVIEW/cifs_mount",
+    "PL_RECORD_ROOT": "/REVIEW/record_root",
+    "PL_APP_CONTAINER": "REVIEW_APP_CONTAINER",
+    "PL_DB_CONTAINER": "REVIEW_DB_CONTAINER",
+    "PL_BROKER_CONTAINER": "REVIEW_BROKER_CONTAINER",
+    "PL_COMPOSE_PROJECT": "REVIEW_COMPOSE_PROJECT",
+    "PL_DB_NAME": "REVIEW_DB_NAME",
+    "PL_DB_USER": "REVIEW_DB_USER",
+    "PL_CAPTURE_BUDGET": null,
+    "PL_DB_BUDGET": null,
+    "PL_DEST_RESERVE": null,
+    "PL_OP_TIMEOUT": 900,
+    "PL_STOP_TIMEOUT": 60,
+    "PL_BROKER_READY_DEADLINE": 60,
+    "PL_DB_READY_DEADLINE": 30,
+    "PL_READINESS_INTERVAL": 2,
+    "PL_READINESS_PROBE_TIMEOUT": 5,
+    "PL_SOURCE_FSTYPE": "REVIEW",
+    "PL_SOURCE_DEVICE": "/dev/REVIEW",
+    "PL_CIFS_SOURCE": "//REVIEW/share",
+    "PL_STOPPED_BROKER_RDB_CONFIRMED": "no"
+  }
+}

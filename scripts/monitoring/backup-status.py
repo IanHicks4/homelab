@@ -154,7 +154,11 @@ def atomic_write(folder, name, data, mode):
 
 
 def validate_attempt(attempt, now):
-    keys(attempt, "id start deadline finish exit_code outcome destination")
+    termination = attempt.get("termination") if type(attempt) is dict else None
+    optional = " termination" if type(attempt) is dict and "termination" in attempt else ""
+    keys(attempt, "id start deadline finish exit_code outcome destination" + optional)
+    if optional:
+        require(termination in ("cancelled", "forced") and attempt["outcome"] == "interrupted")
     start = epoch(attempt["start"], now)
     require(matches(attempt["id"], UUID) and attempt["destination"] in DESTINATIONS)
     integer(attempt["deadline"], start + 1, start + MAX_RUNTIME)
@@ -168,7 +172,7 @@ def validate_attempt(attempt, now):
     expected = {"success": (0,), "failed": tuple(range(1, 256)),
                 "destination_unavailable": (75,), "lock_contended": (73,),
                 "interrupted": (129, 130, 137, 143)}
-    require(code in expected[outcome])
+    require(termination is not None or code in expected[outcome])
     if outcome == "destination_unavailable":
         require(attempt["destination"] == "unavailable")
 
@@ -234,7 +238,10 @@ def validate_state(state, service, spec, now):
                     and backup["start"] <= recovery["capture_at"] <= recovery["publication_at"] <= backup["finish"])
     assessment = state["service_recovery"]
     if assessment is not None:
-        keys(assessment, "at failed")
+        optional = " unresolved" if type(assessment) is dict and "unresolved" in assessment else ""
+        keys(assessment, "at failed" + optional)
+        if optional:
+            require(assessment["unresolved"] is True and assessment["failed"] is True)
         epoch(assessment["at"], now)
         require(service in RECOVERY_SERVICES and type(assessment["failed"]) is bool)
     require(type(state["maintenance"]) is dict and state["maintenance"].keys() <= set(legal[1:]))
@@ -320,8 +327,9 @@ def read_registration(args, entry, now, seconds):
 def update(args, folder, entry, seconds):
     service, operation = args.service, args.operation
     require(operation in ("backup", "restore") or service == "restic")
-    require(entry["enabled"] or args.command in ("reconcile", "restore"))
+    require(entry["enabled"] or args.command in ("finish", "reconcile", "restore", "assess-service"))
     point = read_registration(args, entry, now_seconds(), seconds)
+    require(entry["enabled"] or args.command != "finish" or point is None)
     with locked(folder, ".writer.lock"):
         now = now_seconds()
         spec = entry["destination"]
@@ -344,19 +352,40 @@ def update(args, folder, entry, seconds):
                 state["recovery"] = point
             previous.update(finish=now, exit_code=args.exit_code, outcome=args.outcome,
                             destination=args.destination)
+            termination = getattr(args, "termination", None)
+            if termination is not None:
+                require(args.outcome == "interrupted" and point is None)
+                previous["termination"] = termination
             if args.service_recovery != "unknown":
                 require(operation == "backup" and service in RECOVERY_SERVICES
-                        and args.outcome in ("success", "failed", "interrupted")
-                        and (args.service_recovery != "failed" or args.exit_code != 0))
-                state["service_recovery"] = {"at": now, "failed": args.service_recovery == "failed"}
+                        and args.outcome in ("success", "failed", "interrupted"))
+                require(args.service_recovery != "unresolved" or termination == "forced")
+                require(args.service_recovery != "failed" or args.exit_code != 0 or termination is not None)
+                assessment = {"at": now, "failed": args.service_recovery != "ok"}
+                if args.service_recovery == "unresolved":
+                    assessment["unresolved"] = True
+                state["service_recovery"] = assessment
+            unverified = getattr(args, "maintenance_unverified", False)
+            if unverified:
+                require(operation != "backup" and args.outcome == "success" and args.counts is None)
             if args.counts is not None:
                 require(operation == "retention" and args.outcome == "success")
-            if operation != "backup" and args.outcome in ("success", "failed"):
+            if operation != "backup" and args.outcome in ("success", "failed") and not unverified:
                 record = state["maintenance"].get(operation)
                 state["maintenance"][operation] = result_update(record, now, args.outcome, args.counts)
         elif args.command == "reconcile":
             require_newer(point, state["recovery"])
             state["recovery"] = point
+        elif args.command == "assess-service":
+            require(service in RECOVERY_SERVICES)
+            observed = timestamp(args.observed_at, now)
+            require(observed <= now)
+            assessment = state["service_recovery"]
+            if assessment and observed <= assessment["at"]:
+                raise StaleUpdate
+            state["service_recovery"] = {"at": observed, "failed": args.result != "success"}
+            if args.result == "unresolved":
+                state["service_recovery"]["unresolved"] = True
         else:
             observed = timestamp(args.observed_at, now)
             if state["restore"] and observed <= state["restore"]["at"]:
@@ -486,7 +515,7 @@ def parser():
     root.add_argument("--state-dir", required=True)
     commands = root.add_subparsers(dest="command", required=True)
     commands.add_parser("collect").add_argument("--output-dir", required=True)
-    for command in ("start", "finish", "reconcile", "restore"):
+    for command in ("start", "finish", "reconcile", "restore", "assess-service"):
         sub = commands.add_parser(command)
         sub.add_argument("service", choices=ARTIFACTS)
         if command in ("start", "finish"):
@@ -498,16 +527,19 @@ def parser():
             sub.add_argument("--outcome", required=True, choices=OUTCOMES[2:7])
             sub.add_argument("--exit-code", required=True, type=int)
             sub.add_argument("--destination", choices=DESTINATIONS, default="unknown")
-            sub.add_argument("--service-recovery", choices=("unknown", "ok", "failed"), default="unknown")
+            sub.add_argument("--service-recovery", choices=("unknown", "ok", "failed", "unresolved"), default="unknown")
+            sub.add_argument("--termination", choices=("cancelled", "forced"))
             sub.add_argument("--counts", type=int, nargs=4)
+            sub.add_argument("--maintenance-unverified", action="store_true")
         if command in ("finish", "reconcile"):
             sub.add_argument("--recovery-id", required=command == "reconcile")
             sub.add_argument("--published-at")
         if command == "reconcile":
             sub.set_defaults(operation="backup")
-        if command == "restore":
-            sub.set_defaults(operation="restore")
-            sub.add_argument("--result", choices=("success", "failed"), required=True)
+        if command in ("restore", "assess-service"):
+            sub.set_defaults(operation="restore" if command == "restore" else "backup")
+            results = ("success", "failed", "unresolved") if command == "assess-service" else ("success", "failed")
+            sub.add_argument("--result", choices=results, required=True)
             sub.add_argument("--observed-at", required=True)
     return root
 
