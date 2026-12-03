@@ -302,6 +302,18 @@ class BackupStatus(unittest.TestCase):
             self.assertEqual(self.value(data, "attempt_state", "vaultwarden", operation="backup"), number)
             self.assertEqual(self.value(data, "service_recovery_failed", "vaultwarden"), 1)
 
+    def test_reviewed_service_assessment_preserves_independent_history(self):
+        capture = self.register("paperless", outcome="failed", exit_code=70, service_recovery="failed")
+        assessment = self.now
+        self.now += 10
+        with self.assertRaises(status.StaleUpdate):
+            self.writer("assess-service", "paperless", observed_at=utc(assessment), result="success")
+        self.writer("assess-service", "paperless", observed_at=utc(self.now), result="success")
+        data = self.collector()
+        self.assertEqual(self.value(data, "service_recovery_failed", "paperless"), 0)
+        self.assertEqual(self.value(data, "capture_timestamp_seconds", "paperless"), capture)
+        self.assertEqual(self.value(data, "attempt_exit_code", "paperless", operation="backup"), 70)
+
     def test_partial_restic_and_unregistered_history(self):
         prior = self.register("restic")
         token = self.writer("start", "restic")

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "scheduled": {
+    "backup": false
+  },
+  "manual": {
+    "backup": false
+  },
+  "deadlines": {
+    "backup": 2700
+  },
+  "env": {
+    "VW_DATA_DIR": "/REVIEW/data_dir",
+    "VW_COMPOSE_FILE": "/REVIEW/compose_file",
+    "VW_ENV_FILE": "/REVIEW/env_file",
+    "VW_SOURCE_MOUNT": "/REVIEW/source_mount",
+    "VW_LOCAL_STAGE_ROOT": "/var/lib/homelab/backup-staging/vaultwarden",
+    "VW_DEST_MOUNT": "/REVIEW/dest_mount",
+    "VW_DEST_ROOT": "/REVIEW/dest_root",
+    "VW_DOCKER_SOCKET": "/REVIEW/docker_socket",
+    "VW_CONTAINER": "REVIEW_CONTAINER",
+    "VW_SOURCE_FSTYPE": "REVIEW",
+    "VW_SOURCE_DEVICE": "/dev/REVIEW",
+    "VW_DEST_SOURCE": "//REVIEW/share"
+  }
+}

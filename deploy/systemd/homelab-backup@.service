@@ -1,0 +1,14 @@
+[Unit]
+Description=Homelab backup eligibility and invocation (%i)
+
+[Service]
+Type=oneshot
+# Acquire the stable shared gate before opening any code through current.
+ExecStart=/usr/bin/flock --no-fork --shared --nonblock --conflict-exit-code 73 /var/lib/homelab/locks/deployment.lock /usr/bin/python3 -I /opt/homelab/current/scripts/deployment/backup-launcher.py tick %i
+KillMode=mixed
+KillSignal=SIGTERM
+SendSIGKILL=yes
+TimeoutStartSec=25h
+TimeoutStopSec=15min
+UMask=0077
+SuccessExitStatus=73 75

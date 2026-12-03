@@ -320,8 +320,9 @@ def read_registration(args, entry, now, seconds):
 def update(args, folder, entry, seconds):
     service, operation = args.service, args.operation
     require(operation in ("backup", "restore") or service == "restic")
-    require(entry["enabled"] or args.command in ("reconcile", "restore"))
+    require(entry["enabled"] or args.command in ("finish", "reconcile", "restore", "assess-service"))
     point = read_registration(args, entry, now_seconds(), seconds)
+    require(entry["enabled"] or args.command != "finish" or point is None)
     with locked(folder, ".writer.lock"):
         now = now_seconds()
         spec = entry["destination"]
@@ -349,14 +350,25 @@ def update(args, folder, entry, seconds):
                         and args.outcome in ("success", "failed", "interrupted")
                         and (args.service_recovery != "failed" or args.exit_code != 0))
                 state["service_recovery"] = {"at": now, "failed": args.service_recovery == "failed"}
+            unverified = getattr(args, "maintenance_unverified", False)
+            if unverified:
+                require(operation != "backup" and args.outcome == "success" and args.counts is None)
             if args.counts is not None:
                 require(operation == "retention" and args.outcome == "success")
-            if operation != "backup" and args.outcome in ("success", "failed"):
+            if operation != "backup" and args.outcome in ("success", "failed") and not unverified:
                 record = state["maintenance"].get(operation)
                 state["maintenance"][operation] = result_update(record, now, args.outcome, args.counts)
         elif args.command == "reconcile":
             require_newer(point, state["recovery"])
             state["recovery"] = point
+        elif args.command == "assess-service":
+            require(service in RECOVERY_SERVICES)
+            observed = timestamp(args.observed_at, now)
+            require(observed <= now)
+            assessment = state["service_recovery"]
+            if assessment and observed <= assessment["at"]:
+                raise StaleUpdate
+            state["service_recovery"] = {"at": observed, "failed": args.result == "failed"}
         else:
             observed = timestamp(args.observed_at, now)
             if state["restore"] and observed <= state["restore"]["at"]:
@@ -486,7 +498,7 @@ def parser():
     root.add_argument("--state-dir", required=True)
     commands = root.add_subparsers(dest="command", required=True)
     commands.add_parser("collect").add_argument("--output-dir", required=True)
-    for command in ("start", "finish", "reconcile", "restore"):
+    for command in ("start", "finish", "reconcile", "restore", "assess-service"):
         sub = commands.add_parser(command)
         sub.add_argument("service", choices=ARTIFACTS)
         if command in ("start", "finish"):
@@ -500,13 +512,14 @@ def parser():
             sub.add_argument("--destination", choices=DESTINATIONS, default="unknown")
             sub.add_argument("--service-recovery", choices=("unknown", "ok", "failed"), default="unknown")
             sub.add_argument("--counts", type=int, nargs=4)
+            sub.add_argument("--maintenance-unverified", action="store_true")
         if command in ("finish", "reconcile"):
             sub.add_argument("--recovery-id", required=command == "reconcile")
             sub.add_argument("--published-at")
         if command == "reconcile":
             sub.set_defaults(operation="backup")
-        if command == "restore":
-            sub.set_defaults(operation="restore")
+        if command in ("restore", "assess-service"):
+            sub.set_defaults(operation="restore" if command == "restore" else "backup")
             sub.add_argument("--result", choices=("success", "failed"), required=True)
             sub.add_argument("--observed-at", required=True)
     return root

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Homelab backup eligibility (%i)
+
+[Timer]
+OnCalendar=*-*-* *:00/5:00 UTC
+AccuracySec=15s
+Persistent=false
+Unit=homelab-backup@%i.service
+
+[Install]
+WantedBy=timers.target

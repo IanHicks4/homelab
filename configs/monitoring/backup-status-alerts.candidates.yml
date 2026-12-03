@@ -100,3 +100,13 @@ alerts:
     condition: restic_maintenance_failed
     severity: warning
     pending: 0s
+  - name: Required Restic maintenance telemetry missing
+    condition: restic_maintenance_telemetry_lost
+    severity: warning
+    pending: 5m
+    annotation: One or more expected maintenance series are missing for enabled Restic. Overdue and never-successful signals alone cannot establish maintenance health.
+  - name: Restic maintenance has no recorded success
+    condition: restic_maintenance_never_succeeded
+    severity: warning
+    pending: 1h
+    annotation: The collector explicitly reports no successful completion for this operation. Check the rollout and maintenance history.

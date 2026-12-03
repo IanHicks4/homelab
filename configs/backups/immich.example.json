@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "scheduled": {
+    "backup": false
+  },
+  "manual": {
+    "backup": false
+  },
+  "deadlines": {
+    "backup": 28800
+  },
+  "env": {
+    "IM_MEDIA_MOUNT": "/REVIEW/media_mount",
+    "IM_UPLOAD_ROOT": "/REVIEW/upload_root",
+    "IM_COMPOSE_FILE": "/REVIEW/compose_file",
+    "IM_CONFIG_FILE": "/REVIEW/config_file",
+    "IM_CONFIG_TARGET": "/REVIEW/config_target",
+    "IM_ENV_FILE": "/REVIEW/env_file",
+    "IM_DB_DATA_ROOT": "/REVIEW/db_data_root",
+    "IM_DOCKER_SOCKET": "/REVIEW/docker_socket",
+    "IM_STAGE_ROOT": "/var/lib/homelab/backup-staging/immich",
+    "IM_LOCK_FILE": "/var/lib/homelab/backup-staging/immich/.immich.lock",
+    "IM_CIFS_MOUNT": "/REVIEW/cifs_mount",
+    "IM_REPOSITORY": "/REVIEW/repository",
+    "IM_REPO_CREDENTIAL_FILE": "/etc/homelab/credentials/immich-restic",
+    "IM_RECORD_ROOT": "/REVIEW/record_root",
+    "IM_APP_CONTAINER": "REVIEW_APP_CONTAINER",
+    "IM_DB_CONTAINER": "REVIEW_DB_CONTAINER",
+    "IM_ML_CONTAINER": "REVIEW_ML_CONTAINER",
+    "IM_REDIS_CONTAINER": "REVIEW_REDIS_CONTAINER",
+    "IM_DB_HOSTNAME": "REVIEW_DB_HOSTNAME",
+    "IM_DB_NAME": "REVIEW_DB_NAME",
+    "IM_DB_USER": "REVIEW_DB_USER",
+    "IM_LOCAL_DUMP_BUDGET": null,
+    "IM_REMOTE_WRITE_BUDGET": null,
+    "IM_REMOTE_RESERVE": null,
+    "IM_BACKUP_TIMEOUT": 7200,
+    "IM_MEDIA_FSTYPE": "REVIEW",
+    "IM_MEDIA_SOURCE": "/dev/REVIEW",
+    "IM_CIFS_SOURCE": "//REVIEW/share",
+    "IM_REPOSITORY_ID": "REVIEW_AUTHENTICATED_REPOSITORY_ID",
+    "IM_PERSISTENCE_REVIEWED": "REVIEW",
+    "IM_REVIEWED_DATA_VOLUME": ""
+  }
+}
