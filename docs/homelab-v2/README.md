@@ -1,6 +1,6 @@
 # Homelab 2.0
 
-**Status:** Phase 0 through Phase 1.2 complete. Phase 1.3a merged. Phase 1.3b repository implementation and synthetic tests complete, with review pending.
+**Status:** Phase 0 through Phase 1.2 complete. Phases 1.3a and 1.3b merged. Phase 1.3c.1 repository implementation and synthetic tests complete, with review pending.
 **Discovery baseline:** 2026-12-02
 **Change class:** Docs-only
 
@@ -20,6 +20,7 @@ The first implementation milestone is recovery readiness. No production configur
 | [Recovery objectives](recovery-objectives.md) | Data classification, RPO/RTO and recovery design |
 | [Backup engineering](backup-engineering.md) | Shared safeguards, tests and proposed retry design |
 | [Vaultwarden backup engineering](vaultwarden-backup-engineering.md) | Quiesced capture, synthetic recovery results and cutover gates |
+| [Immich backup engineering](immich-backup-engineering.md) | Versioned capture, exact snapshot verification and deployment blockers |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
@@ -33,4 +34,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49, the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) in PR #50, the [Phase 1.2 recovery policy](recovery-objectives.md) in PR #51 and the [Phase 1.3a safeguards](backup-engineering.md) in PR #52. The [Vaultwarden integration](vaultwarden-backup-engineering.md) passed synthetic backup and recovery tests. Real filesystem and application validation, monitoring compatibility, scheduling, production promotion and independent destination selection remain pending.
+The architecture baseline merged in PR #49, the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) in PR #50, the [Phase 1.2 recovery policy](recovery-objectives.md) in PR #51, the [Phase 1.3a safeguards](backup-engineering.md) in PR #52, and [Vaultwarden backup engineering](vaultwarden-backup-engineering.md) in PR #53. The [Immich integration](immich-backup-engineering.md) passed synthetic tests, including a disposable Restic recovery. Paperless engineering, repository provisioning, runtime and application restore validation, monitoring changes, scheduling, production promotion and independent disaster destination selection remain pending.
