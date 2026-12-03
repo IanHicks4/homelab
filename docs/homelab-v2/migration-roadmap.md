@@ -1,10 +1,10 @@
 # Migration roadmap
 
-Hybrid implementation, one reviewed change at a time. All implementation phases are pending. A documentation merge is not production approval.
+Hybrid implementation, one reviewed change at a time. Phase 0 completed with the architecture baseline merge in PR #49. Phase 1.1 technical discovery is complete, with documentation review pending until merge. Phase 1.2 onward remains pending. Production work requires separate approval.
 
 | Phase | Work | Exit gate |
 |---|---|---|
-| 0 | Review requirements, architecture, findings and decisions | Owner accepts planning baseline and confirms scope |
+| 0 | Complete. Reviewed requirements, architecture, findings and decisions | Planning baseline merged in PR #49 |
 | 1 | Recovery readiness: reconcile backups, verify coverage, correct runbooks, isolated restore tests, DNS and guest backups | Critical recovery points and rollback tested; unresolved recovery risks explicitly accepted or blocked |
 | 2 | Network foundation: address plan, DHCP, ingress, router hardening and Tailnet flows | Approved access matrix, local recovery path, successful positive/negative access tests |
 | 3 | Infrastructure automation: Ansible baseline, inventory, safe secret references, drift checks and validation | Repeatable lab provisioning and human-controlled promotion |
@@ -20,7 +20,7 @@ Hybrid implementation, one reviewed change at a time. All implementation phases 
 
 | Task | Scope | Prerequisite / validation |
 |---|---|---|
-| 1.1 | Read-only backup reconciliation | Inspect local backup directory, remote catalog, current scripts and schedule; compare hashes with Git; confirm source/destination and freshness without exposing sensitive contents |
+| 1.1 | Read-only backup reconciliation. Technical discovery complete | Review and merge the [December 2 audit and milestone updates](../audits/backup-reconciliation-2026-12-02.md) |
 | 1.2 | Define recovery objectives and backup coverage | Approve RPO, failure scenarios, retention, capacity, offsite/offline and recovery credentials |
 | 1.3 | Harden critical backup scripts in Git | Test unavailable storage, partial write, restart failure, retention and concurrent execution; review before deployment |
 | 1.4 | Correct critical restore runbooks | Verify current paths, artifact structure, service identifiers, versions, required networks/mounts and recovery credentials |
