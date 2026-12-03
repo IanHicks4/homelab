@@ -1,6 +1,6 @@
 # Migration roadmap
 
-Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49 and Phase 1.1 with PR #50. Phase 1.2 policy decisions are complete, with documentation review pending until merge. Engineering, deployment and independent destination selection remain pending. Production work requires separate approval.
+Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. Phase 1.3a has a repository implementation and passing synthetic tests. Integration, deployment and independent destination selection remain pending. Production work requires separate approval.
 
 | Phase | Work | Exit gate |
 |---|---|---|
@@ -21,8 +21,8 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 | Task | Scope | Prerequisite / validation |
 |---|---|---|
 | 1.1 | Complete. Read-only backup reconciliation | [December 2 audit and milestone updates](../audits/backup-reconciliation-2026-12-02.md) merged in PR #50 |
-| 1.2 | Policy decisions complete. Documentation review pending | Review and merge the [recovery policy](recovery-objectives.md) with approved objectives and proposed defaults |
-| 1.3 | Backup engineering in Git and the lab. Pending | Validate the scoped tasks below and review results before deployment |
+| 1.2 | Complete. Owner-approved recovery policy | [Recovery policy](recovery-objectives.md) merged in PR #51 |
+| 1.3 | Backup engineering in Git and the lab. In progress | Validate the scoped tasks below and review results before deployment |
 | 1.4 | Correct critical restore runbooks | Verify current paths, artifact structure, service identifiers, versions, required networks/mounts and recovery credentials |
 | 1.5 | Restore small critical workloads in isolated lab | Timed Vaultwarden/Paperless restore using owner-approved secure data handling; no live routes or identity reuse |
 | 1.6 | Validate Immich recovery | Confirm all required originals/config/database coverage, integrity and measured recovery timing; avoid accidental delete propagation |
@@ -32,11 +32,11 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 
 ### Phase 1.3 backup engineering
 
-All tasks below are pending. Use small PRs and isolated lab validation, then seek separate approval for production promotion.
+Use small PRs and isolated lab validation, then seek separate approval for production promotion. Tasks 1.3b–1.3e remain pending.
 
 | Task | Scope | Validation |
 |---|---|---|
-| 1.3a | Shared safeguards and scheduling | Verify source and destination filesystem identity, locking, controlled retries, and behavior with unavailable storage or concurrent runs |
+| 1.3a | [Shared safeguards](backup-engineering.md) implemented in Git. Unprivileged synthetic regressions passed. Scheduling and retries designed | Repository review, real filesystem tests, scheduling implementation, application integration and production promotion remain pending |
 | 1.3b | Vaultwarden reconciliation and online backup evaluation | Validate application-consistent capture, staged publication, and accurate backup and restart failure reporting |
 | 1.3c | Immich and Paperless recovery sets | Reconcile Immich drift and validate database, media and configuration coverage. Verify complete multi-artifact publication and preserve prior recovery points on failure |
 | 1.3d | Local Restic and retention engineering | Verify repository integrity, scope and credential recovery. Measure capacity and model candidate retention. Preserve existing recovery points through validation and obtain separate pruning approval |
