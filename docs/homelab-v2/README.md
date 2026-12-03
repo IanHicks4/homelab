@@ -1,6 +1,6 @@
 # Homelab 2.0
 
-**Status:** Phase 0 through Phase 1.2 complete. Phase 1.3a library and synthetic tests implemented, with repository review pending.
+**Status:** Phase 0 through Phase 1.2 complete. Phase 1.3a merged. Phase 1.3b repository implementation and synthetic tests complete, with review pending.
 **Discovery baseline:** 2026-12-02
 **Change class:** Docs-only
 
@@ -19,6 +19,7 @@ The first implementation milestone is recovery readiness. No production configur
 | [Architecture decisions](architecture-decisions.md) | Confirmed requirements and proposed choices |
 | [Recovery objectives](recovery-objectives.md) | Data classification, RPO/RTO and recovery design |
 | [Backup engineering](backup-engineering.md) | Shared safeguards, tests and proposed retry design |
+| [Vaultwarden backup engineering](vaultwarden-backup-engineering.md) | Quiesced capture, synthetic recovery results and cutover gates |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
@@ -32,4 +33,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49, the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) in PR #50, and the [Phase 1.2 recovery policy](recovery-objectives.md) in PR #51. The [Phase 1.3a safeguards](backup-engineering.md) passed unprivileged synthetic regression tests. Real filesystem integration, scheduling, application integration, production promotion, recovery validation and independent destination selection remain pending.
+The architecture baseline merged in PR #49, the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) in PR #50, the [Phase 1.2 recovery policy](recovery-objectives.md) in PR #51 and the [Phase 1.3a safeguards](backup-engineering.md) in PR #52. The [Vaultwarden integration](vaultwarden-backup-engineering.md) passed synthetic backup and recovery tests. Real filesystem and application validation, monitoring compatibility, scheduling, production promotion and independent destination selection remain pending.
