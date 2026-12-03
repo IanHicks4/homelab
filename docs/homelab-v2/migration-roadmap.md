@@ -1,6 +1,6 @@
 # Migration roadmap
 
-Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. The Phase 1.3a safeguards merged in PR #52, the Phase 1.3b Vaultwarden integration in PR #53, and the Phase 1.3c.1 Immich integration in PR #54. Phase 1.3c.2 has a repository implementation and passing synthetic Paperless tests. Production work requires separate approval.
+Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. The Phase 1.3a safeguards merged in PR #52, the Phase 1.3b Vaultwarden integration in PR #53, and the Phase 1.3c.1 Immich integration in PR #54. The Phase 1.3c.2 Paperless integration merged in PR #55. Phase 1.3d has a repository candidate and passing mocked Restic tests. Production work requires separate approval.
 
 | Phase | Work | Exit gate |
 |---|---|---|
@@ -23,25 +23,28 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 | 1.1 | Complete. Read-only backup reconciliation | [December 2 audit and milestone updates](../audits/backup-reconciliation-2026-12-02.md) merged in PR #50 |
 | 1.2 | Complete. Owner-approved recovery policy | [Recovery policy](recovery-objectives.md) merged in PR #51 |
 | 1.3 | Backup engineering in Git and the lab. In progress | Validate the scoped tasks below and review results before deployment |
-| 1.4 | Correct critical restore runbooks | Verify current paths, artifact structure, service identifiers, versions, required networks/mounts and recovery credentials |
-| 1.5 | Restore small critical workloads in isolated lab | Timed Vaultwarden/Paperless restore using owner-approved secure data handling; no live routes or identity reuse |
-| 1.6 | Validate Immich recovery | Confirm all required originals/config/database coverage, integrity and measured recovery timing; avoid accidental delete propagation |
+| 1.4 | Prepare recovery and deployment procedures | Verify current paths, artifact structure, service identifiers, versions, networks, mounts and credential recovery. Prepare rollout, rollback and validation procedures |
+| 1.5 | Controlled Vaultwarden and Paperless rollout and restore validation | Approve each cutover individually. Time isolated restores using approved data handling with production routes and identity reuse disabled |
+| 1.6 | Address Immich rollout and recovery | Verify originals, configuration, database coverage, integrity and measured recovery timing. Obtain individual cutover approval |
 | 1.7 | Protect infrastructure | Export both DNS configs, capture Unbound and necessary host settings, create verified off-host Proxmox backups; test a guest restore |
 | 1.8 | Independent protection and alerts. Pending | Evaluate and approve a destination, establish an independent copy for irreplaceable data, and validate credential recovery and alert delivery before replacing existing alerts |
 | 1.9 | Review Phase 1 gate | Document test evidence, gaps and owner decisions before disruptive network/DNS changes |
 
 ### Phase 1.3 backup engineering
 
-Use small PRs and isolated lab validation, then seek separate approval for production promotion. Tasks 1.3d and 1.3e remain pending.
+Use small PRs and isolated lab validation, then seek separate approval for production promotion. Phases 1.3e and 1.3f remain pending.
 
 | Task | Scope | Validation |
 |---|---|---|
 | 1.3a | [Shared safeguards](backup-engineering.md) merged in PR #52. Scheduling and retries designed | Real filesystem tests, scheduler implementation and production promotion remain pending |
 | 1.3b | [Vaultwarden quiesced backup](vaultwarden-backup-engineering.md) merged in PR #53 | Real CIFS and service validation, monitoring compatibility, isolated application restore and production promotion remain pending |
 | 1.3c.1 | [Immich versioned backup](immich-backup-engineering.md) merged in PR #54 | Dedicated repository provisioning, persistence classification, runtime validation, application restore, monitoring, scheduling and production promotion remain pending |
-| 1.3c.2 | [Paperless backup](paperless-backup-engineering.md) implemented with synthetic recovery-set extraction and failure tests | Repository review, writer coordination, CIFS validation, isolated application recovery, monitoring compatibility, scheduling and production promotion remain pending |
-| 1.3d | Local Restic and retention engineering | Verify repository integrity, scope and credential recovery. Measure capacity and model candidate retention. Preserve existing recovery points through validation and obtain separate pruning approval |
+| 1.3c.2 | [Paperless backup](paperless-backup-engineering.md) merged in PR #55 with synthetic recovery-set extraction and failure tests | Writer coordination, CIFS validation, isolated application recovery, monitoring compatibility, scheduling and production promotion remain pending |
+| 1.3d | [Local Restic and retention engineering](restic-backup-engineering.md) implemented for repository review | Validate with genuine Restic 0.16.4 in a disposable lab. Production credential recovery, permissions, capacity, integrity, restoration and separate retention approval remain gates |
 | 1.3e | Backup status reporting | Verify complete recovery-point success, failed attempts and stale or missing collector output. Prepare RPO-aligned alerts for validation in 1.8 |
+| 1.3f | Deployment and scheduling engineering | Design versioned releases beneath `/opt/homelab`, protected host-specific configuration beneath `/etc/homelab`, and runtime state and staging beneath `/var/lib/homelab`. Evaluate systemd services and timers, controlled retries, monitoring compatibility and per-application rollout and rollback. Preserve existing cron jobs until individual cutover |
+
+The owner accepted the Phase 1.3f paths and scheduler candidates as architectural direction. They remain deployment design inputs. Each actual deployment requires individual change approval.
 
 ## Change execution
 

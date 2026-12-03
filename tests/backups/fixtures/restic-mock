@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=${0%/bin/*}
+control=$root/control
+[[ $# -ge 6 && $1 == --no-cache && $2 == --repo && $3 == "$root/repo" &&
+    $4 == --password-file && $5 == "$root/runtime/credential" ]] || exit 98
+[[ ${RESTIC_REPOSITORY+x}${RESTIC_PASSWORD+x}${RESTIC_PASSWORD_FILE+x}${RESTIC_PASSWORD_COMMAND+x}${RESTIC_HOST+x}${RESTIC_CACHE_DIR+x}${RESTIC_KEY_HINT+x}${RESTIC_REPOSITORY_FILE+x} == "" &&
+    ${HTTPS_PROXY+x} == "" && $HOME == "$root/stage/.stage-"* && $TMPDIR == "$HOME" ]] || exit 98
+shift 5
+printf '%s\n' "$*" >> "$control/calls"
+mode=$(cat "$control/mode" 2>/dev/null || :)
+printf -v old '%064x' 2
+printf -v snapshot '%064x' 3
+printf -v tree '%064x' 4
+
+case "$*" in
+    version) printf 'restic 0.16.4 compiled with synthetic on linux/amd64\n' ;;
+    '--no-lock --json cat config')
+        jq -cn --arg id "$(<"$control/repo-id")" '{version:2,id:$id}' ;;
+    '--json backup --host synthetic-host -- '*)
+        [[ $6 == "$root/source" ]] || exit 98
+        date -u +%FT%TZ > "$control/time"
+        case $mode in
+            failure) printf 'private-filename.fixture %s\n' "$(<"$root/runtime/credential")" >&2; exit 1 ;;
+            partial|duplicate|bad-scope|bad-id|bad-time|swap) ;;
+            missing) printf '{"message_type":"summary"}\n'; exit 0 ;;
+            malformed) printf 'broken JSON\n'; exit 0 ;;
+            child)
+                (
+                    trap 'printf "stopping\n" > "$control/stopping"; sleep 0.6; printf "stopped\n" > "$control/stopped"; exit 0' TERM
+                    while :; do sleep 0.1; done
+                ) &
+                child=$!
+                printf '%s\n' "$child" > "$control/ready"
+                wait "$child" ;;
+        esac
+        jq -cn --arg id "$snapshot" '{message_type:"summary",snapshot_id:$id}'
+        if [[ $mode == partial ]]; then printf 'private-filename.fixture\n' >&2; exit 3; fi
+        if [[ $mode == duplicate ]]; then jq -cn --arg id "$old" '{message_type:"summary",snapshot_id:$id}'; fi
+        if [[ $mode == swap ]]; then : > "$control/source-swapped"; fi ;;
+    "--json snapshots $snapshot")
+        scope=$root/source
+        timestamp=$(<"$control/time")
+        if [[ $mode == bad-scope ]]; then scope=/other; fi
+        if [[ $mode == bad-id ]]; then snapshot=$old; fi
+        if [[ $mode == bad-time ]]; then timestamp=2000-01-01T00:00:00Z; fi
+        jq -cn --arg id "$snapshot" --arg src "$scope" --arg tree "$tree" --arg time "$timestamp" \
+            '[{id:$id,paths:[$src],tree:$tree,hostname:"synthetic-host",time:$time}]' ;;
+    '--json snapshots')
+        if [[ $mode == empty ]]; then
+            printf '[]\n'
+        else
+            jq -cn --arg old "$old" --arg id "$snapshot" '[{id:$old},{id:$id}]'
+        fi ;;
+    check|'check --read-data')
+        if [[ $mode == failure ]]; then printf 'private-filename.fixture\n' >&2; exit 1; fi
+        printf 'private-filename.fixture\n' ;;
+    '--json forget --dry-run --group-by host,paths --keep-daily 7 --keep-weekly 4 --keep-monthly 6'|\
+    '--json forget --dry-run --group-by host,paths --keep-daily 14 --keep-weekly 4 --keep-monthly 6')
+        if [[ $mode == empty || $mode == invalid-plan ]]; then exit 0; fi
+        if [[ $* == *'--keep-daily 7 '* ]]; then
+            jq -cn --arg old "$old" --arg id "$snapshot" '[{keep:[{id:$id}],remove:[{id:$old}]}]'
+        else
+            jq -cn --arg old "$old" --arg id "$snapshot" '[{keep:[{id:$old},{id:$id}],remove:null}]'
+        fi ;;
+    *) exit 99 ;;
+esac
