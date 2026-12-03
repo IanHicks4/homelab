@@ -1,6 +1,6 @@
 # Migration roadmap
 
-Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. The Phase 1.3a safeguards merged in PR #52 and the Phase 1.3b Vaultwarden integration in PR #53. Phase 1.3c.1 has a repository implementation and passing synthetic Immich tests. Production work requires separate approval.
+Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. The Phase 1.3a safeguards merged in PR #52, the Phase 1.3b Vaultwarden integration in PR #53, and the Phase 1.3c.1 Immich integration in PR #54. Phase 1.3c.2 has a repository implementation and passing synthetic Paperless tests. Production work requires separate approval.
 
 | Phase | Work | Exit gate |
 |---|---|---|
@@ -32,14 +32,14 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 
 ### Phase 1.3 backup engineering
 
-Use small PRs and isolated lab validation, then seek separate approval for production promotion. Tasks 1.3c.2, 1.3d and 1.3e remain pending.
+Use small PRs and isolated lab validation, then seek separate approval for production promotion. Tasks 1.3d and 1.3e remain pending.
 
 | Task | Scope | Validation |
 |---|---|---|
 | 1.3a | [Shared safeguards](backup-engineering.md) merged in PR #52. Scheduling and retries designed | Real filesystem tests, scheduler implementation and production promotion remain pending |
 | 1.3b | [Vaultwarden quiesced backup](vaultwarden-backup-engineering.md) merged in PR #53 | Real CIFS and service validation, monitoring compatibility, isolated application restore and production promotion remain pending |
-| 1.3c.1 | [Immich versioned backup](immich-backup-engineering.md) implemented with synthetic and disposable Restic recovery tests | Repository review, dedicated repository provisioning, persistence classification, runtime validation, application restore, monitoring, scheduling and production promotion remain pending |
-| 1.3c.2 | Paperless backup engineering. Pending | Validate application, PostgreSQL and broker recovery-set completeness and failure handling |
+| 1.3c.1 | [Immich versioned backup](immich-backup-engineering.md) merged in PR #54 | Dedicated repository provisioning, persistence classification, runtime validation, application restore, monitoring, scheduling and production promotion remain pending |
+| 1.3c.2 | [Paperless backup](paperless-backup-engineering.md) implemented with synthetic recovery-set extraction and failure tests | Repository review, writer coordination, CIFS validation, isolated application recovery, monitoring compatibility, scheduling and production promotion remain pending |
 | 1.3d | Local Restic and retention engineering | Verify repository integrity, scope and credential recovery. Measure capacity and model candidate retention. Preserve existing recovery points through validation and obtain separate pruning approval |
 | 1.3e | Backup status reporting | Verify complete recovery-point success, failed attempts and stale or missing collector output. Prepare RPO-aligned alerts for validation in 1.8 |
 
