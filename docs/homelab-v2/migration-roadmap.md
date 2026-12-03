@@ -1,6 +1,6 @@
 # Migration roadmap
 
-Hybrid implementation, one reviewed change at a time. Phase 0 completed with the architecture baseline merge in PR #49. Phase 1.1 technical discovery is complete, with documentation review pending until merge. Phase 1.2 onward remains pending. Production work requires separate approval.
+Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49 and Phase 1.1 with PR #50. Phase 1.2 policy decisions are complete, with documentation review pending until merge. Engineering, deployment and independent destination selection remain pending. Production work requires separate approval.
 
 | Phase | Work | Exit gate |
 |---|---|---|
@@ -20,17 +20,27 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with the
 
 | Task | Scope | Prerequisite / validation |
 |---|---|---|
-| 1.1 | Read-only backup reconciliation. Technical discovery complete | Review and merge the [December 2 audit and milestone updates](../audits/backup-reconciliation-2026-12-02.md) |
-| 1.2 | Define recovery objectives and backup coverage | Approve RPO, failure scenarios, retention, capacity, offsite/offline and recovery credentials |
-| 1.3 | Harden critical backup scripts in Git | Test unavailable storage, partial write, restart failure, retention and concurrent execution; review before deployment |
+| 1.1 | Complete. Read-only backup reconciliation | [December 2 audit and milestone updates](../audits/backup-reconciliation-2026-12-02.md) merged in PR #50 |
+| 1.2 | Policy decisions complete. Documentation review pending | Review and merge the [recovery policy](recovery-objectives.md) with approved objectives and proposed defaults |
+| 1.3 | Backup engineering in Git and the lab. Pending | Validate the scoped tasks below and review results before deployment |
 | 1.4 | Correct critical restore runbooks | Verify current paths, artifact structure, service identifiers, versions, required networks/mounts and recovery credentials |
 | 1.5 | Restore small critical workloads in isolated lab | Timed Vaultwarden/Paperless restore using owner-approved secure data handling; no live routes or identity reuse |
 | 1.6 | Validate Immich recovery | Confirm all required originals/config/database coverage, integrity and measured recovery timing; avoid accidental delete propagation |
 | 1.7 | Protect infrastructure | Export both DNS configs, capture Unbound and necessary host settings, create verified off-host Proxmox backups; test a guest restore |
-| 1.8 | Independent protection and alerts | Establish approved third copy for irreplaceable data; test recovery credentials, freshness and failure alerts |
+| 1.8 | Independent protection and alerts. Pending | Evaluate and approve a destination, establish an independent copy for irreplaceable data, and validate credential recovery and alert delivery before replacing existing alerts |
 | 1.9 | Review Phase 1 gate | Document test evidence, gaps and owner decisions before disruptive network/DNS changes |
 
-Tasks 1.3–1.7 can be split into small PRs and approved production windows; order may be adjusted to protect critical data sooner. No hardware purchase required for initial reconciliation; independent copy capacity may require owner-approved expenditure.
+### Phase 1.3 backup engineering
+
+All tasks below are pending. Use small PRs and isolated lab validation, then seek separate approval for production promotion.
+
+| Task | Scope | Validation |
+|---|---|---|
+| 1.3a | Shared safeguards and scheduling | Verify source and destination filesystem identity, locking, controlled retries, and behavior with unavailable storage or concurrent runs |
+| 1.3b | Vaultwarden reconciliation and online backup evaluation | Validate application-consistent capture, staged publication, and accurate backup and restart failure reporting |
+| 1.3c | Immich and Paperless recovery sets | Reconcile Immich drift and validate database, media and configuration coverage. Verify complete multi-artifact publication and preserve prior recovery points on failure |
+| 1.3d | Local Restic and retention engineering | Verify repository integrity, scope and credential recovery. Measure capacity and model candidate retention. Preserve existing recovery points through validation and obtain separate pruning approval |
+| 1.3e | Backup status reporting | Verify complete recovery-point success, failed attempts and stale or missing collector output. Prepare RPO-aligned alerts for validation in 1.8 |
 
 ## Change execution
 

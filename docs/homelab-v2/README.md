@@ -1,6 +1,6 @@
 # Homelab 2.0
 
-**Status:** Phase 0 complete (PR #49). Phase 1.1 technical discovery complete, with documentation review pending until merge.
+**Status:** Phase 0 and Phase 1.1 complete. Phase 1.2 policy decisions complete, with documentation review pending until merge.
 **Discovery baseline:** 2026-12-02
 **Change class:** Docs-only
 
@@ -31,4 +31,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49. The operator completed read-only backup discovery on December 2, 2026. The [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) records the findings and follow-up work. Recovery validation and subsequent implementation tasks remain pending.
+The architecture baseline merged in PR #49 and the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) merged in PR #50. The owner approved scenario-specific recovery targets and the initial backup direction. The [Phase 1.2 recovery policy](recovery-objectives.md) records those decisions and the defaults to validate before deployment. Backup engineering, recovery validation and independent destination selection remain pending.

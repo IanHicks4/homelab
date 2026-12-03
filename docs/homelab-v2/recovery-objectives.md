@@ -1,43 +1,80 @@
 # Recovery objectives and backup policy
 
-Owner requirements: critical data must be protected; important production downtime should be less than one hour. The exact scenarios and permitted data loss are not yet approved. RPO is maximum acceptable data loss; RTO is time to restore an agreed service capability. Neither is demonstrated by scheduling a backup.
+Phase 1.2 records the owner's approved recovery objectives and backup policy. Recovery point objective (RPO) is the maximum acceptable data loss measured in time. Recovery time objective (RTO) is the time allowed to restore the agreed service capability. The targets below require evidence from backup history and timed recovery exercises.
 
-## Classification and proposed objectives
+## Owner-approved recovery objectives
 
-| Data/service | Owner classification | Candidate RPO | Candidate RTO |
-|---|---|---|---|
-| DNS and management dependencies | Supporting infrastructure | On approved change | Minimal interruption during single resolver failure |
-| Vaultwarden | Critical | 6 hours | Under 1 hour |
-| Immich photos/videos and database | Critical | 24 hours | Under 1 hour for supported recovery scenarios; full disk loss not established |
-| Paperless documents and database | Critical | 24 hours | Under 1 hour |
-| Application configurations | Important | On change / 24 hours | Under 1 hour for core app recovery dependencies |
-| Git repositories | Important | On push / 24 hours | 4 hours |
-| Minecraft worlds | Important | 24 hours when active | 24 hours |
-| Home Assistant | Important (proposed, not confirmed) | 24 hours | 4 hours |
-| Movies/TV and book library | Rebuildable | No bulk-data backup required by current scope | Best effort |
-| Historical monitoring/logs, experimental VM data | Optional | No historical data objective | Best effort |
+| Critical application | Approved RPO |
+|---|---|
+| Vaultwarden | 6 hours |
+| Immich | 24 hours |
+| Paperless | 24 hours |
 
-Retain important application configuration even where bulk content is rebuildable. Owner must explicitly approve RPO and failure-scenario-specific RTO; no implied guarantee for hardware failure.
+| Failure scenario | Approved RTO |
+|---|---|
+| Failed container update | 30 minutes |
+| Application database corruption | 1 hour |
+| Single DNS resolver failure | Minimal interruption |
+| OptiPlex OS corruption with intact data | 1 hour |
+| Complete system SSD failure | 4 hours |
+| External media HDD failure | 24 hours for critical data |
+| Complete physical server failure | 24 hours for critical services |
+| Loss of entire homelab | 72 hours, subject to replacement hardware availability |
 
-## Proposed recovery model
+The owner approved recovery times by failure scenario. Other workload-specific RPOs remain open. DNS and management are supporting dependencies. Application configurations, Git repositories and active Minecraft worlds are important, and Home Assistant classification remains proposed. Retain important configuration for rebuildable media services. Bulk movies, TV and books are rebuildable. Historical metrics, logs and experimental VM data are optional.
 
-1. Preserve application-consistent recovery points: logical database exports paired with required files, configuration and compatible versions. Verify Immich coverage against actual upload/storage layout; a synchronized subset alone does not prove all originals recoverable.
-2. Validate actual remote filesystem identity and accessibility before writing; automount presence alone is insufficient. Check source mount/data availability too. Avoid overwriting the only good backup or propagating accidental deletions without versioned recovery.
-3. Use staged artifacts, completion manifests, integrity checks, retention after successful completion, concurrency control and restart/error handling. Test interrupted or unavailable-target scenarios in a lab.
-4. Retain existing desktop destination initially and add independent, encrypted, versioned critical-data protection. Aim for three copies including source, separate storage and offline/offsite protection where feasible; keep keys and recovery instructions independently recoverable.
-5. Back up both DNS configurations and necessary Proxmox guest/host settings off-host. Snapshots support short-term rollback, not disaster recovery. Preserve original Pi boot media.
-6. Use an isolated restore environment. Avoid sending notifications, publishing DDNS, reusing active identities or exposing restored private apps. Verify representative data, authentication and dependencies; securely remove test copies when authorized.
+## Owner-approved backup direction
 
-Candidate retention: daily configuration/application recovery points for 14–30 days, weekly guest backups for four weeks, change-triggered config backups, quarterly restore exercises. Adjust after measuring size, growth, available capacity and actual RPO. Use incremental/deduplicated versioning where warranted; never prune the only verified recovery point.
+- Retain existing desktop power habits and introduce controlled backup retries. Retries can recover from temporary unavailability. They cannot guarantee an off-host RPO while the desktop remains unavailable. This is an unresolved architectural constraint.
+- Retain and improve the existing local Restic repository initially. Its production SSD placement limits recovery to scenarios where that SSD remains usable. Validate integrity, scope, access and recovery during engineering.
+- Evaluate encrypted cloud and offline/offsite physical storage before selecting independent disaster protection.
 
-## Existing and target alerting
+## Proposed implementation defaults
 
-The owner reports existing backup age thresholds of 72 hours (critical) and 168 hours (noncritical). See [alerting](../alerting.md). Keep current alarms initially and align future alert thresholds and retries with agreed RPO. Include missing metrics, failed backup attempts, failed service restart, mount failures and integrity failures. Measure last completed successful recovery point, not merely file modification or script invocation. Preserve alert delivery when the monitored host fails.
+Validate these schedules and retry settings before deployment.
 
-## One-hour feasibility
+| Scope | Proposed schedule |
+|---|---|
+| Vaultwarden | Every 3 hours |
+| Immich and Paperless | Every 12 hours |
+| Important application configuration | Daily and before major changes |
+| DNS configuration | Daily and after approved changes |
+| Minecraft worlds | Daily while active |
+| Proxmox guests | Weekly and before major changes, subject to workload-specific recovery requirements |
+| Local Restic | Daily |
 
-A transfer of approximately 267 GiB at an illustrative effective rate of 90 MiB/s takes about 51 minutes before provisioning, verification, database import and app startup. This is an estimate, not a throughput measurement. A full photo-library or physical-disk failure may exceed the target on current equipment. Measure recovery for container/update failure, intact-data host recovery and complete storage loss separately. Keep spare compute capacity and evaluate prepared recovery environments or independent replicas before promising a one-hour disaster RTO.
+Start with a 30-minute controlled retry interval. Validate behavior when the desktop is unavailable and when retries coincide with the next scheduled run. Evaluate an online Vaultwarden database backup to minimize interruption, including whether it can be paired consistently with required files and configuration.
 
-## Required records
+### Candidate retention
 
-Maintain a private backup catalog: scope, source and destination, last verified success, retention, restore procedure, encryption/key ownership, test date, measured RPO/RTO and unresolved risks. Public runbooks may use placeholders; do not commit backup files, credentials, private identities or document/photo contents.
+| Scope | Candidate retention |
+|---|---|
+| Critical application state and versioned Immich originals | 14 daily, 4 weekly, 6 monthly |
+| Important application and DNS configurations | 7 daily, 4 weekly, 3 monthly |
+| Important Proxmox guests | 4 weekly, 3 monthly |
+| Minecraft worlds | 7 daily while active, 4 weekly |
+| Local Restic | Retain existing 7 daily, 4 weekly, 6 monthly policy initially |
+
+Preserve all existing recovery points until replacement retention policies are validated. Measure capacity and growth, verify coverage against recovery requirements, and obtain explicit approval before pruning.
+
+## Backup safety, monitoring and verification
+
+- Verify source and destination filesystem identity, availability and accessibility before writing. Prevent overlapping runs, including retries. Preserve previous successful recovery points.
+- Stage artifacts and publish success only after validating the complete recovery set. Use application-aware database backups paired with required files, configuration and compatible versions. Verify Immich originals against the actual storage layout and protect them with versioning.
+- Report backup and service restart failures accurately. Validate unavailable storage, partial writes, overlapping attempts and restart failures in an isolated lab before promotion.
+- Protect recovery credentials and verify that encryption keys and recovery instructions can be recovered independently of the systems they protect.
+- Monitor the last successful complete recovery point, failed attempts, restart failures and stale or missing collector output. Include Restic in the coverage. Align future alert thresholds with applicable RPOs and test delivery. Keep existing alerts until replacements are validated. The December audit records current 72-hour critical and 168-hour noncritical thresholds. [Backup reconciliation](../audits/backup-reconciliation-2026-12-02.md)
+- Perform quarterly isolated critical application restore exercises. Verify representative data, authentication and dependencies with production routes, identity reuse and notifications disabled. Time recovery from scenario onset to verified service capability and record the age of the newest usable recovery point. Back up both DNS configurations and needed Proxmox guest and host settings off-host, and test single-resolver failover and guest recovery. Preserve original Pi boot media and existing infrastructure artifacts. [Acceptance criteria](acceptance-criteria.md)
+
+Maintain a private backup catalog with scope, source, destination, last verified success, retention, restore procedure, encryption key ownership, test timing and unresolved risks. Keep backup contents and credentials outside Git.
+
+## Independent disaster protection and feasibility
+
+| Candidate | Evaluation rationale |
+|---|---|
+| Restic with encrypted Backblaze B2 object storage | Lead candidate for automated independent backups with low upfront costs. Evaluate recurring costs, restore throughput and recovery from an independent environment. |
+| Restic with encrypted offline/offsite external HDD | Offers offline isolation and requires manual connection, rotation and offsite storage. Evaluate how rotation affects recovery-point currency and drive availability. |
+
+Final destination selection is pending. Purchase and subscription approval are separate decisions. Compare measured backup and restore performance, capacity, availability and independent key recovery before selecting a destination.
+
+The December audit demonstrated no critical application restore. For scale, transferring approximately 267 GiB at an illustrative 90 MiB/s takes about 51 minutes before provisioning, verification, database import and application startup. Actual restore throughput, replacement hardware availability and dependency recovery can affect disaster recovery times. Validate intact-data recovery and full storage loss separately. [Backup reconciliation](../audits/backup-reconciliation-2026-12-02.md)

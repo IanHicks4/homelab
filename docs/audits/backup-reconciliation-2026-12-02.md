@@ -2,7 +2,7 @@
 
 **Audit date:** December 2, 2026
 **Change class:** Docs-only
-**Status:** Technical discovery complete. Documentation review and merge pending.
+**Status:** Phase 1.1 complete. Documentation merged in PR #50.
 
 ## Executive summary
 
@@ -87,6 +87,6 @@ This is a point-in-time operator inventory and repository review. Repository scr
 
 - [x] Record the read-only comparison baseline, observed backup sources and destination, freshness, retention and unresolved coverage.
 - [x] Document drift, evidence limitations and prioritized follow-up in the audit and findings register. Record the milestone in the roadmap and project overview.
-- [ ] Complete documentation review and merge the four scoped files into `main`.
+- [x] Complete documentation review and merge the four scoped files into `main` (PR #50).
 
-Phase 1.1 closes discovery and documentation after merge. Recovery readiness remains subject to the later [acceptance criteria](../homelab-v2/acceptance-criteria.md) and [recovery objectives](../homelab-v2/recovery-objectives.md).
+Phase 1.1 closed discovery and documentation. Recovery readiness remains subject to the later [acceptance criteria](../homelab-v2/acceptance-criteria.md) and [recovery objectives](../homelab-v2/recovery-objectives.md).

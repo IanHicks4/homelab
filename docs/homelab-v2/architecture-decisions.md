@@ -19,13 +19,19 @@ Date: 2026-12-02. This register distinguishes owner-confirmed requirements from 
 | ADR-013 | Retain Proxmox host, selectively modernize guests; no cluster. | Proposed |
 | ADR-014 | Keep storage-intensive production on OptiPlex; move selected independent observability/engineering workloads to P360. | Proposed |
 | ADR-015 | Continue Docker Compose; no Kubernetes or distributed storage in initial architecture. | Proposed |
-| ADR-016 | Use existing application-aware scripts and SMB target initially; evaluate encrypted versioned storage and third copy. | Proposed |
+| ADR-016 | Use existing application-aware scripts and SMB target initially. See ADR-022 for desktop and local Restic policy and ADR-023 for independent protection. | Proposed implementation |
 | ADR-017 | Recovery-first sequencing; require evidence before disruptive changes. | Proposed |
 | ADR-018 | Retain existing Git workflow, add Ansible/cloud-init incrementally and isolate runners. | Proposed |
 | ADR-019 | Retain/explore selected workloads; archive unnecessary lab workloads rather than automatically delete. | Confirmed scope / proposed lifecycle |
 | ADR-020 | Prioritize backup storage and power resilience over performance hardware if funding is allocated. | Proposed |
+| ADR-021 | Adopt scenario-specific RTOs and critical application RPOs of 6 hours for Vaultwarden and 24 hours each for Immich and Paperless. Validate against usable recovery points and timed restores. | Owner-approved policy in Phase 1.2 |
+| ADR-022 | Retain existing desktop power habits, add controlled retries and retain and improve local Restic initially. Desktop availability still limits off-host recovery-point currency. | Owner-approved policy in Phase 1.2 |
+| ADR-023 | Evaluate encrypted Restic backups to Backblaze B2 and to an offline/offsite external HDD. B2 leads on automation and low upfront cost. Offline drives offer isolation and require manual rotation. | Owner-approved evaluation in Phase 1.2. Destination and spending pending |
+| ADR-024 | Evaluate backup cadences, an initial 30-minute retry interval, candidate retention and an online Vaultwarden database backup. Validate safety, capacity and recovery before deployment or pruning. | Proposed implementation |
 
 These consolidated IDs supersede informal conversation numbering; no old operational ADR files are changed.
+
+The [recovery policy](recovery-objectives.md) records the full objectives, safety requirements and evaluation criteria.
 
 ## Alternatives and tradeoffs
 
