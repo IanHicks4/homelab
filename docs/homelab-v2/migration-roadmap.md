@@ -1,6 +1,6 @@
 # Migration roadmap
 
-Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. The Phase 1.3a safeguards merged in PR #52, the Phase 1.3b Vaultwarden integration in PR #53, and the Phase 1.3c.1 Immich integration in PR #54. The Phase 1.3c.2 Paperless integration merged in PR #55. Phase 1.3d has a repository candidate and passing mocked Restic tests. Production work requires separate approval.
+Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. The Phase 1.3a safeguards merged in PR #52, the Phase 1.3b Vaultwarden integration in PR #53, and the Phase 1.3c.1 Immich integration in PR #54. The Phase 1.3c.2 Paperless integration merged in PR #55. The Phase 1.3d local Restic integration merged in PR #56. Phase 1.3e provides a status-reporting candidate for repository review. Production work requires separate approval.
 
 | Phase | Work | Exit gate |
 |---|---|---|
@@ -32,7 +32,7 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 
 ### Phase 1.3 backup engineering
 
-Use small PRs and isolated lab validation, then seek separate approval for production promotion. Phases 1.3e and 1.3f remain pending.
+Use small PRs and isolated lab validation, then seek separate approval for production promotion. Phase 1.3f remains pending, along with alert integration and per-workload cutover.
 
 | Task | Scope | Validation |
 |---|---|---|
@@ -40,9 +40,9 @@ Use small PRs and isolated lab validation, then seek separate approval for produ
 | 1.3b | [Vaultwarden quiesced backup](vaultwarden-backup-engineering.md) merged in PR #53 | Real CIFS and service validation, monitoring compatibility, isolated application restore and production promotion remain pending |
 | 1.3c.1 | [Immich versioned backup](immich-backup-engineering.md) merged in PR #54 | Dedicated repository provisioning, persistence classification, runtime validation, application restore, monitoring, scheduling and production promotion remain pending |
 | 1.3c.2 | [Paperless backup](paperless-backup-engineering.md) merged in PR #55 with synthetic recovery-set extraction and failure tests | Writer coordination, CIFS validation, isolated application recovery, monitoring compatibility, scheduling and production promotion remain pending |
-| 1.3d | [Local Restic and retention engineering](restic-backup-engineering.md) implemented for repository review | Validate with genuine Restic 0.16.4 in a disposable lab. Production credential recovery, permissions, capacity, integrity, restoration and separate retention approval remain gates |
-| 1.3e | Backup status reporting | Verify complete recovery-point success, failed attempts and stale or missing collector output. Prepare RPO-aligned alerts for validation in 1.8 |
-| 1.3f | Deployment and scheduling engineering | Design versioned releases beneath `/opt/homelab`, protected host-specific configuration beneath `/etc/homelab`, and runtime state and staging beneath `/var/lib/homelab`. Evaluate systemd services and timers, controlled retries, monitoring compatibility and per-application rollout and rollback. Preserve existing cron jobs until individual cutover |
+| 1.3d | [Local Restic and retention engineering](restic-backup-engineering.md) merged in PR #56 | Validate with genuine Restic 0.16.4 in a disposable lab. Production credential recovery, permissions, capacity, integrity, restoration and separate retention approval remain gates |
+| 1.3e | [Backup status reporting](backup-status-engineering.md) implemented for repository review | Exercise PromQL with the deployed Prometheus tool version, validate exact selectors and alert delivery, and preserve legacy coverage until each workload passes cutover |
+| 1.3f | Deployment and scheduling engineering | Design versioned releases beneath `/opt/homelab`, protected host-specific configuration beneath `/etc/homelab`, and runtime state and staging beneath `/var/lib/homelab`. Evaluate systemd services and timers, wire trusted status production, controlled retries and candidate monitoring, and validate per-application rollout and rollback. Preserve existing cron jobs until individual cutover |
 
 The owner accepted the Phase 1.3f paths and scheduler candidates as architectural direction. They remain deployment design inputs. Each actual deployment requires individual change approval.
 
