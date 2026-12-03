@@ -314,6 +314,24 @@ class BackupStatus(unittest.TestCase):
         self.assertEqual(self.value(data, "capture_timestamp_seconds", "paperless"), capture)
         self.assertEqual(self.value(data, "attempt_exit_code", "paperless", operation="backup"), 70)
 
+    def test_forced_attempt_reports_actual_exit_and_unresolved_recovery(self):
+        capture = self.register("vaultwarden")
+        token = self.writer("start", "vaultwarden")
+        with self.assertRaises(ValueError):
+            self.writer("finish", "vaultwarden", attempt=token, outcome="interrupted", exit_code=0,
+                        termination="forced", service_recovery="unresolved", recovery_id=RECOVERY_ID,
+                        published_at=utc(self.now))
+        self.writer("finish", "vaultwarden", attempt=token, outcome="interrupted", exit_code=0,
+                    termination="forced", service_recovery="unresolved")
+        state = json.loads((self.state / "vaultwarden.json").read_text())
+        self.assertEqual(state["attempts"]["backup"]["termination"], "forced")
+        self.assertTrue(state["service_recovery"]["unresolved"])
+        data = self.collector()
+        self.assertEqual(self.value(data, "capture_timestamp_seconds", "vaultwarden"), capture)
+        self.assertEqual(self.value(data, "attempt_exit_code", "vaultwarden", operation="backup"), 0)
+        self.assertEqual(self.value(data, "attempt_state", "vaultwarden", operation="backup"), 6)
+        self.assertEqual(self.value(data, "service_recovery_failed", "vaultwarden"), 1)
+
     def test_partial_restic_and_unregistered_history(self):
         prior = self.register("restic")
         token = self.writer("start", "restic")

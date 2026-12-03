@@ -9,6 +9,9 @@
   "deadlines": {
     "backup": 14400
   },
+  "recovery_seconds": {
+    "backup": 720
+  },
   "env": {
     "PL_DOCKER_SOCKET": "/REVIEW/docker_socket",
     "PL_SOURCE_MOUNT": "/REVIEW/source_mount",

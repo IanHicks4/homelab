@@ -59,7 +59,11 @@ VARS = {
 ID = r"[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{10}"
 UTC = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
 TOKEN = r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"
-FINALIZATION_GRACE = 900
+FINALIZATION_GRACE = 120
+START_ALLOWANCE = 60
+OUTER_START_SECONDS = 25 * 3600
+OUTER_STOP_SECONDS = 900
+MIN_RECOVERY = {"vaultwarden": 180, "immich": 120, "paperless": 600, "restic": 120}
 PR_SET_CHILD_SUBREAPER = 36
 
 
@@ -104,14 +108,17 @@ def config(service, etc, var):
     filename = etc / "backups" / (service + ".json")
     data = read_json(filename, 0o600)
     info = filename.stat()
-    exact(data, "version scheduled manual deadlines env")
+    exact(data, "version scheduled manual deadlines recovery_seconds env")
     bounded(data["version"], 1, 1)
     expected = ("backup structural full_data retention" if service == "restic" else "backup")
-    for kind in ("scheduled", "manual", "deadlines"):
+    for kind in ("scheduled", "manual", "deadlines", "recovery_seconds"):
         exact(data[kind], expected)
     for op in expected.split():
         require(type(data["manual"][op]) is bool and type(data["scheduled"][op]) is bool)
-        bounded(data["deadlines"][op], 60, 86400)
+        normal = bounded(data["deadlines"][op], 60, 86400)
+        recovery = bounded(data["recovery_seconds"][op], MIN_RECOVERY[service], 720)
+        require(normal + recovery + FINALIZATION_GRACE + START_ALLOWANCE < OUTER_START_SECONDS
+                and recovery + FINALIZATION_GRACE < OUTER_STOP_SECONDS)
     require(service != "paperless" or not data["scheduled"]["backup"])
     if not (any(data["scheduled"].values()) or any(data["manual"].values())):
         return data, f"{info.st_ino}:{info.st_ctime_ns}"
@@ -136,6 +143,8 @@ def config(service, etc, var):
                     ("structural", "full_data", "retention")))
     if service == "paperless":
         require(int(env["PL_OP_TIMEOUT"]) < data["deadlines"]["backup"])
+        require(sum(int(env[k]) for k in ("PL_BROKER_READY_DEADLINE", "PL_DB_READY_DEADLINE",
+                                         "PL_READINESS_PROBE_TIMEOUT")) + 120 <= data["recovery_seconds"]["backup"])
     data["env"] = env
     return data, f"{info.st_ino}:{info.st_ctime_ns}"
 
@@ -223,7 +232,9 @@ class Events:
         return self.operation in ("structural", "full_data") and self.checks == 1, ()
 
 
-def attempt_outcome(code, events):
+def attempt_outcome(code, events, termination=None):
+    if termination:
+        return "interrupted"
     if code == 0:
         return "success"
     if code in (129, 130, 137, 143):
@@ -260,9 +271,59 @@ def drain(stream, events):
                 events.line(line[:-1].decode("ascii"), utc_now())
 
 
-def run_child(command, env, locks, seconds, stop, events, job):
-    # Adopt even descendants which enter a different process group. The backup
-    # entry point still owns its cancellation/recovery sequence and receives TERM.
+def process_identity(pid):
+    # The parenthesized comm field can contain spaces or parentheses.
+    fields = Path(f"/proc/{pid}/stat").read_text(errors="replace").rsplit(")", 1)[1].split()
+    return int(fields[1]), fields[19]  # parent PID and start time
+
+
+def still_owned(pid, started):
+    parent, identity = process_identity(pid)
+    if identity != started:
+        return False
+    seen = {pid}
+    while parent > 1 and parent not in seen:
+        if parent == os.getpid():
+            return True
+        seen.add(parent)
+        parent, _ = process_identity(parent)
+    return False
+
+
+def kill_descendants():
+    # Adopted children can have their own sessions and process groups. Snapshot
+    # the ancestry, then pin each signal target with a pidfd and recheck identity.
+    children = {}
+    for entry in Path("/proc").iterdir():
+        if entry.name.isdecimal():
+            pid = int(entry.name)
+            try:
+                parent, started = process_identity(pid)
+            except (OSError, IndexError, ValueError):
+                continue
+            children.setdefault(parent, []).append((pid, started))
+    pending = list(children.get(os.getpid(), ()))
+    seen = {os.getpid()}
+    while pending:
+        pid, started = pending.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        pending.extend(children.get(pid, ()))
+        try:
+            fd = os.pidfd_open(pid)
+            try:
+                if still_owned(pid, started):
+                    signal.pidfd_send_signal(fd, signal.SIGKILL)
+            finally:
+                os.close(fd)
+        except (OSError, IndexError, ValueError):
+            # Children can exit or reparent during the scan. The caller checks
+            # for unreaped children and repeats rather than assuming success.
+            continue
+
+
+def run_child(command, env, locks, seconds, recovery_seconds, stop, events, job, notice):
     require(ctypes.CDLL(None, use_errno=True).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0)
     with subprocess.Popen(command, env={**ENV, **env}, stdin=subprocess.DEVNULL,
                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
@@ -270,28 +331,40 @@ def run_child(command, env, locks, seconds, stop, events, job):
         reader = threading.Thread(target=drain, args=(child.stderr, events))
         reader.start()
         deadline = time.monotonic() + seconds
-        sent = False
-        while child.poll() is None:
-            if (stop.requested or time.monotonic() >= deadline) and not sent:
-                child.terminate()
-                sent = True
-            try:
-                child.wait(timeout=0.2)
-            except subprocess.TimeoutExpired:
-                pass
+        force_at = None
+        termination = None
         waiting = False
         while True:
-            try:
-                pid, _ = os.waitpid(-1, os.WNOHANG)
-            except ChildProcessError:
-                break
-            if pid == 0:
+            if child.poll() is not None:
+                # Only reap adopted children after Popen has collected its own
+                # child so its actual exit status is never lost.
+                try:
+                    pid, _ = os.waitpid(-1, os.WNOHANG)
+                except ChildProcessError:
+                    break
+                if pid:
+                    continue
                 if not waiting:
                     log(job, "waiting_for_descendants")
                     waiting = True
-                time.sleep(0.1)
+            now = time.monotonic()
+            if termination is None and (stop.requested or now >= deadline):
+                termination = "cancelled"
+                force_at = now + recovery_seconds
+                if child.returncode is None:
+                    child.terminate()
+                notice(termination)
+            if force_at is not None and now >= force_at:
+                if termination != "forced":
+                    termination = "forced"
+                    notice(termination)
+                kill_descendants()
+            # A kernel-blocked child can retain locks even after KILL. Stay
+            # accountable until it exits or the systemd cgroup fence takes over.
+            time.sleep(0.1)
         reader.join()
-        return child.returncode if child.returncode >= 0 else 128 - child.returncode
+        code = child.returncode if child.returncode >= 0 else 128 - child.returncode
+        return code, termination
 
 
 def status_call(base, args, locks):
@@ -327,6 +400,14 @@ def finish_attempt(base, pending, locks, folder, service, operation, job):
         if int(time.time()) < pending["deadline"]:
             return False
         log(job, "attempt_abandoned")
+        pending["abandoned"] = True
+        if operation == "backup" and service in ("vaultwarden", "paperless"):
+            observed = pending["cancellation_at"] or attempt["start"]
+            at = datetime.fromtimestamp(observed, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            rc, _ = status_call(base, ["assess-service", service, "--result", "unresolved",
+                                      "--observed-at", at], locks)
+            if rc != 0:
+                log(job, "service_assessment_pending")
         return True
     args = ["finish", service, "--operation", operation, "--attempt", pending["token"], *pending["finish"]]
     publication = pending["publication"]
@@ -340,6 +421,7 @@ def finish_attempt(base, pending, locks, folder, service, operation, job):
         return True
     if int(time.time()) >= pending["deadline"]:
         log(job, "finalization_abandoned")
+        pending["abandoned"] = True
         return True
     log(job, "finalization_pending")
     return False
@@ -347,7 +429,8 @@ def finish_attempt(base, pending, locks, folder, service, operation, job):
 
 def read_scheduler(path):
     state = read_json(path, 0o600) if os.path.lexists(path) else new_state()
-    exact(state, "version window selected_at retries due generation pending")
+    state.setdefault("last_abandoned", None)
+    exact(state, "version window selected_at retries due generation pending last_abandoned")
     bounded(state["version"], 1, 1)
     for field in ("window", "selected_at"):
         bounded(state[field], 0, 2**63 - 1)
@@ -357,7 +440,12 @@ def read_scheduler(path):
     require(isinstance(state["generation"], str) and re.fullmatch(r"(?:[a-f0-9]{64})?", state["generation"]))
     pending = state["pending"]
     if pending is not None:
-        exact(pending, "token deadline finish publication generation")
+        pending.setdefault("termination", None)
+        pending.setdefault("cancellation_at", None)
+        exact(pending, "token deadline finish publication generation termination cancellation_at")
+        require(pending["termination"] in (None, "cancelled", "forced"))
+        if pending["cancellation_at"] is not None:
+            bounded(pending["cancellation_at"], 1, 2**63 - 1)
         require(re.fullmatch(TOKEN, pending["token"]) and re.fullmatch(r"[a-f0-9]{64}", pending["generation"]))
         bounded(pending["deadline"], 1, 2**63 - 1)
         if pending["publication"] is not None:
@@ -368,7 +456,8 @@ def read_scheduler(path):
             patterns = {
                 "--outcome": r"success|failed|destination_unavailable|lock_contended|interrupted",
                 "--exit-code": r"[0-9]{1,3}", "--destination": r"verified|unavailable",
-                "--service-recovery": r"failed", "--maintenance-unverified": None,
+                "--service-recovery": r"failed|unresolved", "--maintenance-unverified": None,
+                "--termination": r"cancelled|forced",
                 "--counts": r"[0-9]{1,10}",
             }
             finish = pending["finish"]
@@ -384,6 +473,12 @@ def read_scheduler(path):
                 index += count + 1
             require({"--outcome", "--exit-code"} <= seen)
     return state
+
+
+def clear_pending(state, pending):
+    if pending.get("abandoned"):
+        state["last_abandoned"] = {field: pending[field] for field in ("token", "termination", "finish")}
+    state["pending"] = None
 
 
 def dispatch(args, etc, var, release, promotion, deployment_fd, stop):
@@ -412,7 +507,7 @@ def dispatch(args, etc, var, release, promotion, deployment_fd, stop):
                 pending["publication"] = None
             if not finish_attempt(status_cmd, pending, locks, status_folder, service, operation, job):
                 return 73
-            state["pending"] = None
+            clear_pending(state, pending)
             atomic_json(state_file, state)
             # Recovered finalization never implicitly launches a new backup.
             return 0
@@ -434,8 +529,9 @@ def dispatch(args, etc, var, release, promotion, deployment_fd, stop):
             return 0
         verify_monitoring(service, env, read_json(status_file, 0o600))
         timeout = data["deadlines"][operation]
+        recovery_seconds = data["recovery_seconds"][operation]
         rc, token = status_call(status_cmd, ["start", service, "--operation", operation,
-                                            "--timeout-seconds", str(timeout + FINALIZATION_GRACE)], locks)
+                                            "--timeout-seconds", str(timeout + recovery_seconds + FINALIZATION_GRACE)], locks)
         if rc != 0 or not re.fullmatch(TOKEN, token):
             log(job, "attempt_start_failed")
             return rc or 74
@@ -443,7 +539,7 @@ def dispatch(args, etc, var, release, promotion, deployment_fd, stop):
         require(current_attempt is not None and current_attempt["id"] == token
                 and current_attempt["finish"] is None)
         pending = {"token": token, "deadline": current_attempt["deadline"], "finish": None,
-                   "publication": None, "generation": generation}
+                   "publication": None, "generation": generation, "termination": None, "cancellation_at": None}
         state["pending"] = pending
         atomic_json(state_file, state)
         log(job, mode)
@@ -458,15 +554,30 @@ def dispatch(args, etc, var, release, promotion, deployment_fd, stop):
                             and window(job, int(time.time()))[0] == state["window"])
             except (ValueError, OSError):
                 allowed = False
-        code = run_child(["/bin/bash", str(release / "scripts/backups" / script), *flags],
-                         env, locks, timeout, stop, events, job) if allowed else 143
-        outcome = attempt_outcome(code, events)
+        def notice(termination):
+            pending["termination"] = termination
+            pending["cancellation_at"] = int(time.time())
+            try:
+                atomic_json(state_file, state)
+            except OSError:
+                log(job, "cancellation_state_write_failed")
+            log(job, "forced_termination" if termination == "forced" else "cancellation_started")
+
+        code, termination = run_child(["/bin/bash", str(release / "scripts/backups" / script), *flags],
+                                      env, locks, timeout, recovery_seconds, stop, events, job, notice
+                                      ) if allowed else (143, "cancelled")
+        outcome = attempt_outcome(code, events, termination)
         finish = ["--outcome", outcome, "--exit-code", str(code)]
+        if termination:
+            finish += ["--termination", termination]
         if outcome == "destination_unavailable":
             finish += ["--destination", "unavailable"]
-        if events.recovery_failed and code != 0:
+        if events.recovery_failed and (code != 0 or termination):
             finish += ["--service-recovery", "failed"]
             log(job, "dependency_recovery_failed" if events.dependency_failed else "service_recovery_failed")
+        elif termination == "forced" and operation == "backup" and service in ("vaultwarden", "paperless"):
+            finish += ["--service-recovery", "unresolved"]
+            log(job, "service_recovery_unresolved")
         if code == 64:
             log(job, "invalid_configuration")
         if operation == "backup" and outcome in ("success", "failed") and code != 3:
@@ -475,7 +586,7 @@ def dispatch(args, etc, var, release, promotion, deployment_fd, stop):
                 finish += ["--destination", "verified"]
             elif code == 0 or events.validated or events.bad_publication:
                 log(job, "publication_unverified")
-        if operation != "backup" and code == 0:
+        if operation != "backup" and code == 0 and not termination:
             confirmed, counts = events.maintenance()
             if not confirmed:
                 finish += ["--maintenance-unverified"]
@@ -489,7 +600,7 @@ def dispatch(args, etc, var, release, promotion, deployment_fd, stop):
             retry_after(job, state, int(time.time()))
         atomic_json(state_file, state)
         if finish_attempt(status_cmd, pending, locks, status_folder, service, operation, job):
-            state["pending"] = None
+            clear_pending(state, pending)
             atomic_json(state_file, state)
         log(job, outcome)
         return code

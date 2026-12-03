@@ -9,6 +9,9 @@
   "deadlines": {
     "backup": 28800
   },
+  "recovery_seconds": {
+    "backup": 180
+  },
   "env": {
     "IM_MEDIA_MOUNT": "/REVIEW/media_mount",
     "IM_UPLOAD_ROOT": "/REVIEW/upload_root",

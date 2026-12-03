@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -138,6 +139,64 @@ class Scheduling(unittest.TestCase):
         self.assertEqual(launcher.attempt_outcome(75, offline), "destination_unavailable")
         offline.validated.append((rid, at))
         self.assertEqual(launcher.attempt_outcome(75, offline), "failed")
+
+    def test_supervision_deadlines_and_grace_with_real_processes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            marker = Path(folder) / "recovery"
+            events = launcher.Events("vaultwarden", "backup")
+            observations = []
+
+            def run(source, deadline=0.5, grace=0.35):
+                return launcher.run_child([sys.executable, "-c", source], {}, (), deadline, grace,
+                                          launcher.Stop(), events, "fixture", observations.append)
+
+            self.assertEqual(run("raise SystemExit(7)"), (7, None))
+            self.assertEqual(observations, [])
+            graceful = (
+                "import signal,time,pathlib\n"
+                "def recover(*_):\n"
+                "    time.sleep(0.12)\n"
+                f"    pathlib.Path({str(marker)!r}).touch()\n"
+                "    raise SystemExit(0)\n"
+                "signal.signal(signal.SIGTERM,recover)\n"
+                "while True: time.sleep(0.01)\n"
+            )
+            self.assertEqual(run(graceful), (0, "cancelled"))
+            self.assertTrue(marker.exists())
+            self.assertEqual(observations, ["cancelled"])
+            observations.clear()
+            ignore = "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)"
+            self.assertEqual(run(ignore), (137, "forced"))
+            self.assertEqual(observations, ["cancelled", "forced"])
+            events.retryable = True
+            self.assertEqual(launcher.attempt_outcome(75, events, "forced"), "interrupted")
+
+    def test_escalation_waits_for_adopted_process_and_retains_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            pid_file = root / "child"
+            guard = root / "guard"
+            guard.touch()
+            observations = []
+
+            def notify(termination):
+                observations.append(termination)
+                with self.assertRaises(BlockingIOError):
+                    with release.lock(root, "guard", exclusive=True):
+                        pass
+
+            sleeper = "import time; time.sleep(30)"
+            spawn = ("import subprocess,sys,pathlib\n"
+                     f"child=subprocess.Popen([sys.executable,'-c',{sleeper!r}],start_new_session=True)\n"
+                     f"pathlib.Path({str(pid_file)!r}).write_text(str(child.pid))\n")
+            with release.lock(root, "guard", exclusive=True) as fd:
+                code, termination = launcher.run_child([sys.executable, "-c", spawn], {}, (fd,),
+                    0.45, 0.25, launcher.Stop(), launcher.Events("restic", "backup"), "fixture", notify)
+                self.assertEqual((code, termination), (0, "forced"))
+                self.assertFalse(Path("/proc", pid_file.read_text()).exists())
+            self.assertEqual(observations, ["cancelled", "forced"])
+            with release.lock(root, "guard", exclusive=True):
+                pass
 
     def test_status_writer_contention_budget(self):
         outcomes = [subprocess.CompletedProcess([], 73, b""), subprocess.CompletedProcess([], 0, b"ready")]
@@ -287,6 +346,20 @@ class Deployment(unittest.TestCase):
             self.assertEqual(self.run_job().returncode, 73)
         self.assertFalse((self.source / "calls").exists())
 
+    def test_configured_grace_caps_and_manual_release_gate(self):
+        self.configure()
+        p = self.etc / "backups/restic.json"
+        data = json.loads(p.read_text())
+        self.assertEqual(launcher.config("restic", self.etc, self.var)[0]["recovery_seconds"]["backup"], 180)
+        for value in (0, 721):
+            data["recovery_seconds"]["backup"] = value
+            p.write_text(json.dumps(data))
+            self.assertEqual(self.run_job().returncode, 74)
+        self.configure()
+        with release.lock(self.locks, "deployment.lock", exclusive=True):
+            self.assertEqual(self.run_job().returncode, 73)
+        self.assertFalse((self.source / "calls").exists())
+
     def test_exact_status_nonzero_publication_registration_failure_and_maintenance(self):
         self.configure()
         state = self.var / "backup-status/restic.json"
@@ -392,9 +465,15 @@ class Deployment(unittest.TestCase):
                         break
                     time.sleep(0.01)
                 self.assertTrue(pending["finish"])
-                child.terminate()
+                child.kill()
                 child.communicate(timeout=12)
-            self.assertEqual(self.run_job().returncode, 0)
+                self.assertEqual(child.returncode, -signal.SIGKILL)
+            for _ in range(20):
+                result = self.run_job()
+                if result.returncode != 73:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual((self.source / "calls").read_text().splitlines(), ["hold"])
             data = json.loads((status_dir / "restic.json").read_text())
             self.assertEqual(data["attempts"]["backup"]["outcome"], "success")

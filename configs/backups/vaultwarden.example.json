@@ -9,6 +9,9 @@
   "deadlines": {
     "backup": 2700
   },
+  "recovery_seconds": {
+    "backup": 300
+  },
   "env": {
     "VW_DATA_DIR": "/REVIEW/data_dir",
     "VW_COMPOSE_FILE": "/REVIEW/compose_file",

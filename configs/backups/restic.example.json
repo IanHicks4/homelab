@@ -18,6 +18,12 @@
     "full_data": 86400,
     "retention": 36000
   },
+  "recovery_seconds": {
+    "backup": 180,
+    "structural": 180,
+    "full_data": 180,
+    "retention": 180
+  },
   "env": {
     "LR_REPOSITORY": "/srv/backups/restic",
     "LR_REPOSITORY_MOUNT": "/REVIEW/repository_mount",
