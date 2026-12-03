@@ -86,7 +86,7 @@ _backup_owns_stage() {
 }
 
 backup_validate_artifact() (
-    local file=${1-}
+    local file=${1-} bytes
     [[ -f $file && ! -L $file && -s $file && -r $file ]] || return 74
     case $file in
         *.tar.gz)
@@ -95,7 +95,12 @@ backup_validate_artifact() (
             # GNU tar can accept a short non-tar stream as an empty archive.
             tar -tzf "$file" 2>/dev/null | awk 'END { exit (NR == 0) }' || return 74
             ;;
-        *.gz) gzip -t -- "$file" 2>/dev/null || return 74 ;;
+        *.gz)
+            set -o pipefail
+            # Read every member for integrity and count actual decompressed bytes.
+            bytes=$(gzip -dc -- "$file" 2>/dev/null | wc -c) || return 74
+            [[ $bytes =~ [1-9] ]] || return 74
+            ;;
     esac
 )
 
@@ -141,7 +146,7 @@ backup_verify_manifest() (
     sha256sum -- "$@" | cmp -s -- - SHA256SUMS || return 74
 )
 
-_backup_check_stage_layout() (
+_backup_check_set_layout() (
     cd -- "$1" || return 74
     shift
     unset GLOBIGNORE
@@ -153,7 +158,7 @@ _backup_check_stage_layout() (
 )
 
 backup_publish_set() {
-    local name final id
+    local name final id manifest moved_manifest
     _backup_owns_stage || return 64
     _backup_check_names "$@" || return 64
     id=${_backup_stage##*/.stage-}
@@ -168,12 +173,20 @@ backup_publish_set() {
         done
     fi
     backup_verify_manifest "$_backup_stage" "$@" || return "$?"
-    _backup_check_stage_layout "$_backup_stage" "$@" || return "$?"
+    _backup_check_set_layout "$_backup_stage" "$@" || return "$?"
+    manifest=$(sha256sum < "$_backup_stage/SHA256SUMS") || return 74
 
     # GNU mv -n can report success when it skips an existing target.
     mv -nT -- "$_backup_stage" "$final" || return 74
     [[ ! -e $_backup_stage && ! -L $_backup_stage ]] || return 74
-    # A failed move or marker creation leaves a set readers must ignore.
+    # Require a same-directory rename and recheck what readers will see.
+    [[ -d $final && ! -L $final ]] || return 74
+    [[ $(stat -Lc '%d:%i' -- "$final") == "$_backup_stage_identity" ]] || return 74
+    _backup_check_set_layout "$final" "$@" || return "$?"
+    backup_verify_manifest "$final" "$@" || return "$?"
+    moved_manifest=$(sha256sum < "$final/SHA256SUMS") || return 74
+    [[ $moved_manifest == "$manifest" ]] || return 74
+    # A failed move, verification or marker creation leaves an unmarked set.
     mkdir -- "$final/.complete" || return 74
     unset _backup_stage _backup_stage_identity _backup_stage_owner BACKUP_STAGE_DIR
     BACKUP_RECOVERY_ID=$id

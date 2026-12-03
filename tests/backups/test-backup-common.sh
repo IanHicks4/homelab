@@ -125,14 +125,24 @@ expect_status 0 backup_with_lock "$lock" true
 printf 'PASS: lock acquisition, contention, distinct jobs and release on exit\n'
 
 gzip -c -- "$temp/source" > "$temp/valid.gz"
+gzip -c </dev/null > "$temp/empty-payload.gz"
+cat -- "$temp/empty-payload.gz" "$temp/empty-payload.gz" > "$temp/all-empty.gz"
+cat -- "$temp/empty-payload.gz" "$temp/valid.gz" > "$temp/concatenated.gz"
 tar -czf "$temp/valid.tar.gz" -C "$temp" source
 printf 'not a stream\n' > "$temp/corrupt.gz"
+cp -- "$temp/concatenated.gz" "$temp/truncated-member.gz"
+truncate -s -1 -- "$temp/truncated-member.gz"
 gzip -c -- "$temp/source" > "$temp/not-tar.tar.gz"
 touch -- "$temp/empty"
 expect_status 74 backup_validate_artifact "$temp/missing"
 expect_status 74 backup_validate_artifact "$temp/empty"
 expect_status 0 backup_validate_artifact "$temp/valid.gz"
+expect_status 0 backup_validate_artifact "$temp/concatenated.gz"
 expect_status 0 backup_validate_artifact "$temp/valid.tar.gz"
+expect_status 0 gzip -t -- "$temp/empty-payload.gz"
+expect_status 74 backup_validate_artifact "$temp/empty-payload.gz"
+expect_status 74 backup_validate_artifact "$temp/all-empty.gz"
+expect_status 74 backup_validate_artifact "$temp/truncated-member.gz"
 expect_status 74 backup_validate_artifact "$temp/corrupt.gz"
 expect_status 74 backup_validate_artifact "$temp/not-tar.tar.gz"
 
@@ -212,6 +222,68 @@ expect_status 0 backup_verify_manifest "$temp/sets/$first" db.gz files.tar.gz
 [[ -d $temp/sets/$first/.complete ]] || fail "prior set was damaged"
 printf 'PASS: same-second IDs, no replacement and preservation after failed staging/publication\n'
 
+post_move_failure() (
+    local fault=$1 final
+    mv() {
+        local target=${*: -1}
+        if [[ $fault == copied_directory ]]; then
+            local source=${@: -2:1}
+            cp -a -- "$source" "$target" &&
+                rm -- "$source/db.gz" "$source/SHA256SUMS" &&
+                rmdir -- "$source"
+            return "$?"
+        fi
+        command mv "$@" || return "$?"
+        case $fault in
+            missing_artifact) rm -- "$target/db.gz" ;;
+            changed_artifact) printf 'changed\n' > "$target/db.gz" ;;
+            rewritten_manifest)
+                (
+                    cd -- "$target" &&
+                        printf 'changed\n' | gzip > db.gz &&
+                        sha256sum -- db.gz > SHA256SUMS
+                )
+                ;;
+            marker_failure) ;;
+        esac
+    }
+    mkdir() {
+        if [[ $fault == marker_failure && ${*: -1} == */.complete ]]; then
+            touch -- "$temp/marker-attempted" || return "$?"
+            return 1
+        fi
+        command mkdir "$@"
+    }
+
+    expect_status 0 backup_begin_set "$temp/sets"
+    final=$temp/sets/$BACKUP_RECOVERY_ID
+    cp -- "$temp/valid.gz" "$BACKUP_STAGE_DIR/db.gz"
+    expect_status 0 backup_write_manifest "$BACKUP_STAGE_DIR" db.gz
+    expect_status 0 backup_verify_manifest "$BACKUP_STAGE_DIR" db.gz
+    expect_status 74 backup_publish_set db.gz
+    [[ ! -e $BACKUP_STAGE_DIR && -d $final && ! -e $final/.complete ]] ||
+        fail "post-move failure did not leave an unmarked final set"
+    case $fault in
+        marker_failure)
+            [[ -f $temp/marker-attempted ]] || fail "marker failure was not exercised"
+            expect_status 0 backup_verify_manifest "$final" db.gz
+            ;;
+        copied_directory|rewritten_manifest) expect_status 0 backup_verify_manifest "$final" db.gz ;;
+        *) expect_status 74 backup_verify_manifest "$final" db.gz ;;
+    esac
+    expect_status 0 backup_cleanup_stage
+    [[ -d $final && ! -e $final/.complete && -d $temp/sets/$first/.complete ]] ||
+        fail "cleanup damaged a final recovery set"
+    expect_status 0 backup_verify_manifest "$temp/sets/$first" db.gz files.tar.gz
+)
+
+post_move_failure missing_artifact
+post_move_failure changed_artifact
+post_move_failure copied_directory
+post_move_failure rewritten_manifest
+post_move_failure marker_failure
+printf 'PASS: post-move artifact verification and completion marker failure\n'
+
 interrupted_job() {
     trap 'exit 143' TERM
     trap 'status=$?; backup_cleanup_stage || :; exit "$status"' EXIT
@@ -251,6 +323,46 @@ rm -- "$stage"
 mv -- "$stage.original" "$stage"
 expect_status 0 backup_cleanup_stage
 printf 'PASS: interrupted execution and scoped cleanup\n'
+
+synthetic_capture() {
+    gzip -c -- "$temp/source" > "$1/db.gz" || return "$?"
+    # A failed producer can leave a well-formed first artifact behind.
+    [[ $2 != fail_capture ]] || return 42
+    tar -czf "$1/files.tar.gz" -C "$temp" source
+}
+
+synthetic_backup() {
+    trap 'status=$?; if ! backup_cleanup_stage && (( status == 0 )); then status=74; fi; exit "$status"' EXIT
+    backup_require_mount destination "$temp/share" cifs //example/backup || return "$?"
+    backup_require_source file "$temp/source" || return "$?"
+    backup_begin_set "$temp/job-sets" || return "$?"
+
+    if ! synthetic_capture "$BACKUP_STAGE_DIR" "$1"; then
+        backup_log synthetic-job backup_failed "$BACKUP_RECOVERY_ID"
+        return 74
+    fi
+    backup_publish_set db.gz files.tar.gz || return "$?"
+    backup_log synthetic-job validated "$BACKUP_RECOVERY_ID"
+}
+
+mkdir -- "$temp/job-sets"
+job_lock=$temp/lock/synthetic-job.lock
+expect_status 0 backup_with_lock "$job_lock" synthetic_backup success 2>"$temp/job-success.log"
+successful_id=$(ls -A -- "$temp/job-sets")
+[[ $(<"$temp/job-success.log") == "job=synthetic-job outcome=validated recovery_id=$successful_id retryable=no" ]] ||
+    fail "synthetic job did not report a validated set"
+[[ -d $temp/job-sets/$successful_id/.complete ]] || fail "synthetic job left no completed set"
+expect_status 0 backup_with_lock "$job_lock" true
+
+expect_status 74 backup_with_lock "$job_lock" synthetic_backup fail_capture 2>"$temp/job-failure.log"
+[[ $(<"$temp/job-failure.log") == 'job=synthetic-job outcome=backup_failed recovery_id='*' retryable=no' ]] ||
+    fail "synthetic capture failure did not report a terminal outcome"
+expect_status 0 backup_with_lock "$job_lock" true
+[[ $(ls -A -- "$temp/job-sets") == "$successful_id" &&
+    -d $temp/job-sets/$successful_id/.complete ]] ||
+    fail "failed synthetic job left artifacts or damaged the previous set"
+expect_status 0 backup_verify_manifest "$temp/job-sets/$successful_id" db.gz files.tar.gz
+printf 'PASS: synthetic orchestration, capture failure, cleanup and lock release\n'
 
 expect_status 0 backup_retryable 75
 for status in 0 64 70 73 74 143; do
