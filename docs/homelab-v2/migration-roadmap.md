@@ -1,6 +1,6 @@
 # Migration roadmap
 
-Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. Phase 1.3a has a repository implementation and passing synthetic tests. Integration, deployment and independent destination selection remain pending. Production work requires separate approval.
+Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, Phase 1.2 with PR #51, and the Phase 1.3a shared safeguards merged in PR #52. Phase 1.3b has a repository implementation and passing synthetic Vaultwarden backup and recovery tests. Production work requires separate approval.
 
 | Phase | Work | Exit gate |
 |---|---|---|
@@ -32,12 +32,12 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 
 ### Phase 1.3 backup engineering
 
-Use small PRs and isolated lab validation, then seek separate approval for production promotion. Tasks 1.3b–1.3e remain pending.
+Use small PRs and isolated lab validation, then seek separate approval for production promotion. Tasks 1.3c–1.3e remain pending.
 
 | Task | Scope | Validation |
 |---|---|---|
-| 1.3a | [Shared safeguards](backup-engineering.md) implemented in Git. Unprivileged synthetic regressions passed. Scheduling and retries designed | Repository review, real filesystem tests, scheduling implementation, application integration and production promotion remain pending |
-| 1.3b | Vaultwarden reconciliation and online backup evaluation | Validate application-consistent capture, staged publication, and accurate backup and restart failure reporting |
+| 1.3a | [Shared safeguards](backup-engineering.md) merged in PR #52. Scheduling and retries designed | Real filesystem tests, scheduler implementation and production promotion remain pending |
+| 1.3b | [Vaultwarden quiesced backup](vaultwarden-backup-engineering.md) implemented and synthetic recovery verified | Repository review, real CIFS and service validation, monitoring compatibility, isolated application restore and production promotion remain pending |
 | 1.3c | Immich and Paperless recovery sets | Reconcile Immich drift and validate database, media and configuration coverage. Verify complete multi-artifact publication and preserve prior recovery points on failure |
 | 1.3d | Local Restic and retention engineering | Verify repository integrity, scope and credential recovery. Measure capacity and model candidate retention. Preserve existing recovery points through validation and obtain separate pruning approval |
 | 1.3e | Backup status reporting | Verify complete recovery-point success, failed attempts and stale or missing collector output. Prepare RPO-aligned alerts for validation in 1.8 |

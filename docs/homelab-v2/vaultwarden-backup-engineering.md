@@ -1,0 +1,72 @@
+# Vaultwarden backup engineering
+
+Phase 1.3b implements a repository candidate for Vaultwarden. The operator reports a roughly 1.3 MiB data directory, a daily production backup, an intermittent desktop CIFS destination and unresolved deployed script drift. The six-hour RPO and proposed three-hour schedule are policy targets. This work used synthetic tests and did not validate the deployed version, permissions, recovery time or RPO. [Backup reconciliation](../audits/backup-reconciliation-2026-12-02.md) · [Recovery policy](recovery-objectives.md)
+
+## Backup method
+
+| Method | Database and WAL | Files, dependencies and recovery |
+|---|---|---|
+| Vaultwarden built-in backup | SQLite backup available since Vaultwarden 1.32.1. It can produce a database snapshot while Vaultwarden runs. Restore the snapshot without sidecars from the old live database. | Requires a compatible deployed version. Attachments, Sends, keys and configuration require separate capture. Database and file captures can represent different moments. |
+| SQLite Online Backup API or CLI `.backup` | Produces a consistent SQLite snapshot, including committed changes visible through the WAL. Restore the snapshot as a standalone database. | Requires a compatible SQLite client with access to the database. No planned application stop for the database operation. It cannot coordinate changes to attachments or Sends by itself. |
+| Brief quiescence and local capture | Copy the database and its matching WAL if present after verified clean shutdown, and omit SHM. Verify a disposable copy with SQLite after restart. | Capture database, attachments, Sends, signing material and configuration in the same quiescent window. Requires Docker access and local staging. The service interruption is limited to stop, local capture and start under normal operation. |
+
+Use **brief quiescence and local capture** initially. For the reported data size, it keeps the capture path small and addresses cross-file consistency without depending on support for the built-in backup command. Confirm the actual interruption in a lab and in any later approved production window. No online backup mode is implemented. [Vaultwarden backup guidance](https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault) · [SQLite Online Backup API](https://sqlite.org/backup.html)
+
+## Dependencies and explicit inputs
+
+Run the [backup script](../../scripts/backups/backup-vault.sh) using Bash 4.4 or later with the [shared library](../../scripts/backups/lib/backup-common.sh) alongside it. Use a compatible Docker CLI with permission to inspect, stop and start the designated container through an explicit local Unix socket. Python 3 with the standard-library `sqlite3` module checks the captured copy. There is no separate SQLite CLI package requirement. Other tools are the shared library's Linux utilities plus GNU `realpath`, `du`, `df`, `find`, `cp` and `dirname`. Docker inspection uses selected fields, JSON mount metadata and a flag for storage overrides. [Docker CLI formatting](https://docs.docker.com/engine/cli/formatting/)
+
+Supply settings through the reviewed job environment. No production paths or share names are defaults. Paths must be absolute and canonical, using letters, digits, periods, underscores, hyphens and slashes.
+
+| Setting | Purpose |
+|---|---|
+| `VW_CONTAINER`, `VW_DOCKER_SOCKET` | Container name or ID and absolute local Docker socket. The job pins the inspected container ID for later operations. |
+| `VW_SOURCE_MOUNT`, `VW_SOURCE_FSTYPE`, `VW_SOURCE_DEVICE` | Expected exact local mountpoint, type and backing source as reported by `findmnt --raw`. Supported source types are ext4, XFS, Btrfs and ZFS. |
+| `VW_DATA_DIR`, `VW_COMPOSE_FILE`, `VW_ENV_FILE` | Canonical live data directory, deployed Compose file, and protected environment file on that local filesystem. The env file must be nonempty and mode 0400 or 0600. |
+| `VW_LOCAL_STAGE_ROOT` | Existing job-owned mode-0700 local directory on the source filesystem, outside the application data tree. It holds the stable advisory lock and private invocation staging. |
+| `VW_DEST_MOUNT`, `VW_DEST_SOURCE`, `VW_DEST_ROOT` | Expected CIFS mountpoint, share source and existing restricted recovery-set directory beneath it. Provision the directory separately in an approved change. |
+
+The script expects the repository's single writable host bind at `/data`, the default SQLite database, and default storage locations for keys, attachments and Sends. It rejects nested Docker mounts under `/data`, known storage location or database overrides, and symlink redirects in validated paths. Verify the effective configuration, image version, credential sources and absence of other writers before deployment. Custom persistence, external database services and external credential stores require their own recovery design. The process lock covers cooperating backups of this job. Coordinate separately with deployments, manual restarts and maintenance. [Compose definition](../../compose/vaultwarden/compose.yaml) · [Vaultwarden configuration reference](https://raw.githubusercontent.com/dani-garcia/vaultwarden/main/.env.template)
+
+## Lifecycle and recovery sets
+
+1. Verify tool availability and lock placement, then take the per-job lock. Verify the source mount and required files, container identity and state, destination mount and publication root, and approximate capacity on both filesystems. Capacity uses four times the apparent source size plus 16 MiB as a conservative screen. Quotas, concurrent writers and server behavior can still prevent later writes.
+2. Only an initially running container is stopped. The job verifies a clean exit with exit code zero and no OOM kill before capturing. An already cleanly exited container is captured without starting it. An unexpected or changed state aborts the attempt.
+3. Record UTC capture time at the start of local capture. Copy the database, matching WAL if present, signing keys, optional existing attachments, Sends, admin configuration and custom templates, plus the Compose file and environment file. Omit the SQLite SHM file and rebuildable caches. An unexpected nonempty rollback journal aborts this WAL-layout implementation.
+4. Start an originally running container immediately after the local copy. Verify the Docker running state with bounded commands. A running container can still be unready. Application readiness and access checks are deployment gates. After restart handling succeeds, run `PRAGMA integrity_check` and check expected tables on a disposable local database/WAL copy, then build and validate the archive and manifest.
+5. Recheck CIFS identity and publication-root containment before creating the remote stage, before transferring the archive and before publishing. The shared library verifies the final set and writes `.complete` last. The job separately logs `published_at_utc` after that marker. Use `captured_at_utc` to measure data age. The recovery ID reflects when remote staging began.
+
+A completed recovery-set directory contains `vaultwarden.tar.gz`, `capture.txt`, `SHA256SUMS` and `.complete/`. The archive contains `data/`, `compose.yaml` and `.env`. The metadata records the capture time, database layout, inspected image ID and image reference. A mutable tag or a local image ID alone may be insufficient to retrieve that image on another host. Confirm a compatible version and preserve a retrievable digest or image through approved deployment planning.
+
+The database and any included WAL are a pair. Restore them together into a clean data directory. SQLite rebuilds SHM on open. Keep sidecars from older recoveries out of the target directory. If a future backup method produces a self-contained database, restore it without old WAL or SHM. The integrity check and synthetic recovery demonstrate readable SQLite data. Full application consistency, credential recovery and service readiness require an isolated Vaultwarden restore. [Vaultwarden backup guidance](https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault)
+
+## Failure handling and sensitive data
+
+Only temporary destination unavailability detected in preflight returns retryable status 75. Contention returns 73, invalid configuration or identity returns 64, and capture, late destination, integrity or publication failure returns 74. An independent service recovery event is logged if restart fails or the container fails its running-state check. A restart failure by itself returns 70 and halts publication. If capture and recovery both fail, the job reports both outcomes and preserves the primary capture failure status.
+
+The exit handler prioritizes service recovery before cleanup. Signals sent to the script are relayed to the locked worker, and the launcher waits for that worker. Docker stop and start requests are bounded from the client's perspective. A timed-out daemon request can still be in flight, and Docker can force a stop after the stop grace period. A forced or unclean stop is ineligible for capture. Verify scheduler signal and shutdown behavior before cutover. SIGKILL, power failure, daemon failure or uninterruptible I/O can leave an interrupted stage or the application stopped. Handle these through operator recovery and alerts.
+
+The locally owned staging directory uses restrictive permissions. The archive includes sensitive state, environment settings and signing material. It is **not encrypted**. Independently verify CIFS server-side permissions and trust boundaries before permitting a transfer. Unix mode bits on the client cannot establish confidentiality on the share. Keep secrets, archive contents and raw diagnostics out of Git and logs. Independent encrypted storage remains separate work. Only invocation-owned staging is eligible for cleanup. Legacy archives, mirrors, and prior recovery sets are preserved. No pruning or delete-sync runs.
+
+## Synthetic validation
+
+From the repository root, run as an ordinary user:
+
+```bash
+bash -n scripts/backups/backup-vault.sh
+bash -n tests/backups/test-backup-vaultwarden.sh
+bash tests/backups/test-backup-common.sh
+bash tests/backups/test-backup-vaultwarden.sh
+```
+
+The Vaultwarden suite passed with a real synthetic SQLite database and matching WAL, real archives and manifests, and actual local locks and signals. Extraction and recovery checked the WAL-only committed row, integrity and representative files, including protected configuration. Docker operations, mount discovery, storage overrides, destination disappearance, and a partial remote publication were simulated. The suite verified that an archive in an unmarked directory does not trigger a success outcome. No deployed services, production data or actual CIFS mounts were tested. [Vaultwarden test suite](../../tests/backups/test-backup-vaultwarden.sh)
+
+## Monitoring, restore and cutover gates
+
+Keep the current production script and daily schedule operating until a reviewed cutover accounts for the existing collector, which reads legacy date-named archives. Do not create placeholder legacy archives or advance legacy timestamps. Define collector support for completion-marked sets and use the validated set's capture time for age reporting. Validate the legacy and candidate signals during an approved parallel validation period, including failed attempts, missing metrics and stale recovery points. Preserve current alerts until replacements are validated. The future three-hour schedule and bounded retries still cannot guarantee the six-hour off-host RPO while the desktop is unavailable.
+
+Before promotion, verify the real Docker version, socket, graceful stop behavior, readiness checks, local space and expected mounts. Exercise CIFS identity, server ACLs, capacity, mount disappearance, rename and marker semantics in an approved lab. Complete a timed isolated restore and test success and failure alert delivery. Select an approved maintenance window and one scheduler during cutover.
+
+Phase 1.4 must update the [Vaultwarden restore runbook](../../runbooks/restore-vaultwarden.md) to recognize old and new layouts, require the marker and manifest, recover the matching WAL without stale sidecars, recover the protected environment, preserve the old target before replacing it, select a compatible pinned image and validate readiness, login, vault sync and attachments. Record measured recovery time and data age.
+
+For rollback, return to the approved prior script and its scheduler after verifying service health and the active monitoring signal. Preserve all new and historical recovery sets. Treat any fresh legacy run and its retention behavior as a separate operator decision. Follow [change control](../change-control.md).
