@@ -11,6 +11,8 @@ cleanup() {
         kill -TERM "$worker" 2>/dev/null || :
         wait "$worker" 2>/dev/null || :
     fi
+    chmod u+w -- "$temp/local/data/attachments" "$temp/attachments" \
+        "$temp/restore/data/attachments" 2>/dev/null || :
     rm -rf -- "$temp"
 }
 trap cleanup EXIT
@@ -42,6 +44,15 @@ printf 'protected historical mirror\n' > "$VW_DEST_MOUNT/data/history"
 cat > "$temp/bin/docker" <<'SH'
 #!/usr/bin/env bash
 set -eu
+
+interrupt_worker() {
+    local signal=$1
+    local -a controls=("$VW_LOCAL_STAGE_ROOT"/.control-*/worker)
+    [[ ${#controls[@]} == 1 ]] || exit 92
+    printf 'signal:%s\n' "$signal" >> "$MOCK/actions"
+    kill "-$signal" "$(<"${controls[0]}")"
+}
+
 [[ $1 == --host && $2 == "unix://$VW_DOCKER_SOCKET" ]] || exit 90
 shift 2
 case $1 in
@@ -58,6 +69,12 @@ case $1 in
                 printf '[{"Type":"bind","Source":"%s","Destination":"/data","RW":true}]\n' "$source"
                 ;;
             '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}')
+                if [[ $TEST_MODE == inspect_interrupt ]] &&
+                    grep -qx capture "$MOCK/actions" &&
+                    ! grep -qx 'signal:HUP' "$MOCK/actions"; then
+                    interrupt_worker HUP
+                    exit 143
+                fi
                 cat -- "$MOCK/state"
                 ;;
             '{{range .Config.Env}}'*)
@@ -80,6 +97,12 @@ case $1 in
         case $TEST_MODE in
             restart_failure|combined_failure) exit 1 ;;
             restart_not_running) exit 0 ;;
+            restart_interrupt) interrupt_worker TERM ;;
+            restart_interrupt_int) interrupt_worker INT ;;
+            restart_interrupt_failure|combined_interrupt_failure)
+                interrupt_worker TERM
+                exit 1
+                ;;
         esac
         printf 'running 0 false\n' > "$MOCK/state"
         ;;
@@ -136,7 +159,7 @@ case $target in
         printf 'capture\n' >> "$MOCK/actions"
         [[ $(<"$MOCK/state") == 'exited 0 false' ]] || exit 91
         case $TEST_MODE in
-            capture_failure|combined_failure) exit 1 ;;
+            capture_failure|combined_failure|combined_interrupt_failure) exit 1 ;;
             interrupt)
                 touch -- "$MOCK/capturing"
                 sleep 1
@@ -199,12 +222,18 @@ printf 'TEST_VALUE=synthetic-fixture\n' > "$VW_ENV_FILE"
 mkdir -- "$VW_DATA_DIR/attachments" "$VW_DATA_DIR/sends"
 printf 'synthetic attachment\n' > "$VW_DATA_DIR/attachments/example"
 printf 'synthetic send\n' > "$VW_DATA_DIR/sends/example"
+chmod 0750 -- "$VW_DATA_DIR"
+chmod 0551 -- "$VW_DATA_DIR/attachments"
+chmod 0640 -- "$VW_DATA_DIR/attachments/example" "$VW_DATA_DIR/config.json"
+chmod 0644 -- "$VW_COMPOSE_FILE" "$VW_DATA_DIR/rsa_key.pub.der"
+chmod 0400 -- "$VW_ENV_FILE"
 
 reset_case() {
     TEST_MODE=$1
     printf '%s\n' "${2:-running 0 false}" > "$MOCK/state"
     : > "$MOCK/actions"
     : > "$MOCK/log"
+    rm -f -- "$MOCK/capturing"
 }
 run_status() {
     local expected=$1 actual=0
@@ -262,7 +291,7 @@ reset_case ok
 chmod 644 -- "$VW_ENV_FILE"
 run_status 64
 no_action stop
-chmod 600 -- "$VW_ENV_FILE"
+chmod 400 -- "$VW_ENV_FILE"
 printf '{"database_url":"synthetic-alternate"}\n' > "$VW_DATA_DIR/config.json"
 run_status 64
 no_action stop
@@ -300,13 +329,35 @@ mkdir -- "$temp/restore"
 # shellcheck source=scripts/backups/lib/backup-common.sh
 source "$repo/scripts/backups/lib/backup-common.sh"
 expect_status 0 backup_verify_manifest "$first" vaultwarden.tar.gz capture.txt
-tar -xzf "$first/vaultwarden.tar.gz" -C "$temp/restore"
+tar --numeric-owner --same-permissions -xzf "$first/vaultwarden.tar.gz" -C "$temp/restore"
 grep -Eq '^captured_at_utc=[0-9T:Z-]+$' "$first/capture.txt" || fail 'missing capture time'
 grep -Eq '^image_id=sha256:[a-f0-9]{64}$' "$first/capture.txt" || fail 'missing image identity'
 grep -qx 'image_ref=synthetic/vault:test' "$first/capture.txt" || fail 'missing image reference'
 for path in .env compose.yaml data/rsa_key.pem data/rsa_key.pub.der data/config.json data/attachments/example data/sends/example; do
     cmp -s -- "$VW_SOURCE_MOUNT/$path" "$temp/restore/$path" || fail "missing or changed $path"
 done
+python3 -I - "$first/vaultwarden.tar.gz" "$VW_SOURCE_MOUNT" "$temp/restore" <<'PY'
+import pathlib
+import stat
+import sys
+import tarfile
+
+archive, live, restored = map(pathlib.Path, sys.argv[1:])
+expected_modes = {
+    "data": 0o750, "data/attachments": 0o551,
+    "data/attachments/example": 0o640, "data/config.json": 0o640,
+    "data/rsa_key.pem": 0o600, "data/rsa_key.pub.der": 0o644,
+    "compose.yaml": 0o644, ".env": 0o400,
+}
+with tarfile.open(archive, "r:gz") as recovery:
+    for name, mode in expected_modes.items():
+        source = (live / name).stat()
+        actual = (restored / name).stat()
+        member = recovery.getmember(name)
+        assert stat.S_IMODE(source.st_mode) == member.mode == stat.S_IMODE(actual.st_mode) == mode, name
+        assert (source.st_uid, source.st_gid) == (member.uid, member.gid), name
+        assert (source.st_uid, source.st_gid) == (actual.st_uid, actual.st_gid), name
+PY
 [[ -s $temp/restore/data/db.sqlite3-wal && ! -e $temp/restore/data/db.sqlite3-shm ]] ||
     fail 'incorrect restored WAL layout'
 python3 -I - "$temp/restore/data/db.sqlite3" <<'PY'
@@ -319,6 +370,7 @@ with sqlite3.connect(sys.argv[1]) as db:
 PY
 
 reset_case ok 'exited 0 false'
+chmod u+w -- "$VW_DATA_DIR/attachments"
 "$REAL_MV" -- "$VW_DATA_DIR/attachments" "$temp/attachments"
 "$REAL_MV" -- "$VW_DATA_DIR/sends" "$temp/sends"
 "$REAL_MV" -- "$VW_DATA_DIR/config.json" "$temp/config"
@@ -329,7 +381,7 @@ no_action start
 [[ $(<"$MOCK/state") == 'exited 0 false' ]] || fail 'stopped container was started'
 only_complete_count 2
 no_stage
-printf 'PASS: running and stopped captures, optional paths, recovery contents and committed WAL row\n'
+printf 'PASS: running and stopped captures, optional paths, restored modes, numeric ownership and committed WAL row\n'
 
 for fault in stop_failure still_running killed; do
     reset_case "$fault"
@@ -360,6 +412,45 @@ no_success
 "$REAL_MV" -- "$temp/db" "$VW_DATA_DIR/db.sqlite3"
 printf 'PASS: stop, capture, integrity and service recovery failures\n'
 
+for fault in inspect_interrupt restart_interrupt restart_interrupt_int restart_interrupt_failure combined_interrupt_failure; do
+    reset_case "$fault"
+    case $fault in
+        inspect_interrupt)
+            run_status 129
+            assert_action signal:HUP
+            ;;
+        restart_interrupt)
+            run_status 143
+            assert_action signal:TERM
+            ;;
+        restart_interrupt_int)
+            run_status 130
+            assert_action signal:INT
+            ;;
+        restart_interrupt_failure)
+            run_status 70
+            outcome service_recovery_failed
+            ;;
+        combined_interrupt_failure)
+            run_status 74
+            outcome service_recovery_failed
+            ;;
+    esac
+    [[ $(grep -cx start "$MOCK/actions") == 1 ]] || fail 'expected one bounded restart attempt'
+    if [[ $fault == *_failure ]]; then
+        assert_action signal:TERM
+        [[ $(<"$MOCK/state") == 'exited 0 false' ]] || fail 'failed restart reported running'
+    else
+        [[ $(<"$MOCK/state") == 'running 0 false' ]] || fail 'interrupted recovery left service stopped'
+    fi
+    [[ $fault == restart_interrupt_failure ]] || outcome backup_failed
+    no_action transfer
+    no_success
+    no_stage
+    only_complete_count 2
+done
+printf 'PASS: signals during recovery inspection and restart, bounded recovery failure and primary status\n'
+
 reset_case destination_disappears
 run_status 74
 assert_action start
@@ -378,23 +469,29 @@ only_complete_count 2
 no_stage
 printf 'PASS: destination disappearance and archive presence without completion\n'
 
-reset_case interrupt
-bash "$script" > "$MOCK/log" 2>&1 &
-worker=$!
-for ((attempt=0; attempt<100; attempt++)); do
-    [[ ! -e $MOCK/capturing ]] || break
-    sleep 0.02
+for initial_state in 'running 0 false' 'exited 0 false'; do
+    reset_case interrupt "$initial_state"
+    bash "$script" > "$MOCK/log" 2>&1 &
+    worker=$!
+    for ((attempt=0; attempt<100; attempt++)); do
+        [[ ! -e $MOCK/capturing ]] || break
+        sleep 0.02
+    done
+    [[ -e $MOCK/capturing ]] || fail 'interrupted job did not reach capture'
+    kill -TERM "$worker"
+    expect_status 143 wait "$worker"
+    worker=
+    if [[ $initial_state == running* ]]; then
+        assert_action start
+    else
+        no_action start
+    fi
+    [[ $(<"$MOCK/state") == "$initial_state" ]] || fail 'interruption changed original service state'
+    no_action transfer
+    no_success
+    no_stage
+    only_complete_count 2
 done
-[[ -e $MOCK/capturing ]] || fail 'interrupted job did not reach capture'
-kill -TERM "$worker"
-expect_status 143 wait "$worker"
-worker=
-assert_action start
-[[ $(<"$MOCK/state") == 'running 0 false' ]] || fail 'interrupted job left service stopped'
-no_action transfer
-no_success
-no_stage
-only_complete_count 2
 expect_status 0 flock -n "$VW_LOCAL_STAGE_ROOT/.vaultwarden.lock" true
 expect_status 0 backup_verify_manifest "$first" vaultwarden.tar.gz capture.txt
 [[ $(<"$VW_DEST_MOUNT/archive/historical.tar.gz") == 'protected historical archive' &&

@@ -11,6 +11,9 @@ job=vaultwarden
 work=
 work_identity=
 restore_running=false
+recovery_in_progress=false
+recovery_failed=false
+worker_signal=0
 capture_time=
 container_id=
 image_id=
@@ -42,22 +45,50 @@ inspect_state() {
 
 restore_service() {
     local state
-    [[ $restore_running == true ]] || return 0
-    restore_running=false
+    [[ $restore_running == true && $recovery_failed == false ]] || return 0
     # A failed stop may have left the original container running.
-    if state=$(inspect_state); then
-        case $state in
-            running\ *) return 0 ;;
-            exited\ *)
-                if docker_local 20 start "$container_id" >/dev/null &&
-                    state=$(inspect_state) && [[ $state == running\ * ]]; then
-                    return 0
-                fi
-                ;;
-        esac
+    if ! state=$(inspect_state); then
+        state=
+        # A signal may also have interrupted the Docker CLI. Recheck once.
+        if (( worker_signal != 0 )); then
+            state=$(inspect_state) || state=
+        fi
     fi
+    case $state in
+        running\ *)
+            restore_running=false
+            return 0
+            ;;
+        exited\ *)
+            if docker_local 20 start "$container_id" >/dev/null &&
+                state=$(inspect_state) && [[ $state == running\ * ]]; then
+                restore_running=false
+                return 0
+            fi
+            ;;
+    esac
     backup_log "$job" service_recovery_failed "${BACKUP_RECOVERY_ID:--}"
+    recovery_failed=true
     return 70
+}
+
+handle_worker_signal() {
+    if [[ $recovery_in_progress == true ]]; then
+        # Let the current bounded recovery attempt report its verified outcome.
+        (( worker_signal != 0 )) || worker_signal=$1
+    else
+        exit "$1"
+    fi
+}
+
+remove_local_capture() {
+    if rm -rf --one-file-system -- "$work" 2>/dev/null; then
+        return 0
+    fi
+    # A preserved read-only directory may block unprivileged staging cleanup.
+    find -P "$work" -xdev -type d -uid "$EUID" -exec chmod u+rwx -- {} \; 2>/dev/null ||
+        return 74
+    rm -rf --one-file-system -- "$work" 2>/dev/null
 }
 
 finish_job() {
@@ -70,7 +101,7 @@ finish_job() {
     if [[ -n $work ]]; then
         if [[ -n $work_identity && ! -L $work &&
             $(stat -Lc '%d:%i' -- "$work" 2>/dev/null) == "$work_identity" ]]; then
-            rm -rf --one-file-system -- "$work" 2>/dev/null || cleanup_failed=true
+            remove_local_capture || cleanup_failed=true
         else
             cleanup_failed=true
         fi
@@ -159,7 +190,7 @@ PY
 }
 
 capture_state() {
-    local path unsafe
+    local path unsafe source_owner staged_owner
     local -a files=(db.sqlite3 rsa_key.pem)
     # These entries are optional, but a present entry must be safe to copy.
     shopt -s nullglob
@@ -183,10 +214,53 @@ capture_state() {
         esac
         unsafe=$(find -P "$VW_DATA_DIR/$path" ! -type f ! -type d -printf x -quit 2>/dev/null) || return 74
         [[ -z $unsafe ]] || return 74
-        cp -R -- "$VW_DATA_DIR/$path" "$work/payload/data/" 2>/dev/null || return 74
+        cp -R --preserve=mode,ownership -- "$VW_DATA_DIR/$path" "$work/payload/data/" 2>/dev/null ||
+            return 74
     done
-    cp -- "$VW_COMPOSE_FILE" "$work/payload/compose.yaml" 2>/dev/null &&
-        cp -- "$VW_ENV_FILE" "$work/payload/.env" 2>/dev/null || return 74
+    cp --preserve=mode,ownership -- "$VW_COMPOSE_FILE" "$work/payload/compose.yaml" 2>/dev/null &&
+        cp --preserve=mode,ownership -- "$VW_ENV_FILE" "$work/payload/.env" 2>/dev/null || return 74
+
+    # The staged data root is created by the job. Apply its source metadata last.
+    source_owner=$(stat -c '%u:%g' -- "$VW_DATA_DIR") || return 74
+    staged_owner=$(stat -c '%u:%g' -- "$work/payload/data") || return 74
+    if [[ $source_owner != "$staged_owner" ]]; then
+        chown --reference="$VW_DATA_DIR" -- "$work/payload/data" 2>/dev/null || return 74
+    fi
+    chmod --reference="$VW_DATA_DIR" -- "$work/payload/data" 2>/dev/null || return 74
+    verify_capture_metadata || return 74
+}
+
+verify_capture_metadata() {
+    # Some unprivileged copies can succeed even when ownership was not preserved.
+    python3 -I - "$work/payload" "$VW_DATA_DIR" "$VW_COMPOSE_FILE" "$VW_ENV_FILE" 2>/dev/null <<'PY'
+import os
+import pathlib
+import stat
+import sys
+
+payload, data, compose, env = map(pathlib.Path, sys.argv[1:])
+
+def metadata(path):
+    info = path.lstat()
+    return stat.S_IMODE(info.st_mode), info.st_uid, info.st_gid
+
+def propagate(error):
+    raise error
+
+if metadata(payload / ".env")[0] not in (0o400, 0o600):
+    sys.exit(1)
+
+for target, source in ((payload / "data", data),
+                       (payload / "compose.yaml", compose), (payload / ".env", env)):
+    if metadata(target) != metadata(source):
+        sys.exit(1)
+    if target.is_dir():
+        for directory, dirs, files in os.walk(target, onerror=propagate):
+            for name in dirs + files:
+                staged = pathlib.Path(directory) / name
+                if metadata(staged) != metadata(source / staged.relative_to(target)):
+                    sys.exit(1)
+PY
 }
 
 check_captured_database() {
@@ -218,9 +292,9 @@ PY
 run_backup() {
     local state identity sizes size path needed status=0 published
     trap 'finish_job "$?"' EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
-    trap 'exit 129' HUP
+    trap 'handle_worker_signal 130' INT
+    trap 'handle_worker_signal 143' TERM
+    trap 'handle_worker_signal 129' HUP
     printf '%s\n' "$BASHPID" > "$control/worker" || return 74
     [[ ! -e $control/cancel ]] || return 143
 
@@ -271,13 +345,17 @@ run_backup() {
     [[ $(inspect_state) == 'exited 0 false' ]] || return 74
     capture_state || status=$?
     # No remote I/O, compression or integrity checking before service recovery.
+    recovery_in_progress=true
     if ! restore_service; then
         (( status != 0 )) || status=70
     fi
     (( status == 0 )) || return "$status"
+    recovery_in_progress=false
+    (( worker_signal == 0 )) || return "$worker_signal"
 
     check_captured_database || return 74
-    tar -czf "$work/artifacts/vaultwarden.tar.gz" -C "$work/payload" -- data compose.yaml .env 2>/dev/null || return 74
+    tar --numeric-owner -czf "$work/artifacts/vaultwarden.tar.gz" -C "$work/payload" \
+        -- data compose.yaml .env 2>/dev/null || return 74
     printf 'format=1\ncaptured_at_utc=%s\nimage_id=%s\nimage_ref=%s\ndatabase_layout=sqlite_with_matching_wal_if_present\n' \
         "$capture_time" "$image_id" "$image_ref" > "$work/artifacts/capture.txt" || return 74
     backup_write_manifest "$work/artifacts" "${artifacts[@]}" || return 74
@@ -301,7 +379,7 @@ clear_control() {
 }
 
 interrupt_job() {
-    local status=$1 job_pid
+    local status=$1 job_pid worker_status=0
     trap '' INT TERM HUP
     # If the callback has not registered yet, its cancellation check stops it.
     : > "$control/cancel"
@@ -310,7 +388,11 @@ interrupt_job() {
         kill -TERM "$job_pid" 2>/dev/null || :
     fi
     if [[ -n $worker ]]; then
-        wait "$worker" || :
+        wait "$worker" || worker_status=$?
+        # Preserve a backup or service failure that the worker already determined.
+        case $worker_status in
+            70|74) status=$worker_status ;;
+        esac
     fi
     clear_control || :
     log_failure "$status"
@@ -331,7 +413,7 @@ main() {
         $VW_LOCAL_STAGE_ROOT != "$VW_DATA_DIR" && $VW_LOCAL_STAGE_ROOT != "$VW_DATA_DIR/"* ]] ||
         { log_failure 64; return 64; }
     for name in docker python3 timeout findmnt mountpoint realpath stat du df flock find cp tar gzip \
-        awk wc sha256sum cmp date mkdir mktemp mv rm rmdir; do
+        awk wc sha256sum cmp date mkdir mktemp mv rm rmdir chmod chown; do
         command -v "$name" >/dev/null || { log_failure 64; return 64; }
     done
     python3 -I -c 'import sqlite3' 2>/dev/null || { log_failure 64; return 64; }
