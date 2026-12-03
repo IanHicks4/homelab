@@ -1,6 +1,6 @@
 # Homelab 2.0
 
-**Status:** Phase 0 and Phase 1.1 complete. Phase 1.2 policy decisions complete, with documentation review pending until merge.
+**Status:** Phase 0 through Phase 1.2 complete. Phase 1.3a library and synthetic tests implemented, with repository review pending.
 **Discovery baseline:** 2026-12-02
 **Change class:** Docs-only
 
@@ -18,6 +18,7 @@ The first implementation milestone is recovery readiness. No production configur
 | [Findings register](findings-register.md) | Prioritized remediation backlog |
 | [Architecture decisions](architecture-decisions.md) | Confirmed requirements and proposed choices |
 | [Recovery objectives](recovery-objectives.md) | Data classification, RPO/RTO and recovery design |
+| [Backup engineering](backup-engineering.md) | Shared safeguards, tests and proposed retry design |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
@@ -31,4 +32,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49 and the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) merged in PR #50. The owner approved scenario-specific recovery targets and the initial backup direction. The [Phase 1.2 recovery policy](recovery-objectives.md) records those decisions and the defaults to validate before deployment. Backup engineering, recovery validation and independent destination selection remain pending.
+The architecture baseline merged in PR #49, the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) in PR #50, and the [Phase 1.2 recovery policy](recovery-objectives.md) in PR #51. The [Phase 1.3a safeguards](backup-engineering.md) passed unprivileged synthetic regression tests. Real filesystem integration, scheduling, application integration, production promotion, recovery validation and independent destination selection remain pending.
