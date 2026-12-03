@@ -12,10 +12,12 @@ alerts:
     condition: recovery_age
     severity: warning
     pending: 0s
+    annotation: Age of the last validated capture. Check collector heartbeat and latest presence separately.
   - name: Backup capture freshness limit exceeded
     condition: recovery_age
     severity: critical
     pending: 0s
+    annotation: The last validated capture exceeded its limit. This remains actionable when the last reported evidence is stale.
   - name: Critical workload missing validated backup
     condition: recovery_missing
     severity: critical
@@ -32,22 +34,40 @@ alerts:
     condition: service_recovery_failed
     severity: critical
     pending: 0s
+    annotation: The last reported required service recovery failed. Check telemetry freshness and reverify service health.
   - name: Interrupted or abandoned backup operation
     condition: interrupted_or_abandoned
     severity: warning
     pending: 0s
-  - name: Registered backup missing or invalid on verified destination
+  - name: Registered critical backup point missing or invalid
+    condition: recovery_not_present
+    severity: critical
+    pending: 0s
+    annotation: The last verified destination probe found the nominated point missing or invalid. Check collector freshness and independently verify any alternative recovery points.
+  - name: Supplemental local Restic registration missing or invalid
     condition: recovery_not_present
     severity: warning
     pending: 15m
-  - name: Backup workload telemetry series missing
-    condition: workload_series_missing
+    annotation: The last verified destination probe found the nominated local registration missing or invalid. Check collector freshness and review the exact point.
+  - name: Critical backup workload telemetry missing or invalid
+    condition: workload_telemetry_lost
+    severity: critical
+    pending: 2m
+    annotation: The collector feed is visible but required workload evidence is invalid or absent. Verify workload enablement and last known recovery evidence.
+  - name: Local Restic telemetry missing or invalid
+    condition: workload_telemetry_lost
     severity: warning
     pending: 5m
-  - name: Backup collector output missing stale or invalid
-    condition: collector_missing_stale_or_invalid
+  - name: Expected backup collector feed absent
+    condition: collector_missing
+    severity: critical
+    pending: 2m
+    annotation: The node is scrapeable but the expected collector heartbeat series disappeared. The current state and enablement of affected workload incidents cannot be determined from this feed.
+  - name: Backup collector heartbeat stale or invalid
+    condition: collector_stale_or_invalid
     severity: warning
     pending: 2m
+    annotation: The feed is visible but its heartbeat is at least 30 minutes old, implausible, or reporting invalid local evidence. Workload signals describe the last reported evidence.
   - name: Node exporter textfile scrape error
     condition: textfile_scrape_error
     severity: warning

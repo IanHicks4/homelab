@@ -266,6 +266,28 @@ class BackupStatus(unittest.TestCase):
         data = self.collector(lambda *_: ("wrong_mount", "unknown", None))
         self.assertEqual(self.value(data, "destination_state", "vaultwarden"), 3)
 
+    def test_reviewed_reconciliation_clears_presence_only_for_exact_new_point(self):
+        capture = self.register("vaultwarden")
+        original = Path(self.spec("vaultwarden")["root"]) / RECOVERY_ID
+        (original / ".complete").rmdir()
+        data = self.collector()
+        self.assertEqual(self.value(data, "destination_state", "vaultwarden"), 1)
+        self.assertEqual(self.value(data, "recovery_presence_state", "vaultwarden"), 2)
+        self.assertEqual(self.value(data, "capture_timestamp_seconds", "vaultwarden"), capture)
+        before = self.value(data, "attempt_timestamp_seconds", "vaultwarden", operation="backup")
+
+        new_capture = self.now
+        self.install_set("vaultwarden", new_capture, OTHER_ID)
+        data = self.collector()
+        self.assertEqual(self.value(data, "recovery_presence_state", "vaultwarden"), 2)
+        self.assertEqual(self.value(data, "capture_timestamp_seconds", "vaultwarden"), capture)
+        self.writer("reconcile", "vaultwarden", recovery_id=OTHER_ID)
+        data = self.collector()
+        self.assertEqual(self.value(data, "recovery_presence_state", "vaultwarden"), 1)
+        self.assertEqual(self.value(data, "capture_timestamp_seconds", "vaultwarden"), new_capture)
+        self.assertEqual(self.value(data, "publication_timestamp_seconds", "vaultwarden"), -1)
+        self.assertEqual(self.value(data, "attempt_timestamp_seconds", "vaultwarden", operation="backup"), before)
+
     def test_failure_contention_and_service_recovery_independent(self):
         prior = self.register("vaultwarden", outcome="failed", exit_code=70, service_recovery="failed")
         data = self.collector()

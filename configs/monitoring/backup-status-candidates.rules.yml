@@ -15,12 +15,23 @@ groups:
         expr: |
           (max((homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"} > bool 0)
             * ((time() - homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}) >= bool -60)
-            * ((time() - homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}) < bool 2700)) or vector(0))
+            * ((time() - homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}) < bool 1800)) or vector(0))
             * homelab_backup_v2_candidate_target_up
+      - record: homelab_backup_v2_candidate_collector_present
+        expr: |
+          clamp_max(count(homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}), 1)
+            or vector(0)
+      - record: homelab_backup_v2_candidate_enabled
+        expr: |
+          max by (service) (homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100"} == bool 1)
+            or on (service) homelab_backup_v2_candidate_workloads
+      - record: homelab_backup_v2_candidate_status_valid
+        expr: |
+          max by (service) (homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100"} == bool 1)
+            or on (service) homelab_backup_v2_candidate_workloads
       - record: homelab_backup_v2_candidate_active
         expr: |
-          (max by (service) (homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100"}) or on (service) homelab_backup_v2_candidate_workloads) * on (service) (max by (service) (homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100"}) or on (service) homelab_backup_v2_candidate_workloads)
-            * scalar(homelab_backup_v2_candidate_heartbeat)
+          homelab_backup_v2_candidate_enabled * on (service) homelab_backup_v2_candidate_status_valid
       - record: homelab_backup_v2_candidate_capture_age
         expr: |
           (time() - max by (service) (homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100"}))
@@ -41,6 +52,21 @@ groups:
             or label_replace(vector(86400), "service", "immich", "__name__", ".*")
             or label_replace(vector(86400), "service", "paperless", "__name__", ".*")
             or label_replace(vector(172800), "service", "restic", "__name__", ".*")
+      - record: homelab_backup_v2_candidate_telemetry_issue
+        expr: |
+          (((1 + homelab_backup_v2_candidate_workloads) unless on (service)
+            ((homelab_backup_v2_candidate_status_valid == 1) and on (service)
+            max by (service) (homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100"}) and on (service)
+            max by (service) (homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100"}) and on (service)
+            max by (service) (homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100"}) and on (service)
+            max by (service) (homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",operation="backup"}) and on (service)
+            max by (service) (homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100"}) and on (service)
+            max by (service) (homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100"}) and on (service)
+            max by (service) (homelab_backup_v2_destination_state{job="node",instance="host.docker.internal:9100"})))
+            or on (service) homelab_backup_v2_candidate_workloads)
+            * on (service) (max by (service) (homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100"} == bool 1)
+              or on (service) (1 + homelab_backup_v2_candidate_workloads))
+            * scalar(homelab_backup_v2_candidate_target_up * homelab_backup_v2_candidate_collector_present)
       - record: homelab_backup_v2_candidate_signal
         expr: |
           1 - homelab_backup_v2_candidate_target_up
@@ -49,10 +75,18 @@ groups:
           severity: critical
       - record: homelab_backup_v2_candidate_signal
         expr: |
-          homelab_backup_v2_candidate_target_up * (1 - homelab_backup_v2_candidate_heartbeat
-            * (max(homelab_backup_v2_collector_healthy{job="node",instance="host.docker.internal:9100"}) or vector(0)))
+          homelab_backup_v2_candidate_target_up * (1 - homelab_backup_v2_candidate_collector_present)
         labels:
-          condition: collector_missing_stale_or_invalid
+          condition: collector_missing
+          severity: critical
+      - record: homelab_backup_v2_candidate_signal
+        expr: |
+          homelab_backup_v2_candidate_target_up * homelab_backup_v2_candidate_collector_present
+            * clamp_max((1 - homelab_backup_v2_candidate_heartbeat)
+              + (1 - (max(homelab_backup_v2_collector_healthy{job="node",instance="host.docker.internal:9100"}) or vector(0)))
+              * (1 - max(homelab_backup_v2_candidate_telemetry_issue{service!="restic"})), 1)
+        labels:
+          condition: collector_stale_or_invalid
           severity: warning
       - record: homelab_backup_v2_candidate_signal
         expr: |
@@ -61,28 +95,27 @@ groups:
           condition: textfile_scrape_error
           severity: warning
       - record: homelab_backup_v2_candidate_signal
-        expr: |
-          (((1 + homelab_backup_v2_candidate_workloads) unless on (service)
-            (max by (service) (homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100"}) and on (service)
-            max by (service) (homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100"}) and on (service)
-            max by (service) (homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100"}) and on (service)
-            max by (service) (homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100"}) and on (service)
-            max by (service) (homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",operation="backup"}) and on (service)
-            max by (service) (homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100"}) and on (service)
-            max by (service) (homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100"})))
-            or on (service) homelab_backup_v2_candidate_workloads) * scalar(homelab_backup_v2_candidate_heartbeat)
+        expr: homelab_backup_v2_candidate_telemetry_issue{service!="restic"}
         labels:
-          condition: workload_series_missing
-          severity: warning
+          condition: workload_telemetry_lost
+          severity: critical
       - record: homelab_backup_v2_candidate_signal
+        expr: homelab_backup_v2_candidate_telemetry_issue{service="restic"}
+        labels:
+          condition: workload_telemetry_lost
+          severity: warning
+      - record: homelab_backup_v2_candidate_no_registered_point
         expr: |
-          (1 - homelab_backup_v2_candidate_known) * on (service) homelab_backup_v2_candidate_active{service!="restic"}
+          (max by (service) (homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100"} == bool 0)
+            * on (service) max by (service) (homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100"} == bool -1))
+            or on (service) homelab_backup_v2_candidate_workloads
+      - record: homelab_backup_v2_candidate_signal
+        expr: homelab_backup_v2_candidate_no_registered_point * on (service) homelab_backup_v2_candidate_active{service!="restic"}
         labels:
           condition: recovery_missing
           severity: critical
       - record: homelab_backup_v2_candidate_signal
-        expr: |
-          (1 - homelab_backup_v2_candidate_known) * on (service) homelab_backup_v2_candidate_active{service="restic"}
+        expr: homelab_backup_v2_candidate_no_registered_point * on (service) homelab_backup_v2_candidate_active{service="restic"}
         labels:
           condition: recovery_missing
           severity: warning
@@ -101,9 +134,21 @@ groups:
         labels:
           condition: recovery_age
           severity: critical
-      - record: homelab_backup_v2_candidate_signal
+      - record: homelab_backup_v2_candidate_registered_point_lost
         expr: |
-          (((max by (service) (homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100"}) or on (service) homelab_backup_v2_candidate_workloads) >= bool 2)) * on (service) homelab_backup_v2_candidate_active
+          (max by (service) (homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100"} >= bool 2)
+            or on (service) homelab_backup_v2_candidate_workloads)
+            * on (service) (max by (service) (homelab_backup_v2_destination_state{job="node",instance="host.docker.internal:9100"} == bool 1)
+              or on (service) homelab_backup_v2_candidate_workloads)
+            * on (service) (max by (service) (homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100"} == bool 1)
+              or on (service) homelab_backup_v2_candidate_workloads)
+      - record: homelab_backup_v2_candidate_signal
+        expr: homelab_backup_v2_candidate_registered_point_lost * on (service) homelab_backup_v2_candidate_active{service!="restic"}
+        labels:
+          condition: recovery_not_present
+          severity: critical
+      - record: homelab_backup_v2_candidate_signal
+        expr: homelab_backup_v2_candidate_registered_point_lost * on (service) homelab_backup_v2_candidate_active{service="restic"}
         labels:
           condition: recovery_not_present
           severity: warning
@@ -146,14 +191,14 @@ groups:
           severity: warning
       - record: homelab_backup_v2_candidate_signal
         expr: |
-          clamp_max(((max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}) or vector(-1)) < bool 1) + ((time() - (max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}) or vector(-1))) > bool 691200), 1)
+          (clamp_max((max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"}) < bool 1) + ((time() - max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="structural"})) > bool 691200), 1) or vector(0))
             * scalar(homelab_backup_v2_candidate_active{service="restic"})
         labels:
           condition: structural_overdue
           severity: warning
       - record: homelab_backup_v2_candidate_signal
         expr: |
-          clamp_max(((max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}) or vector(-1)) < bool 1) + ((time() - (max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}) or vector(-1))) > bool 8640000), 1)
+          (clamp_max((max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"}) < bool 1) + ((time() - max(homelab_backup_v2_check_last_success_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="restic",operation="full_data"})) > bool 8640000), 1) or vector(0))
             * scalar(homelab_backup_v2_candidate_active{service="restic"})
         labels:
           condition: full_data_overdue
