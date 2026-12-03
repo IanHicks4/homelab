@@ -5,7 +5,15 @@ umask 077
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 script=$repo/scripts/backups/backup-immich.sh
 temp=$(mktemp -d)
-trap 'rm -rf -- "$temp"' EXIT
+worker=
+cleanup() {
+    if [[ -n $worker ]]; then
+        kill -TERM "$worker" 2>/dev/null || :
+        wait "$worker" 2>/dev/null || :
+    fi
+    rm -rf -- "$temp"
+}
+trap cleanup EXIT
 real_restic=$(command -v restic || :)
 real_gzip=$(command -v gzip)
 mkdir -- "$temp/bin" "$temp/mock" "$temp/local" "$temp/media" "$temp/share"
@@ -54,6 +62,60 @@ printf '%s\n' "$IM_REPOSITORY_ID" > "$temp/mock/repo-id"
 mkdir -- "$temp/mock/snapshots"
 printf 'previous simulated snapshot\n' > "$temp/mock/snapshots/history"
 
+cat > "$temp/mock/hold.py" <<'PY'
+import fcntl
+import os
+import pathlib
+import signal
+
+root = pathlib.Path(__file__).resolve().parent
+stage = root.parent / "local/stage"
+
+def check_protected(name):
+    with (stage / "immich.lock").open() as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if (stage / "capture-work").is_dir():
+                (root / f"{name}-terminated").touch()
+                return
+    os._exit(93)
+
+parent, child = os.pipe()
+pid = os.fork()
+if pid == 0:
+    os.close(parent)
+    def child_stop(_signal, _frame):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        check_protected("descendant")
+        os._exit(0)
+    signal.signal(signal.SIGTERM, child_stop)
+    signal.alarm(20)
+    os.write(child, b"1")
+    os.close(child)
+    while True:
+        signal.pause()
+
+os.close(child)
+def parent_stop(_signal, _frame):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    _, status = os.waitpid(pid, 0)
+    if status != 0:
+        os._exit(93)
+    check_protected("operation")
+    os._exit(0)
+
+signal.signal(signal.SIGTERM, parent_stop)
+signal.alarm(20)
+if os.read(parent, 1) != b"1":
+    os._exit(93)
+os.close(parent)
+(root / "actors").write_text(f"{os.getpid()} {pid}\n")
+(root / "ready").touch()
+while True:
+    signal.pause()
+PY
+
 cat > "$temp/bin/docker" <<'PY'
 #!/usr/bin/env python3
 import json, os, pathlib, sys
@@ -92,6 +154,8 @@ elif args[0] == "exec":
     elif "exec psql" in args[4]:
         print("140018\nplpgsql=1.0\nvchord=0.4.3\nvectors=0.2.0")
     elif "exec pg_dump" in args[4]:
+        if mode == "cancel_database":
+            os.execv(sys.executable, [sys.executable, str(root / "hold.py")])
         if mode != "empty_dump":
             print("-- fixture PostgreSQL export references private-fixture-name.jpg")
         with (root / "actions").open("a") as out:
@@ -198,7 +262,7 @@ if args[:5] != expected or any(key.startswith("RESTIC_") for key in os.environ):
 flags = {"--no-lock", "--json", "--quiet"}
 remaining = [arg for arg in args[5:] if arg not in flags]
 command, *params = remaining
-if command not in ("version", "cat", "snapshots", "backup", "dump"):
+if command not in ("version", "cat", "snapshots", "backup", "dump", "ls"):
     sys.exit(90)
 
 def event(message):
@@ -210,7 +274,12 @@ if command == "backup":
         sys.exit(90)
     event("snapshot")
 
+if (command, mode) in (("backup", "cancel_backup"), ("ls", "cancel_verification")):
+    os.execv(sys.executable, [sys.executable, str(root / "hold.py")])
+
 if mode == "real":
+    if command == "ls":
+        event("actual-media-list")
     binary = (root / "real-restic").read_text().strip()
     os.execv(binary, [binary, *args])
 
@@ -237,6 +306,19 @@ elif command == "backup":
     media, capture = params[-2:]
     for source in (media, capture):
         shutil.copytree(source, destination / source.lstrip("/"))
+    saved_media = destination / media.lstrip("/")
+    if mode in ("missing_media_dir", "wrong_media_dir_type"):
+        directory = saved_media / "library"
+        shutil.rmtree(directory)
+        if mode == "wrong_media_dir_type":
+            directory.touch()
+    marker = saved_media / "profile/.immich"
+    if mode in ("missing_marker", "wrong_marker_type"):
+        marker.unlink()
+        if mode == "wrong_marker_type":
+            marker.mkdir()
+    if mode == "marker_changed":
+        marker.write_text("changed marker")
     tags = [params[index + 1] for index, arg in enumerate(params) if arg == "--tag"]
     info = {"id": identity, "hostname": "immich", "paths": [media, capture], "tags": tags}
     if mode == "wrong_scope":
@@ -258,6 +340,27 @@ elif command == "backup":
         sys.exit(3)
     if mode == "failed_with_id":
         sys.exit(1)
+elif command == "ls":
+    if mode == "media_inspection_failed":
+        print("private-fixture-name.jpg", file=sys.stderr)
+        sys.exit(1)
+    identity, *paths = params
+    snapshot = snapshots / identity
+    info = json.loads((snapshot / "info").read_text())
+    assert paths == [info["paths"][0], *(info["paths"][0] + "/" + name for name in
+        ("upload", "library", "profile", "thumbs", "encoded-video", "backups"))]
+    print(json.dumps({"struct_type": "snapshot", "id": identity}))
+    entries = set()
+    for name in paths:
+        node = snapshot / name.lstrip("/")
+        if node.exists():
+            entries.add(node)
+        if node.is_dir():
+            entries.update(node.iterdir())
+    for node in sorted(entries):
+        print(json.dumps({"struct_type": "node", "path": "/" + str(node.relative_to(snapshot)),
+                          "type": "dir" if node.is_dir() else "file"}))
+    event("media-verified")
 elif command == "dump":
     identity, filename = params
     data = (snapshots / identity / filename.lstrip("/")).read_bytes()
@@ -275,11 +378,9 @@ reset_case() {
     printf '%s\n' "$1" > "$temp/mock/mode"
     : > "$temp/mock/actions"
     : > "$temp/mock/log"
+    rm -f -- "$temp/mock/"{ready,actors,operation-terminated,descendant-terminated}
 }
-run_status() {
-    local expected=$1 actual=0
-    bash "$script" > "$temp/mock/log" 2>&1 || actual=$?
-    [[ $actual == "$expected" ]] || fail "$(<"$temp/mock/mode"): expected $expected, got $actual"
+check_run_cleanup() {
     if grep -Eq 'protected-fixture-value|synthetic-repository-passphrase|private-fixture-name' "$temp/mock/log"; then
         fail 'backup exposed a sensitive fixture'
     fi
@@ -289,6 +390,12 @@ run_status() {
     stages=("$IM_STAGE_ROOT"/.control-* "$IM_RECORD_ROOT"/.stage-*)
     shopt -u nullglob
     [[ ${#stages[@]} == 0 ]] || fail 'staging leaked'
+}
+run_status() {
+    local expected=$1 actual=0
+    bash "$script" > "$temp/mock/log" 2>&1 || actual=$?
+    [[ $actual == "$expected" ]] || fail "$(<"$temp/mock/mode"): expected $expected, got $actual"
+    check_run_cleanup
 }
 no_event() {
     if grep -qx "$1" "$temp/mock/actions"; then fail "unexpected event $1"; fi
@@ -379,11 +486,61 @@ done
 grep -q '"repo_digest": "synthetic/image@sha256:' "$capture/capture.json" || fail 'missing retrievable image identity'
 gzip -dc -- "$capture/database.sql.gz" | grep -q private-fixture-name.jpg || fail 'missing logical database fixture'
 [[ ! -e $saved$IM_DB_DATA_ROOT && ! -e $saved$IM_REPO_CREDENTIAL_FILE ]] || fail 'excluded data captured'
-grep -q '^validation=exact_snapshot_scope_and_capture_readback$' "$record" || fail 'missing validation record'
+grep -q '^validation=exact_snapshot_media_structure_and_capture_readback$' "$record" || fail 'missing validation record'
+grep -qx media-verified "$temp/mock/actions" || fail 'snapshot media listing did not run'
 [[ $(<"$IM_CIFS_MOUNT/legacy-mirror/original") == 'historical mirror' &&
     $(<"$IM_CIFS_MOUNT/legacy-dumps/old") == 'historical dump' &&
     $(<"$temp/mock/snapshots/history") == 'previous simulated snapshot' ]] || fail 'historical data changed'
 printf 'PASS: validated record, exact readback, protected scope and preserved history\n'
+
+verify_previous_record() {
+    [[ -d ${record%/*}/.complete ]] || fail 'previous completed record was removed'
+    (cd -- "${record%/*}" && sha256sum -c --status SHA256SUMS) || fail 'previous record was changed'
+    [[ -f $temp/mock/snapshots/$first_snapshot/info ]] || fail 'previous snapshot was removed'
+}
+first_snapshot=$snapshot
+for test in missing_media_dir missing_marker wrong_media_dir_type wrong_marker_type marker_changed media_inspection_failed; do
+    reset_case "$test"
+    run_status 74
+    grep -qx snapshot "$temp/mock/actions" || fail 'media verification fault not exercised'
+    no_success
+    complete_count 1
+    verify_previous_record
+done
+printf 'PASS: actual media structure, empty marker readback and fail-closed media checks\n'
+
+for test in cancel_database cancel_backup cancel_verification; do
+    reset_case "$test"
+    bash "$script" > "$temp/mock/log" 2>&1 &
+    worker=$!
+    for ((attempt=0; attempt<250; attempt++)); do
+        [[ ! -f $temp/mock/ready ]] || break
+        sleep 0.02
+    done
+    [[ -f $temp/mock/ready ]] || fail "$test did not reach the held operation"
+    read -r operation_pid descendant_pid < "$temp/mock/actors"
+    kill -TERM "$worker"
+    for ((attempt=0; attempt<250; attempt++)); do
+        kill -0 "$worker" 2>/dev/null || break
+        sleep 0.02
+    done
+    if kill -0 "$worker" 2>/dev/null; then fail "$test did not cancel promptly"; fi
+    status=0
+    wait "$worker" || status=$?
+    worker=
+    [[ $status == 143 ]] || fail "$test returned $status after interruption"
+    [[ -f $temp/mock/operation-terminated && -f $temp/mock/descendant-terminated ]] ||
+        fail "$test lost staging or released the lock before child termination"
+    for pid in "$operation_pid" "$descendant_pid"; do
+        if kill -0 "$pid" 2>/dev/null; then fail "$test left a child process"; fi
+    done
+    check_run_cleanup
+    no_success
+    complete_count 1
+    verify_previous_record
+    flock -n "$IM_LOCK_FILE" true || fail "$test left the lock held"
+done
+printf 'PASS: prompt signal cancellation, child termination, owned cleanup and lock handoff\n'
 
 reset_case non_atomic
 run_status 0
@@ -412,9 +569,11 @@ if [[ -n $real_restic && $("$real_restic" version) == 'restic 0.16.4 '* ]]; then
     real init >/dev/null
     IM_REPOSITORY_ID=$(real cat config | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["id"])')
     printf 'retained original\n' > "$IM_UPLOAD_ROOT/upload/private-fixture-name.jpg"
+    printf 'nonempty synthetic storage marker\n' > "$IM_UPLOAD_ROOT/upload/.immich"
     reset_case real
     run_status 0
     complete_count 1
+    grep -qx actual-media-list "$temp/mock/actions" || fail 'actual Restic media listing did not run'
     first_record=$(find "$IM_RECORD_ROOT" -name .complete -printf '%h\n')/recovery-point.txt
     first=$(sed -n 's/^snapshot_id=//p' "$first_record")
     rm -- "$IM_UPLOAD_ROOT/upload/private-fixture-name.jpg"

@@ -13,6 +13,9 @@ media_dirs=(upload library profile thumbs encoded-video backups)
 capture_files=(database.sql.gz compose.yaml config.yml environment.env capture.json)
 db_id=
 run_id=
+operation_pid=
+operation_starting=false
+operation_signal=0
 
 log_failure() {
     local outcome
@@ -28,7 +31,7 @@ log_failure() {
 docker_local() {
     local seconds=$1
     shift
-    DOCKER_CONTEXT= DOCKER_HOST= timeout --kill-after=2s "${seconds}s" \
+    DOCKER_CONTEXT= DOCKER_HOST= timeout --foreground --kill-after=2s "${seconds}s" \
         docker --host "unix://$IM_DOCKER_SOCKET" "$@" 2>/dev/null </dev/null
 }
 
@@ -36,9 +39,67 @@ restic_local() {
     local seconds=$1
     shift
     # No inherited repository, password command/file, key hint, proxy or cache settings.
-    env -i PATH="$PATH" HOME="$work" timeout --kill-after=2s "${seconds}s" restic \
+    env -i PATH="$PATH" HOME="$work" timeout --foreground --kill-after=2s "${seconds}s" restic \
         --no-cache --repo "$IM_REPOSITORY" --password-file "$IM_REPO_CREDENTIAL_FILE" \
         "$@" 2>/dev/null </dev/null
+}
+
+handle_worker_signal() {
+    if [[ $operation_starting == true ]]; then
+        # Publish the new group PID before acting on an interrupt during launch.
+        (( operation_signal != 0 )) || operation_signal=$1
+    else
+        exit "$1"
+    fi
+}
+
+operation_alive() {
+    local processes
+    kill -0 -- "-$operation_pid" 2>/dev/null || return 1
+    processes=$(ps -e -o pgid=,stat= 2>/dev/null) || return 0
+    awk -v group="$operation_pid" '$1 == group && $2 !~ /^Z/ { live=1 } END { exit !live }' \
+        <<< "$processes"
+}
+
+stop_operation() {
+    local attempt
+    [[ -n $operation_pid ]] || return 0
+    if operation_alive; then
+        kill -TERM -- "-$operation_pid" 2>/dev/null || :
+        for ((attempt=0; attempt<20; attempt++)); do
+            operation_alive || break
+            sleep 0.1
+        done
+        if operation_alive; then
+            kill -KILL -- "-$operation_pid" 2>/dev/null || :
+        fi
+    fi
+    wait "$operation_pid" 2>/dev/null || :
+    # An uninterruptible kernel operation must finish before we release staging.
+    while operation_alive; do sleep 0.1; done
+    operation_pid=
+}
+
+run_operation() {
+    local status=0
+    operation_starting=true
+    set -m
+    (
+        # Keep the pipeline in this invocation's new job-control group.
+        set +m
+        trap ':' TERM
+        "$@"
+    ) &
+    operation_pid=$!
+    set +m
+    operation_starting=false
+    (( operation_signal == 0 )) || exit "$operation_signal"
+    wait "$operation_pid" || status=$?
+    if operation_alive; then
+        (( status != 0 )) || status=74
+    fi
+    stop_operation
+    return "$status"
 }
 
 canonical() {
@@ -135,7 +196,8 @@ if not isinstance(snapshots, list):
 print(int(not snapshots))
 ' 2>/dev/null) || return 74
     if [[ $first == 1 ]]; then
-        media_bytes=$(timeout --kill-after=2s "${IM_BACKUP_TIMEOUT}s" du -sB1 --apparent-size -- "$IM_UPLOAD_ROOT" 2>/dev/null) ||
+        media_bytes=$(timeout --foreground --kill-after=2s "${IM_BACKUP_TIMEOUT}s" \
+            du -sB1 --apparent-size -- "$IM_UPLOAD_ROOT" 2>/dev/null) ||
             return 74
         read -r media_bytes _ <<< "$media_bytes"
         [[ $media_bytes =~ ^[0-9]{1,16}$ ]] || return 74
@@ -282,6 +344,44 @@ print(summary)
 ' 2>/dev/null
 }
 
+backup_snapshot() {
+    restic_local "$IM_BACKUP_TIMEOUT" --json --quiet backup --one-file-system \
+        --group-by host,paths --host immich --tag immich --tag "run-$run_id" -- "$IM_UPLOAD_ROOT" "$work/capture" |
+        snapshot_summary_id
+}
+
+verify_snapshot_media() {
+    local id=$1 dir
+    local -a paths=("$IM_UPLOAD_ROOT" "${media_dirs[@]/#/$IM_UPLOAD_ROOT/}")
+    # Nonrecursive filters visit the required directories without walking their subtrees.
+    restic_local 60 --json ls "$id" "${paths[@]}" | python3 -I -c '
+import json, sys
+snapshot_id, root, *directories = sys.argv[1:]
+expected = {path: "dir" for path in (root, *directories)}
+expected.update({path + "/.immich": "file" for path in directories})
+header = False
+seen = set()
+for line in sys.stdin:
+    item = json.loads(line)
+    path = item.get("path")
+    if item.get("struct_type") == "snapshot":
+        if header or item.get("id") != snapshot_id:
+            sys.exit(1)
+        header = True
+    elif item.get("struct_type") != "node" or not header:
+        sys.exit(1)
+    elif path in expected:
+        if path in seen or item.get("type") != expected[path]:
+            sys.exit(1)
+        seen.add(path)
+sys.exit(not header or seen != expected.keys())
+' "$id" "${paths[@]}" 2>/dev/null || return 74
+    for dir in "${media_dirs[@]}"; do
+        restic_local 60 dump "$id" "$IM_UPLOAD_ROOT/$dir/.immich" |
+            cmp -s -- "$IM_UPLOAD_ROOT/$dir/.immich" - || return 74
+    done
+}
+
 verify_snapshot() {
     local id=$1 name
     restic_local 60 --json snapshots "$id" | python3 -I -c '
@@ -295,6 +395,7 @@ sys.exit(item.get("id") != snapshot_id or item.get("hostname") != "immich"
          or sorted(item.get("paths", [])) != sorted((media, capture))
          or sorted(item.get("tags", [])) != sorted(("immich", "run-" + run)))
 ' "$id" "$IM_UPLOAD_ROOT" "$work/capture" "$run_id" 2>/dev/null || return 74
+    verify_snapshot_media "$id" || return 74
     for name in "${capture_files[@]}" SHA256SUMS; do
         restic_local "$IM_BACKUP_TIMEOUT" dump "$id" "$work/capture/$name" |
             cmp -s -- "$work/capture/$name" - || return 74
@@ -307,6 +408,7 @@ finish_job() {
     local status=$1
     trap - EXIT
     trap '' INT TERM HUP
+    stop_operation
     backup_cleanup_stage 2>/dev/null || { (( status != 0 )) || status=74; }
     if [[ -n $work ]]; then
         if [[ ! -L $work && -n $work_identity &&
@@ -322,11 +424,11 @@ finish_job() {
 }
 
 run_backup() {
-    local scratch identity app_id links version file target role image captured started ended snapshot publication
+    local scratch identity app_id version file target role image captured started ended snapshot publication
     trap 'finish_job "$?"' EXIT
-    trap 'exit 143' TERM
-    trap 'exit 130' INT
-    trap 'exit 129' HUP
+    trap 'handle_worker_signal 143' TERM
+    trap 'handle_worker_signal 130' INT
+    trap 'handle_worker_signal 129' HUP
     printf '%s\n' "$BASHPID" > "$control/worker" || return 74
     [[ ! -e $control/cancel ]] || return 143
 
@@ -341,18 +443,18 @@ run_backup() {
     private_file "$IM_ENV_FILE" && local_filesystem "$IM_ENV_FILE" &&
         private_file "$IM_REPO_CREDENTIAL_FILE" && local_filesystem "$IM_REPO_CREDENTIAL_FILE" || return 64
     canonical "$IM_DB_DATA_ROOT" && [[ -d $IM_DB_DATA_ROOT ]] || return 64
-    links=$(timeout --kill-after=2s "${IM_BACKUP_TIMEOUT}s" find -P "$IM_UPLOAD_ROOT" \
-        ! -type d ! -type f -printf x -quit 2>/dev/null) || return 64
-    [[ -z $links ]] || return 64
     scratch=$IM_STAGE_ROOT/capture-work
     mkdir -- "$scratch" 2>/dev/null || return 74
     work=$scratch
     work_identity=$(stat -Lc '%d:%i' -- "$work") || return 74
     mkdir -- "$work/capture" || return 74
+    run_operation timeout --foreground --kill-after=2s "${IM_BACKUP_TIMEOUT}s" find -P "$IM_UPLOAD_ROOT" \
+        ! -type d ! -type f -printf x -quit > "$work/media-preflight" 2>/dev/null || return 64
+    [[ ! -s $work/media-preflight ]] || return 64
     version=$(restic_local 10 version) || return 64
     [[ $version == 'restic 0.16.4 '* ]] || return 64
     check_repository || return 64
-    check_capacity || return "$?"
+    run_operation check_capacity || return "$?"
     identity=$(check_containers) || return 64
     read -r app_id db_id <<< "$identity" || return 64
     docker_local 10 exec "$app_id" sh -ec '
@@ -377,19 +479,18 @@ run_backup() {
     cp -- "$IM_COMPOSE_FILE" "$work/capture/compose.yaml" 2>/dev/null &&
         cp -- "$IM_CONFIG_FILE" "$work/capture/config.yml" 2>/dev/null &&
         cp -- "$IM_ENV_FILE" "$work/capture/environment.env" 2>/dev/null || return 74
-    capture_database || return 74
-    backup_write_manifest "$work/capture" "${capture_files[@]}" || return 74
+    run_operation capture_database || return 74
+    run_operation backup_write_manifest "$work/capture" "${capture_files[@]}" || return 74
 
     # Any disappearance after capture is terminal for unattended retries.
     check_media && check_remote && check_repository || return 74
     started=$(utc_now) || return 74
-    snapshot=$(restic_local "$IM_BACKUP_TIMEOUT" --json --quiet backup --one-file-system \
-        --group-by host,paths --host immich --tag immich --tag "run-$run_id" -- "$IM_UPLOAD_ROOT" "$work/capture" |
-        snapshot_summary_id) || return 74
+    run_operation backup_snapshot > "$work/snapshot-id" || return 74
+    read -r snapshot < "$work/snapshot-id" || return 74
     ended=$(utc_now) || return 74
     check_media && check_remote && check_repository || return 74
-    backup_verify_manifest "$work/capture" "${capture_files[@]}" || return 74
-    verify_snapshot "$snapshot" || return 74
+    run_operation backup_verify_manifest "$work/capture" "${capture_files[@]}" || return 74
+    run_operation verify_snapshot "$snapshot" || return 74
 
     check_remote && check_repository || return 74
     backup_begin_set "$IM_RECORD_ROOT" || return 74
@@ -400,7 +501,7 @@ run_backup() {
         "filesystem_ended_at_utc=$ended" "publication_started_at_utc=$publication" \
         'scope=verified_upload_root_database_and_configuration' \
         'database_format=pg_dump_plain_sql_gzip_no_owner_no_acl' 'consistency=online_database_first' \
-        'validation=exact_snapshot_scope_and_capture_readback' > "$BACKUP_STAGE_DIR/recovery-point.txt" || return 74
+        'validation=exact_snapshot_media_structure_and_capture_readback' > "$BACKUP_STAGE_DIR/recovery-point.txt" || return 74
     check_remote && [[ $(mount_target "$BACKUP_STAGE_DIR") == "$IM_CIFS_MOUNT" ]] || return 74
     backup_publish_set recovery-point.txt || return 74
     TZ=UTC printf -v publication '%(%FT%TZ)T' -1
@@ -457,7 +558,7 @@ check_settings() {
         ${IM_LOCK_FILE##*/} =~ ^[A-Za-z0-9_.-]+\.lock$ && ! -L $IM_LOCK_FILE &&
         ( ! -e $IM_LOCK_FILE || ( -f $IM_LOCK_FILE && -O $IM_LOCK_FILE ) ) ]] || return 64
     for name in docker restic python3 timeout realpath findmnt mountpoint stat du df env cat cmp \
-        gzip sha256sum wc awk flock date cp find mkdir mktemp mv rm rmdir; do
+        gzip sha256sum wc awk flock date cp find mkdir mktemp mv rm rmdir ps sleep; do
         command -v "$name" >/dev/null || return 64
     done
     canonical "$IM_STAGE_ROOT" && [[ -d $IM_STAGE_ROOT && -O $IM_STAGE_ROOT &&
