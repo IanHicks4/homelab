@@ -3,18 +3,39 @@
 set -euo pipefail
 umask 077
 
-test_dir=$(cd -P -- "$(dirname -- "${BASH_SOURCE[1]}")" && pwd -P)
-repo_dir=$(cd -P -- "$test_dir/../.." && pwd -P)
-real_restic=$(type -P restic || :)
-test_root=$(mktemp -d /tmp/homelab-restic.XXXXXXXX)
-test_pid=
-trap '
-    if [[ -n $test_pid ]]; then kill -TERM "$test_pid" 2>/dev/null || :; wait "$test_pid" 2>/dev/null || :; fi
-    rm -rf -- "$test_root"
-' EXIT
-
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 pass() { printf 'PASS: %s\n' "$*"; }
+
+# Check tools before creating fixtures or printing test results. Restic itself
+# is optional because the mandatory suites also exercise the synthetic backend.
+for tool in awk bash cat chmod cmp cp date df dirname env find findmnt flock jq ln mkdir \
+    mktemp mv ps realpath rg rm rmdir sha256sum sleep stat timeout wc; do
+    command -v "$tool" >/dev/null || fail "missing required test command: $tool"
+done
+
+test_dir=$(cd -P -- "$(dirname -- "${BASH_SOURCE[1]}")" && pwd -P)
+repo_dir=$(cd -P -- "$test_dir/../.." && pwd -P)
+real_findmnt=$(type -P findmnt)
+real_restic=$(type -P restic || :)
+test_root=$(mktemp -d /tmp/homelab-restic.XXXXXXXX)
+test_root_identity=$(stat -c '%d:%i' -- "$test_root")
+readonly test_root test_root_identity
+test_pid=
+
+cleanup_restic_test() {
+    local status=$?
+    if [[ -n $test_pid ]]; then
+        kill -TERM "$test_pid" 2>/dev/null || :
+        wait "$test_pid" 2>/dev/null || :
+    fi
+    if [[ ! $test_root =~ ^/tmp/homelab-restic\.[A-Za-z0-9]{8}$ || ! -O $test_root ||
+          ! -d $test_root || -L $test_root || $(stat -c '%d:%i' -- "$test_root") != "$test_root_identity" ]]; then
+        fail 'refusing cleanup outside the owned fixture directory'
+    fi
+    rm -rf --one-file-system -- "$test_root" || fail 'could not remove disposable Restic fixture'
+    return "$status"
+}
+trap cleanup_restic_test EXIT
 
 mkdir "$test_root"/{bin,repo,source,runtime,stage,status,control}
 mkdir "$test_root"/repo/{data,index,keys,locks,snapshots}
@@ -35,7 +56,7 @@ cat > "$test_root/bin/findmnt" <<'MOCK'
 #!/usr/bin/env bash
 root=${0%/bin/*}
 case "$*" in
-    '--kernel --list --noheadings --raw --output TARGET')
+    '--kernel --noheadings --raw --output TARGET')
         printf '/\n'
         if [[ -f $root/control/nested ]]; then cat "$root/control/nested"; fi ;;
     '--kernel --target '*)
@@ -85,13 +106,43 @@ expect_status() {
 }
 
 no_record() {
-    [[ -z $(find "$LR_STATUS_ROOT" -mindepth 1 -print -quit) ]] || fail 'unexpected published record'
-    [[ -z $(find "$LR_STAGE_ROOT" -mindepth 1 -print -quit) ]] || fail 'scratch was not cleaned'
+    local entry
+    entry=$(find "$LR_STATUS_ROOT" -mindepth 1 -print -quit) || fail 'could not inspect status root'
+    [[ -z $entry ]] || fail 'unexpected published record'
+    entry=$(find "$LR_STAGE_ROOT" -mindepth 1 -print -quit) || fail 'could not inspect scratch root'
+    [[ -z $entry ]] || fail 'scratch was not cleaned'
     [[ $(sha256sum < "$LR_REPOSITORY/snapshots/prior") == "$prior_digest" ]] || fail 'historical fixture changed'
 }
 
+assert_no_match() {
+    local failure=$1 status=0
+    shift
+    rg "$@" || status=$?
+    case $status in
+        0) fail "$failure" ;;
+        1) return 0 ;;
+        *) fail "ripgrep assertion failed to execute (exit $status)" ;;
+    esac
+}
+
 assert_private() {
-    if rg -q "private-filename.fixture|sensitive-|$test_root" "$output"; then
-        fail 'private data reached diagnostics'
+    assert_no_match 'private data reached diagnostics' -Fq -e 'private-filename.fixture' \
+        -e 'sensitive-' -e "$test_root" "$output"
+}
+
+use_real_filesystem() {
+    local identity id mount fstype device fsroot
+    identity=$(timeout 5s "$real_findmnt" --kernel --target "$test_root" --noheadings --raw \
+        --output ID,TARGET,FSTYPE,SOURCE,FSROOT) || fail 'real findmnt failed to identify Restic fixture filesystem'
+    [[ $identity != *$'\n'* ]] || fail 'ambiguous real Restic fixture mount metadata'
+    read -r id mount fstype device fsroot <<< "$identity"
+    [[ $id =~ ^[0-9]+$ && $mount == /* && -n $fstype && -n $device && -n $fsroot ]] ||
+        fail 'malformed real Restic fixture mount metadata'
+    if [[ $fstype != ext4 || $fsroot != / ]]; then
+        printf 'SKIP: whole ext4 scratch mount required for Restic filesystem integration\n'
+        return 1
     fi
+    rm -f -- "$test_root/bin/findmnt" "$test_root/bin/df" || fail 'could not remove filesystem mocks'
+    export LR_REPOSITORY_MOUNT="$mount" LR_REPOSITORY_DEVICE="$device"
+    export LR_SOURCE_MOUNT="$mount" LR_SOURCE_DEVICE="$device" LR_MIN_FREE_BYTES=1
 }

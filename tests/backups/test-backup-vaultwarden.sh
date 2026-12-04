@@ -126,7 +126,7 @@ SH
 cat > "$temp/bin/findmnt" <<'SH'
 #!/usr/bin/env bash
 set -eu
-if [[ $* == *--list* ]]; then
+if [[ $* == '--kernel --noheadings --raw --output TARGET' ]]; then
     printf '%s\n' "$VW_SOURCE_MOUNT" "$VW_DEST_MOUNT"
     if [[ $TEST_MODE == nested_destination ]]; then
         printf '%s/unexpected\n' "$VW_DEST_ROOT"

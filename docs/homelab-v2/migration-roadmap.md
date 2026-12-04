@@ -46,6 +46,8 @@ Use small PRs and isolated lab validation, then seek separate approval for produ
 
 The owner accepted the Phase 1.3f paths and scheduler candidates as architectural direction. They remain deployment design inputs. Each actual deployment requires individual change approval.
 
+Phase 1.4 validation found a mount-enumeration incompatibility in the merged backup runtime and gaps in the synthetic tests. Track LAB-001, LAB-002, LAB-003, LAB-008 and LAB-009 through the [corrective release validation checklist](backup-deployment-lab-validation.md#phase-14-corrective-release-validation). The corrected release still needs operator approval, isolated deployment and exact-ID restore evidence.
+
 ## Change execution
 
 For each task: inspect current state and Git; define blast radius and expected downtime; preserve data and prior configuration; validate in an isolated lab; obtain explicit approval for production/security-sensitive changes; execute one scoped change; validate both intended operation and denied paths; reconcile verified state into Git.

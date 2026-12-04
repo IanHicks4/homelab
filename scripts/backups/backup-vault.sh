@@ -129,8 +129,7 @@ on_mount() {
 
 no_nested_mounts() {
     local mounts target
-    mounts=$(timeout --kill-after=2s 10s findmnt --kernel --list --noheadings --raw \
-        --output TARGET 2>/dev/null) || return 64
+    mounts=$(backup_mount_targets 10 2>/dev/null) || return 64
     while IFS= read -r target; do
         [[ $target != "$1/"* ]] || return 64
     done <<< "$mounts"

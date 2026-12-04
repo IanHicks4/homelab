@@ -66,8 +66,7 @@ restic_paths() {
         paths+=("$source_path" "$LR_STATUS_ROOT")
     fi
 
-    targets=$(restic_probe findmnt --kernel --list --noheadings --raw --output TARGET) || return 1
-    [[ -n $targets ]] || return 1
+    targets=$(backup_mount_targets "$LR_PROBE_SECONDS") || return 1
     for path in "${paths[@]}"; do
         restic_path "$path" || return 1
         for other in "${paths[@]}"; do

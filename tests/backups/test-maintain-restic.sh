@@ -23,10 +23,10 @@ printf 'failure\n' > "$test_root/control/mode"
 for operation in check check-data; do
     expect_status 74 "$maintain" "$operation"
     rg -q "operation=$operation phase=$operation restic_status=1" "$output" || fail 'missing sanitized failure reason'
-    ! rg -q 'event=completed' "$output" || fail 'failed check reported completion'
+    assert_no_match 'failed check reported completion' -q 'event=completed' "$output"
     assert_private
 done
-rm "$test_root/control/mode"
+rm -f -- "$test_root/control/mode"
 pass 'mocked structural and full-data check outcomes with sanitized diagnostics'
 
 expect_status 0 "$maintain" retention
@@ -41,17 +41,26 @@ expect_status 0 "$maintain" retention
 [[ $(rg -c 'retained=0 removal_candidates=0' "$output") == 2 ]] || fail 'invalid empty repository report'
 printf 'invalid-plan\n' > "$test_root/control/mode"
 expect_status 74 "$maintain" retention
-! rg -q 'event=completed' "$output" || fail 'missing partition reported completion'
+assert_no_match 'missing partition reported completion' -q 'event=completed' "$output"
 no_record
 pass 'mocked retention dry runs reconcile both policies to inventory and preserve history'
+
+filesystem='mocked mount discovery and capacity'
+if use_real_filesystem; then
+    filesystem='genuine ext4 mount discovery and capacity'
+    rm -f -- "$test_root/control/mode"
+    expect_status 0 "$maintain" check
+    expect_status 64 env LR_REPOSITORY_DEVICE=/dev/wrong "$maintain" check
+    pass 'genuine ext4 mount discovery and identity validation with mocked Restic maintenance'
+fi
 
 if [[ ! -x $real_restic || $("$real_restic" version) != 'restic 0.16.4 '* ]]; then
     printf 'SKIP: disposable real repository requires an existing Restic 0.16.4 binary\n'
     exit 0
 fi
 
-# From here onward Restic is genuine. Mount discovery and capacity remain synthetic.
-rm "$test_root/bin/restic"
+# From here onward Restic is genuine. Keep the filesystem mode selected above.
+rm -f -- "$test_root/bin/restic"
 ln -s "$real_restic" "$test_root/bin/restic"
 mkdir "$test_root/disposable"
 export LR_REPOSITORY="$test_root/disposable"
@@ -89,4 +98,4 @@ real restore "$first" --target "$test_root/restore-first" > "$output" 2>&1 || fa
 real restore "$second" --target "$test_root/restore-second" > "$output" 2>&1 || fail 'second real restore failed'
 [[ $(<"$test_root/restore-first$LR_SOURCE/$file") == 'initial version' ]] || fail 'older recovery content changed'
 cmp -s "$test_root/restore-second$LR_SOURCE/$file" "$LR_SOURCE/$file" || fail 'recent recovery content mismatch'
-pass 'Restic 0.16.4 disposable format 2: two exact snapshots, history, both checks, dry runs and exact-ID restores'
+pass "Restic 0.16.4 with $filesystem: two exact snapshots, history, both checks, dry runs and exact-ID restores"

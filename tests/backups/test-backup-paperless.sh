@@ -271,7 +271,7 @@ cat > "$temp/bin/findmnt" <<'SH'
 #!/usr/bin/env bash
 set -eu
 mode=$(<"$MOCK/mode")
-if [[ $* == *--list* ]]; then
+if [[ $* == '--kernel --noheadings --raw --output TARGET' ]]; then
     printf '%s\n' "$PL_SOURCE_MOUNT" "$PL_CIFS_MOUNT"
     if [[ $mode == nested_mount ]]; then printf '%s/media/nested\n' "$PL_STORAGE_ROOT"; fi
     exit 0

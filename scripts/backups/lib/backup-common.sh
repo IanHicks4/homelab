@@ -36,6 +36,17 @@ backup_require_mount() {
     return 64
 }
 
+backup_mount_targets() {
+    local seconds=${1:-10} targets
+    [[ $seconds =~ ^[1-9][0-9]*$ ]] || return 64
+    # Raw output already lists one target per line. util-linux 2.39.3
+    # rejects an explicit --list in combination with --raw.
+    targets=$(timeout --kill-after=2s "${seconds}s" findmnt --kernel --noheadings --raw --output TARGET) ||
+        return 64
+    [[ -n $targets ]] || return 64
+    printf '%s\n' "$targets"
+}
+
 backup_require_source() {
     local kind=${1-} path=${2-}
     [[ $path == /* && -r $path ]] || return 64
