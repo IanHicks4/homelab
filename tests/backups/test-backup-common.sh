@@ -42,6 +42,18 @@ source "$repo/scripts/backups/lib/backup-common.sh"
     fail "sourcing changed caller flags or traps"
 [[ -z $(ls -A -- "$temp") ]] || fail "sourcing created files"
 
+# Exercise the exact runtime enumeration before putting the mount mocks on PATH.
+real_targets=$(backup_mount_targets 5) || fail 'real findmnt mount enumeration failed'
+temp_target=$(timeout 5s findmnt --kernel --target "$temp" --noheadings --raw --output TARGET) ||
+    fail 'real findmnt failed to identify the scratch filesystem'
+scratch_seen=false
+while IFS= read -r target; do
+    [[ $target == /* ]] || fail 'real findmnt output was not one absolute path per line'
+    if [[ $target == "$temp_target" ]]; then scratch_seen=true; fi
+done <<< "$real_targets"
+[[ $scratch_seen == true ]] || fail 'real findmnt output did not contain the scratch mount'
+printf 'PASS: genuine findmnt runtime arguments and raw mount table parsing\n'
+
 mkdir -- "$temp/mock" "$temp/share" "$temp/sets" "$temp/lock"
 export TEST_REAL_STAT
 TEST_REAL_STAT=$(command -v stat)
@@ -62,6 +74,12 @@ cat > "$temp/mock/mountpoint" <<'SH'
 SH
 cat > "$temp/mock/findmnt" <<'SH'
 #!/usr/bin/env bash
+if [[ $* == '--kernel --noheadings --raw --output TARGET' ]]; then
+    case $TEST_MOUNT_STATE in
+        empty_table) exit 0 ;;
+        *) exit 1 ;;
+    esac
+fi
 case $TEST_MOUNT_STATE in
     cifs) printf '%s\n' 'cifs //example/backup' ;;
     wrong_source) printf '%s\n' 'cifs //example/other' ;;
@@ -79,6 +97,8 @@ mount_status() {
         "$temp/share" cifs //example/backup "${3:-2}"
 }
 
+expect_status 64 backup_mount_targets 5
+TEST_MOUNT_STATE=empty_table expect_status 64 backup_mount_targets 5
 mount_status 0 cifs
 mount_status 64 wrong_source
 mount_status 64 wrong_type

@@ -193,7 +193,7 @@ cat > "$temp/bin/findmnt" <<'SH'
 set -eu
 mock=$(dirname -- "$0")/../mock
 mode=$(<"$mock/mode")
-if [[ $* == *--list* ]]; then
+if [[ $* == '--kernel --noheadings --raw --output TARGET' ]]; then
     printf '%s\n' "$IM_MEDIA_MOUNT" "$IM_CIFS_MOUNT"
     if [[ $mode == nested_media ]]; then printf '%s/library/nested\n' "$IM_UPLOAD_ROOT"; fi
     exit 0

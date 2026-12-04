@@ -119,7 +119,7 @@ local_filesystem() {
 
 no_nested_mounts() {
     local targets target
-    targets=$(timeout --kill-after=2s 10s findmnt --kernel --list --noheadings --raw --output TARGET 2>/dev/null) ||
+    targets=$(backup_mount_targets 10 2>/dev/null) ||
         return 64
     while IFS= read -r target; do
         [[ $target != "$1/"* ]] || return 64
