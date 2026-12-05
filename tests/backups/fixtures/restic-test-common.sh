@@ -95,13 +95,14 @@ export LR_SOURCE="$test_root/source" LR_SOURCE_MOUNT=/ LR_SOURCE_DEVICE=/dev/syn
 export LR_SNAPSHOT_HOST=synthetic-host
 backup=$repo_dir/scripts/backups/backup-restic.sh
 maintain=$repo_dir/scripts/backups/maintain-restic.sh
-output=$test_root/control/output
+output=$test_root/control/stderr
+stdout=$test_root/control/stdout
 calls=$test_root/control/calls
 
 expect_status() {
     local expected=$1 actual=0
     shift
-    "$@" > "$output" 2>&1 || actual=$?
+    "$@" > "$stdout" 2> "$output" || actual=$?
     [[ $actual == "$expected" ]] || { cat "$output" >&2; fail "expected exit $expected, got $actual"; }
 }
 
@@ -125,9 +126,16 @@ assert_no_match() {
     esac
 }
 
+assert_event() {
+    local outcome=$1 record_id=${2:--}
+    [[ ! -s $stdout ]] || fail 'unexpected stdout in Restic invocation'
+    cmp -s -- "$output" <(printf 'job=restic outcome=%s recovery_id=%s retryable=no\n' "$outcome" "$record_id") ||
+        fail "expected exactly one $outcome event on stderr with the expected recovery ID"
+}
+
 assert_private() {
     assert_no_match 'private data reached diagnostics' -Fq -e 'private-filename.fixture' \
-        -e 'sensitive-' -e "$test_root" "$output"
+        -e 'sensitive-' -e "$test_root" "$output" "$stdout"
 }
 
 use_real_filesystem() {

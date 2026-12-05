@@ -46,7 +46,7 @@ Use small PRs and isolated lab validation, then seek separate approval for produ
 
 The owner accepted the Phase 1.3f paths and scheduler candidates as architectural direction. They remain deployment design inputs. Each actual deployment requires individual change approval.
 
-Phase 1.4 validation found a mount-enumeration incompatibility in the merged backup runtime and gaps in the synthetic tests. Track LAB-001, LAB-002, LAB-003, LAB-008 and LAB-009 through the [corrective release validation checklist](backup-deployment-lab-validation.md#phase-14-corrective-release-validation). The corrected release still needs operator approval, isolated deployment and exact-ID restore evidence.
+Phase 1.4 validation found a mount-enumeration incompatibility and gaps in the synthetic tests. Track LAB-001, LAB-002, LAB-003, LAB-008 and LAB-009 through the [corrective release validation checklist](backup-deployment-lab-validation.md#phase-14-corrective-release-validation). The subsequent isolated run produced a local Restic snapshot and completed record, but an event redirection defect prevented status registration. LAB-010 and LAB-011 address the event and regression coverage. Operator approval, isolated validation of exact registration and exact-ID restore evidence remain open. See the [event validation procedure](backup-deployment-lab-validation.md#lab-010-and-lab-011--local-restic-publication-event).
 
 ## Change execution
 

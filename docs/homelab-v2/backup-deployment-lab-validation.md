@@ -19,6 +19,7 @@ for test in test-backup-common test-backup-vaultwarden test-backup-immich \
   test-backup-paperless test-backup-restic test-maintain-restic; do
   bash "tests/backups/$test.sh" || exit
 done
+bash tests/backups/test-restic-event-delivery.sh
 bash tests/monitoring/test-backup-status.sh
 bash tests/deployment/test-backup-deployment.sh
 systemd-analyze calendar '*-*-* *:00/5:00 UTC' '*-*-* *:02/15:00 UTC'
@@ -44,7 +45,13 @@ After review and approval, validate the exact corrective commit in the isolated 
 3. Execute the supervised manual local Restic candidate and confirm the actual child result, exact completed status record and snapshot ID. Run the structural and full-data checks and retention dry-run against that same disposable repository. Verify the previous snapshots remain present and restore a representative test file from the exact ID into a new isolated directory.
 4. Repeat the affected Vaultwarden, Immich and Paperless preflights in their approved disposable stacks. Verify an expected mounted destination succeeds and wrong or unavailable mounts fail safely. Verify nested mounts only in a separately authorized environment. Keep repository IDs, device details and diagnostics private.
 
-This correction has not been installed on the validation VM. Systemd lifecycle, actual CIFS and application restore validation remain open.
+### LAB-010 and LAB-011 — Local Restic publication event
+
+The operator confirmed that release `0f4be3bc6b43cd18b9aa4bae8d31812b0ebe18a8` created a genuine snapshot and a completed recovery set. The launcher recorded `publication_unverified` followed by `success`. The attempt retained exit 0 with no registered recovery point, and the collector reported `recovery_known=0` and `capture_timestamp_seconds=-1`.
+
+The script saves its original stderr on FD 3 and suppresses ordinary stderr. `backup_log` writes explicitly to stderr, so the former stdout redirection discarded the event. The correction sends the validation, lock contention and lock failure events to FD 3 with `2>&3`. Raw Restic diagnostics remain suppressed. The regression tests check the exact stderr line and recovery ID, empty stdout, lock exit codes and diagnostic redaction. The event-delivery test runs the actual backup script with a mocked Restic backend, real ext4 mount checks, the real launcher event parser and the real status writer. It skips if a whole ext4 scratch mount is unavailable. When Restic 0.16.4 is present, the disposable real repository suite also verifies each backup's event and performs its existing restore checks.
+
+After approval, stage and promote the exact event correction in the isolated VM with candidate timers disabled. Run the supervised manual local Restic service with disposable inputs and Restic 0.16.4. Confirm the launcher reports `success` without `publication_unverified` or `registration_failed`. Verify that the finalized attempt refers to the exact newly completed recovery set and snapshot ID. The launcher consumes the entry point's `validated` line internally. Run the candidate collector and confirm `recovery_known=1` and a positive `capture_timestamp_seconds` that matches `snapshot.json`. Restore a representative fixture from the recorded snapshot ID into a new isolated directory. Preserve the earlier unregistered set and use the reviewed exact-ID reconciliation procedure only if separately approved. See [backup status engineering](backup-status-engineering.md).
 
 ## Authorized VM exercise
 
