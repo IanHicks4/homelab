@@ -27,6 +27,8 @@ expect_status() {
 }
 
 export MOCK=$temp/mock TEST_MODE=ok REAL_CP REAL_MV
+TEST_MOUNT_ID=$(findmnt --kernel --target "$temp" --uniq --noheadings --raw --output ID)
+export TEST_MOUNT_ID
 REAL_CP=$(command -v cp)
 REAL_MV=$(command -v mv)
 mkdir -- "$MOCK" "$temp/bin"
@@ -133,20 +135,24 @@ if [[ $* == '--kernel --noheadings --raw --output TARGET' ]]; then
     fi
     exit 0
 fi
+[[ $# == 8 && $1 == --kernel && $2 == --target && $4 == --uniq &&
+   $5 == --noheadings && $6 == --raw && $7 == --output ]] || exit 90
 path=$3
 case $path in
     "$VW_SOURCE_MOUNT"|"$VW_SOURCE_MOUNT/"*) root=$VW_SOURCE_MOUNT ;;
     "$VW_DEST_MOUNT"|"$VW_DEST_MOUNT/"*) root=$VW_DEST_MOUNT ;;
     *) exit 1 ;;
 esac
-if [[ ${*: -1} == TARGET ]]; then
+if [[ $8 == TARGET ]]; then
     printf '%s\n' "$root"
+elif [[ $8 != ID,FSTYPE,SOURCE || $path != "${root}/." ]]; then
+    exit 90
 elif [[ $root == "$VW_SOURCE_MOUNT" ]]; then
-    printf 'ext4 /dev/synthetic\n'
+    printf '%s ext4 /dev/synthetic\n' "$TEST_MOUNT_ID"
 elif [[ $TEST_MODE == wrong_destination ]]; then
-    printf 'cifs //synthetic/other\n'
+    printf '%s cifs //synthetic/other\n' "$TEST_MOUNT_ID"
 else
-    printf 'cifs //synthetic/backup\n'
+    printf '%s cifs //synthetic/backup\n' "$TEST_MOUNT_ID"
 fi
 SH
 

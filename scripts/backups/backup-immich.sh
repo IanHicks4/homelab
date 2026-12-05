@@ -107,7 +107,7 @@ canonical() {
 }
 
 mount_target() {
-    timeout --kill-after=2s 10s findmnt --kernel --target "$1" --noheadings --raw --output TARGET 2>/dev/null
+    timeout --kill-after=2s 10s findmnt --kernel --target "$1" --uniq --noheadings --raw --output TARGET 2>/dev/null
 }
 
 local_filesystem() {

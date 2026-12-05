@@ -48,6 +48,8 @@ The owner accepted the Phase 1.3f paths and scheduler candidates as architectura
 
 Phase 1.4 validation found a mount-enumeration incompatibility and gaps in the synthetic tests. Track LAB-001, LAB-002, LAB-003, LAB-008 and LAB-009 through the [corrective release validation checklist](backup-deployment-lab-validation.md#phase-14-corrective-release-validation). The subsequent isolated run produced a local Restic snapshot and completed record, but an event redirection defect prevented status registration. LAB-010 and LAB-011 address the event and regression coverage. Operator approval, isolated validation of exact registration and exact-ID restore evidence remain open. See the [event validation procedure](backup-deployment-lab-validation.md#lab-010-and-lab-011--local-restic-publication-event).
 
+Phase 1.4d identified a stacked CIFS automount rejected during preflight. LAB-014 corrects mount identity selection and LAB-015 covers both the autofs/CIFS stack and an unexpected cover. Live cold and warm preflight, overmount and offline rejection, remote recovery-set publication, and preservation of earlier sets still require [operator validation in the isolated VM](backup-deployment-lab-validation.md#lab-014-and-lab-015--stacked-cifs-automounts).
+
 ## Change execution
 
 For each task: inspect current state and Git; define blast radius and expected downtime; preserve data and prior configuration; validate in an isolated lab; obtain explicit approval for production/security-sensitive changes; execute one scoped change; validate both intended operation and denied paths; reconcile verified state into Git.

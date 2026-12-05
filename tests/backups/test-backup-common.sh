@@ -55,8 +55,36 @@ done <<< "$real_targets"
 printf 'PASS: genuine findmnt runtime arguments and raw mount table parsing\n'
 
 mkdir -- "$temp/mock" "$temp/share" "$temp/sets" "$temp/lock"
-export TEST_REAL_STAT
+expect_status 75 backup_require_mount destination "$temp/share" cifs //example/backup 2
+export TEST_REAL_STAT TEST_REAL_FINDMNT TEST_MOUNT_ID TEST_MOUNTINFO
 TEST_REAL_STAT=$(command -v stat)
+TEST_REAL_FINDMNT=$(command -v findmnt)
+TEST_MOUNT_ID=$(findmnt --kernel --target "$temp/share" --uniq --noheadings --raw --output ID)
+[[ $TEST_MOUNT_ID =~ ^[0-9]+$ ]] || fail 'missing real mount ID for scratch directory'
+TEST_MOUNTINFO=$temp/mountinfo
+mkdir -- "$temp/share/child" "$temp/covered" "$temp/reordered"
+# These tables assign the real scratch mount ID to the synthetic visible mount.
+# The covered case puts tmpfs above CIFS. The reordered case also exercises
+# rejecting a hidden entry even if findmnt retains it after deduplication.
+root_id=$((TEST_MOUNT_ID + 1))
+autofs_id=$((TEST_MOUNT_ID + 2))
+cifs_id=$((TEST_MOUNT_ID + 3))
+printf '%s\n' \
+    "$root_id 1 8:1 / / rw - ext4 /dev/synthetic rw" \
+    "$autofs_id $root_id 0:1 / $temp/share rw - autofs systemd-1 rw" \
+    "$TEST_MOUNT_ID $autofs_id 0:2 / $temp/share rw - cifs //example/backup rw" > "$TEST_MOUNTINFO"
+for target in covered reordered; do
+    {
+        printf '%s\n' "$root_id 1 8:1 / / rw - ext4 /dev/synthetic rw"
+        if [[ $target == reordered ]]; then
+            printf '%s\n' "$TEST_MOUNT_ID $cifs_id 0:3 / $temp/$target rw - tmpfs tmpfs rw"
+        fi
+        printf '%s\n' "$cifs_id $root_id 0:2 / $temp/$target rw - cifs //example/backup rw"
+        if [[ $target == covered ]]; then
+            printf '%s\n' "$TEST_MOUNT_ID $cifs_id 0:3 / $temp/$target rw - tmpfs tmpfs rw"
+        fi
+    } > "$TEST_MOUNTINFO.$target"
+done
 export TEST_MOUNT_STATE=cifs
 cat > "$temp/mock/stat" <<'SH'
 #!/usr/bin/env bash
@@ -70,7 +98,11 @@ exec "$TEST_REAL_STAT" "$@"
 SH
 cat > "$temp/mock/mountpoint" <<'SH'
 #!/usr/bin/env bash
-[[ ${*: -1} == */share && $TEST_MOUNT_STATE != unmounted ]]
+[[ $* == '-q -- '* && $TEST_MOUNT_STATE != unmounted ]] || exit 32
+case $TEST_MOUNT_STATE:${*: -1} in
+    *:*/share|table.covered:*/covered|table.reordered:*/reordered) exit 0 ;;
+    *) exit 32 ;;
+esac
 SH
 cat > "$temp/mock/findmnt" <<'SH'
 #!/usr/bin/env bash
@@ -81,13 +113,21 @@ if [[ $* == '--kernel --noheadings --raw --output TARGET' ]]; then
     esac
 fi
 case $TEST_MOUNT_STATE in
-    cifs) printf '%s\n' 'cifs //example/backup' ;;
-    wrong_source) printf '%s\n' 'cifs //example/other' ;;
-    wrong_type) printf '%s\n' 'ext4 //example/backup' ;;
-    autofs) printf '%s\n' 'autofs systemd-1' ;;
-    unmounted) printf '%s\n' 'ext4 /dev/synthetic' ;;
+    table) exec "$TEST_REAL_FINDMNT" --tab-file "$TEST_MOUNTINFO" "$@" ;;
+    table.*) exec "$TEST_REAL_FINDMNT" --tab-file "$TEST_MOUNTINFO.${TEST_MOUNT_STATE#table.}" "$@" ;;
+esac
+[[ $# == 8 && $1 == --kernel && $2 == --target && $3 == */share/. && $4 == --uniq &&
+   $5 == --noheadings && $6 == --raw && $7 == --output && $8 == ID,FSTYPE,SOURCE ]] || exit 99
+case $TEST_MOUNT_STATE in
+    cifs) identity='cifs //example/backup' ;;
+    wrong_source) identity='cifs //example/other' ;;
+    wrong_type) identity='ext4 //example/backup' ;;
+    autofs) identity='autofs systemd-1' ;;
+    ext4) identity='ext4 /dev/synthetic' ;;
+    ambiguous) identity=$'autofs systemd-1\n123 cifs //example/backup' ;;
     *) exit 1 ;;
 esac
+printf '%s %s\n' "$TEST_MOUNT_ID" "$identity"
 SH
 chmod +x -- "$temp/mock/"*
 export PATH="$temp/mock:$PATH"
@@ -96,6 +136,19 @@ mount_status() {
     TEST_MOUNT_STATE=$2 expect_status "$1" backup_require_mount destination \
         "$temp/share" cifs //example/backup "${3:-2}"
 }
+
+mount_status 0 table
+for state in covered reordered; do
+    TEST_MOUNT_STATE=table.$state expect_status 64 backup_require_mount destination \
+        "$temp/$state" cifs //example/backup 2
+done
+temp_target=$("$TEST_REAL_FINDMNT" --kernel --target "$temp/share/child" --noheadings --raw --output TARGET \
+    --tab-file "$TEST_MOUNTINFO")
+[[ $temp_target == "$temp/share"$'\n'"$temp/share" ]] || fail 'fixture did not exercise stacked child lookup'
+temp_target=$("$TEST_REAL_FINDMNT" --kernel --target "$temp/share/child" --uniq --noheadings --raw --output TARGET \
+    --tab-file "$TEST_MOUNTINFO")
+[[ $temp_target == "$temp/share" ]] || fail 'stacked child lookup did not resolve one target'
+printf 'PASS: genuine findmnt on synthetic CIFS/autofs and overmount tables\n'
 
 expect_status 64 backup_mount_targets 5
 TEST_MOUNT_STATE=empty_table expect_status 64 backup_mount_targets 5
@@ -106,6 +159,10 @@ mount_status 75 autofs
 mount_status 75 unavailable
 mount_status 75 stalled 1
 mount_status 75 unmounted
+mount_status 64 ambiguous
+TEST_MOUNT_STATE=ext4 expect_status 0 backup_require_mount source "$temp/share" ext4 /dev/synthetic
+TEST_MOUNT_STATE=ext4 expect_status 64 backup_require_mount source "$temp/share" ext4 /dev/wrong
+TEST_MOUNT_STATE=unavailable expect_status 64 backup_require_mount source "$temp/share" ext4 /dev/synthetic
 expect_status 64 backup_require_mount source "$temp/no-source" ext4 /dev/synthetic
 expect_status 64 backup_require_source file "$temp/missing"
 expect_status 64 backup_require_source directory "$temp/missing"

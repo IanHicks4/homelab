@@ -16,6 +16,8 @@ cleanup() {
 trap cleanup EXIT
 real_restic=$(command -v restic || :)
 real_gzip=$(command -v gzip)
+TEST_MOUNT_ID=$(findmnt --kernel --target "$temp" --uniq --noheadings --raw --output ID)
+export TEST_MOUNT_ID
 mkdir -- "$temp/bin" "$temp/mock" "$temp/local" "$temp/media" "$temp/share"
 export PATH="$temp/bin:$PATH"
 export IM_MEDIA_MOUNT=$temp/media IM_MEDIA_FSTYPE=ext4 IM_MEDIA_SOURCE=/dev/synthetic-media
@@ -205,10 +207,18 @@ case $3 in
 esac
 if [[ $root == "$IM_MEDIA_MOUNT" && $mode == wrong_source ]]; then device=/dev/wrong; fi
 if [[ $root == "$IM_CIFS_MOUNT" && $mode == wrong_destination ]]; then device=//synthetic/wrong; fi
-case ${*: -1} in
+if [[ $# == 7 && $1 == --kernel && $2 == --target && $4 == --noheadings &&
+      $5 == --raw && $6 == --output && $7 == FSTYPE ]]; then
+    printf '%s\n' "$type"
+    exit 0
+fi
+[[ $# == 8 && $1 == --kernel && $2 == --target && $4 == --uniq &&
+   $5 == --noheadings && $6 == --raw && $7 == --output ]] || exit 90
+case $8 in
     TARGET) printf '%s\n' "$root" ;;
-    FSTYPE) printf '%s\n' "$type" ;;
-    FSTYPE,SOURCE) printf '%s %s\n' "$type" "$device" ;;
+    ID,FSTYPE,SOURCE)
+        [[ $3 == "$root/." ]] || exit 90
+        printf '%s %s %s\n' "$TEST_MOUNT_ID" "$type" "$device" ;;
     *) exit 90 ;;
 esac
 SH

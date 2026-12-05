@@ -123,7 +123,7 @@ on_mount() {
     local target
     canonical_path "$1" || return 64
     target=$(timeout --kill-after=2s 10s findmnt --kernel --target "$1" \
-        --noheadings --raw --output TARGET 2>/dev/null) || return 64
+        --uniq --noheadings --raw --output TARGET 2>/dev/null) || return 64
     [[ $target == "$2" ]] || return 64
 }
 
