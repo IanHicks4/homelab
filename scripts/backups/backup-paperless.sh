@@ -628,6 +628,7 @@ check_settings() {
     [[ -r /proc/uptime ]] || return 64
     for name in PL_DOCKER_SOCKET PL_SOURCE_MOUNT PL_STORAGE_ROOT PL_COMPOSE_FILE PL_ENV_FILE \
         PL_STAGE_ROOT PL_LOCK_FILE PL_CIFS_MOUNT PL_RECORD_ROOT; do
+        [[ $name == PL_SOURCE_MOUNT && ${!name-} == / ]] && continue
         [[ ${!name-} =~ ^/[A-Za-z0-9._/-]+$ ]] || return 64
     done
     for name in PL_APP_CONTAINER PL_DB_CONTAINER PL_BROKER_CONTAINER PL_COMPOSE_PROJECT PL_DB_NAME PL_DB_USER; do

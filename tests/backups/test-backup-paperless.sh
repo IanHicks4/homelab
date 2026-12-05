@@ -12,9 +12,21 @@ cleanup() {
 trap cleanup EXIT
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 
+# Exercise the real root lookup before installing the synthetic mount table.
+# shellcheck source=scripts/backups/lib/backup-common.sh
+source "$repo/scripts/backups/lib/backup-common.sh"
+root_identity=$(findmnt --kernel --target '//.' --uniq --noheadings --raw --output ID,TARGET,FSTYPE,SOURCE) ||
+    fail 'real findmnt could not read the root mount'
+[[ $root_identity != *$'\n'* ]] || fail 'real root mount lookup was ambiguous'
+read -r TEST_ROOT_MOUNT_ID root_target root_type root_source <<< "$root_identity"
+[[ $TEST_ROOT_MOUNT_ID =~ ^[0-9]+$ && $root_target == / && -n $root_type && -n $root_source ]] ||
+    fail 'real findmnt did not return a root mount identity'
+backup_require_mount source / "$root_type" "$root_source" 5 || fail 'real root mount verification failed'
+printf 'PASS: genuine findmnt root identity and shared mount verification\n'
+
 export MOCK=$temp/mock
 TEST_MOUNT_ID=$(findmnt --kernel --target "$temp" --uniq --noheadings --raw --output ID)
-export TEST_MOUNT_ID
+export TEST_MOUNT_ID TEST_ROOT_MOUNT_ID
 mkdir -- "$MOCK" "$temp/bin" "$temp/local" "$temp/share"
 command -v gzip > "$MOCK/real-gzip"
 command -v cp > "$MOCK/real-cp"
@@ -278,9 +290,10 @@ if [[ $* == '--kernel --noheadings --raw --output TARGET' ]]; then
     if [[ $mode == nested_mount ]]; then printf '%s/media/nested\n' "$PL_STORAGE_ROOT"; fi
     exit 0
 fi
+id=$TEST_MOUNT_ID
 case $3 in
-    "$PL_SOURCE_MOUNT"|"$PL_SOURCE_MOUNT/"*) root=$PL_SOURCE_MOUNT; type=ext4; source=/dev/synthetic ;;
     "$PL_CIFS_MOUNT"|"$PL_CIFS_MOUNT/"*) root=$PL_CIFS_MOUNT; type=cifs; source=//synthetic/share ;;
+    "$PL_SOURCE_MOUNT"|"${PL_SOURCE_MOUNT%/}/"*) root=$PL_SOURCE_MOUNT; type=ext4; source=/dev/synthetic ;;
     *) exit 90 ;;
 esac
 if [[ $root == "$PL_CIFS_MOUNT" && $mode == destination_wrong ]]; then source=//synthetic/wrong; fi
@@ -290,7 +303,8 @@ case $8 in
     TARGET) printf '%s\n' "$root" ;;
     ID,FSTYPE,SOURCE)
         [[ $3 == "$root/." ]] || exit 90
-        printf '%s %s %s\n' "$TEST_MOUNT_ID" "$type" "$source" ;;
+        if [[ $root == / ]]; then id=$TEST_ROOT_MOUNT_ID; fi
+        printf '%s %s %s\n' "$id" "$type" "$source" ;;
     *) exit 90 ;;
 esac
 SH
@@ -371,9 +385,10 @@ clean_run() {
     [[ -z $(find "$PL_RECORD_ROOT" -maxdepth 1 -name '.stage-*' -print) ]] || fail 'remote staging leaked'
 }
 run_status() {
-    local actual=0
-    bash "$repo/scripts/backups/backup-paperless.sh" > "$MOCK/log" 2>&1 || actual=$?
-    [[ $actual == "$1" ]] || fail "$(<"$MOCK/mode"): expected $1, got $actual"
+    local expected=$1 actual=0
+    shift
+    env "$@" bash "$repo/scripts/backups/backup-paperless.sh" > "$MOCK/log" 2>&1 || actual=$?
+    [[ $actual == "$expected" ]] || fail "$(<"$MOCK/mode"): expected $expected, got $actual"
     clean_run
 }
 has() { grep -qx -- "$1" "$MOCK/actions" || fail "missing action $1"; }
@@ -411,7 +426,7 @@ missing stop-app
 
 # Hide the checker even on a host where a real Valkey binary is installed.
 mkdir -- "$temp/tools"
-for tool in bash dirname python3 timeout realpath stat grep find df du head flock ps sleep awk date tar gzip \
+for tool in env bash dirname python3 timeout realpath stat grep find df du head flock ps sleep awk date tar gzip \
     sha256sum cmp wc cp mkdir mktemp mv rm rmdir; do
     ln -s -- "$(command -v "$tool")" "$temp/tools/$tool"
 done
@@ -432,15 +447,40 @@ missing stop-app
 complete_count 0
 printf 'PASS: fail-closed preflight, explicit persistence and advisory locking\n'
 
-reset ok
-run_status 0
+reject_paths() {
+    run_status 64 "$@"
+    missing stop-app
+    missing stop-broker
+    missing database-export
+    no_success
+}
+reset root_source_validation
+reject_paths PL_SOURCE_MOUNT=/ PL_SOURCE_FSTYPE=xfs
+reject_paths PL_SOURCE_MOUNT=/ PL_SOURCE_DEVICE=/dev/unexpected
+for bad_mount in '' 'relative' '//'; do
+    reject_paths "PL_SOURCE_MOUNT=$bad_mount"
+done
+noncanonical_root="$PL_STORAGE_ROOT/../${PL_STORAGE_ROOT##*/}"
+reject_paths PL_SOURCE_MOUNT=/ "PL_STORAGE_ROOT=$noncanonical_root" \
+    "PL_COMPOSE_FILE=$noncanonical_root/compose.yaml" "PL_ENV_FILE=$noncanonical_root/.env"
+for name in PL_DOCKER_SOCKET PL_STORAGE_ROOT PL_COMPOSE_FILE PL_ENV_FILE PL_STAGE_ROOT \
+    PL_LOCK_FILE PL_CIFS_MOUNT PL_RECORD_ROOT; do
+    reject_paths PL_SOURCE_MOUNT=/ "$name=/"
+done
+for mode in nested_mount destination_wrong; do
+    reset "$mode"
+    reject_paths PL_SOURCE_MOUNT=/
+done
+complete_count 0
+printf 'PASS: root source preserves preflight identity, nesting and path restrictions\n'
+
+reset root_source_capture
+run_status 0 PL_SOURCE_MOUNT=/
 reported 'outcome=validated'
 [[ $(<"$MOCK/actions") == $'stop-app\nbroker-save\nstop-broker\ndatabase-export\nstart-broker\nstart-app\nrdb-check\nremote-transfer' ]] ||
     fail 'backup and recovery operation order was unsafe'
 complete_count 1
 set_dir=$(find "$PL_RECORD_ROOT" -type d -name .complete -printf '%h\n')
-# shellcheck source=scripts/backups/lib/backup-common.sh
-source "$repo/scripts/backups/lib/backup-common.sh"
 backup_verify_manifest "$set_dir" application.tar.gz database.sql.gz broker.tar.gz capture.json ||
     fail 'manifest verification failed'
 mkdir -- "$temp/restore"
@@ -467,10 +507,12 @@ assert set(capture["images"]) == {"app", "db", "broker"}
 assert all(image["repo_digest"] for image in capture["images"].values())
 PY
 reported 'event=published'
-printf 'PASS: quiesced SQL and RDB order, numeric metadata and complete synthetic extraction\n'
+printf 'PASS: root source capture, ordered SQL and RDB recovery, publication and synthetic extraction\n'
 
 reset ok "$exited" "$exited"
 run_status 0
+reported 'outcome=validated'
+reported 'event=published'
 missing start-app
 missing start-broker
 missing broker-save
