@@ -13,6 +13,8 @@ trap cleanup EXIT
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 
 export MOCK=$temp/mock
+TEST_MOUNT_ID=$(findmnt --kernel --target "$temp" --uniq --noheadings --raw --output ID)
+export TEST_MOUNT_ID
 mkdir -- "$MOCK" "$temp/bin" "$temp/local" "$temp/share"
 command -v gzip > "$MOCK/real-gzip"
 command -v cp > "$MOCK/real-cp"
@@ -282,9 +284,13 @@ case $3 in
     *) exit 90 ;;
 esac
 if [[ $root == "$PL_CIFS_MOUNT" && $mode == destination_wrong ]]; then source=//synthetic/wrong; fi
-case ${*: -1} in
+[[ $# == 8 && $1 == --kernel && $2 == --target && $4 == --uniq &&
+   $5 == --noheadings && $6 == --raw && $7 == --output ]] || exit 90
+case $8 in
     TARGET) printf '%s\n' "$root" ;;
-    FSTYPE,SOURCE) printf '%s %s\n' "$type" "$source" ;;
+    ID,FSTYPE,SOURCE)
+        [[ $3 == "$root/." ]] || exit 90
+        printf '%s %s %s\n' "$TEST_MOUNT_ID" "$type" "$source" ;;
     *) exit 90 ;;
 esac
 SH

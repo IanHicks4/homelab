@@ -17,10 +17,18 @@ backup_require_mount() {
         path=$1
         stat -- "$path/." >/dev/null || exit 75
         mountpoint -q -- "$path" || exit 75
-        identity=$(findmnt --kernel --target "$path/." --noheadings --raw \
-            --output FSTYPE,SOURCE) || exit 75
-        [[ $identity == autofs\ * ]] && exit 75
-        [[ $identity == "$2 $3" ]] || exit 64
+        identity=$(findmnt --kernel --target "$path/." --uniq --noheadings --raw \
+            --output ID,FSTYPE,SOURCE) || exit 75
+        [[ $identity != *[[:cntrl:]]* ]] || exit 64
+        # Match the visible mount, even if the table retained a hidden entry.
+        exec {mount_fd}< "$path/." || exit 75
+        mount_id=
+        while read -r field value; do
+            if [[ $field == mnt_id: ]]; then mount_id=$value; break; fi
+        done < "/proc/self/fdinfo/$mount_fd"
+        [[ $mount_id =~ ^[0-9]+$ ]] || exit 64
+        [[ $identity == "$mount_id autofs "* ]] && exit 75
+        [[ $identity == "$mount_id $2 $3" ]] || exit 64
         [[ -d $path && -r $path && -x $path ]] || exit 75
         if [[ $4 == destination && ! -w $path ]]; then exit 75; fi
     ' bash "$path" "$type" "$source" "$role" 2>/dev/null; then
