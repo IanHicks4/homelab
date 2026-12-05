@@ -20,8 +20,9 @@ case "$*" in
     '--json backup --host synthetic-host -- '*)
         [[ $6 == "$root/source" ]] || exit 98
         date -u +%FT%TZ > "$control/time"
+        printf 'private-filename.fixture %s\n' "$(<"$root/runtime/credential")" >&2
         case $mode in
-            failure) printf 'private-filename.fixture %s\n' "$(<"$root/runtime/credential")" >&2; exit 1 ;;
+            failure) exit 1 ;;
             partial|duplicate|bad-scope|bad-id|bad-time|swap) ;;
             missing) printf '{"message_type":"summary"}\n'; exit 0 ;;
             malformed) printf 'broken JSON\n'; exit 0 ;;

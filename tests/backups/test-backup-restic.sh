@@ -3,6 +3,8 @@
 source "$(dirname -- "${BASH_SOURCE[0]}")/fixtures/restic-test-common.sh"
 
 expect_status 64 env LR_REPOSITORY_ID="$snapshot_id" "$backup"
+rg -Fxq 'job=restic operation=backup phase=authentication event=failed status=64' "$output" ||
+    fail 'missing authentication failure event'
 expect_status 64 env LR_REPOSITORY="$test_root/absent" "$backup"
 [[ ! -e $test_root/absent ]] || fail 'missing repository was created'
 expect_status 64 env LR_SOURCE="$test_root/missing" "$backup"
@@ -50,6 +52,9 @@ for mode in failure partial missing malformed duplicate bad-scope bad-id bad-tim
     expected=74
     if [[ $mode == swap ]]; then expected=64; fi
     expect_status "$expected" "$backup"
+    rg -q "^job=restic operation=backup phase=[a-z_]+ event=failed status=$expected$" "$output" ||
+        fail 'missing structured backup failure event'
+    assert_no_match 'failed backup reported publication' -Fq 'outcome=validated' "$output" "$stdout"
     assert_private
     no_record
 done
@@ -65,7 +70,10 @@ for ((attempt=0; attempt<200; attempt++)); do
 done
 [[ -s $test_root/control/ready ]] || fail 'mock child failed to start'
 child=$(<"$test_root/control/ready")
+expect_status 73 "$backup"
+assert_event lock_contended
 expect_status 73 "$maintain" check
+assert_event lock_contended
 kill -TERM "$test_pid"
 for ((attempt=0; attempt<200; attempt++)); do
     [[ ! -s $test_root/control/stopping ]] || break
@@ -88,6 +96,15 @@ rg -q 'restic_status=124' "$output" || fail 'timeout did not report status'
 no_record
 pass 'real lock contention, TERM and timeout drain mock child processes before cleanup'
 
+printf '#!/usr/bin/env bash\nexit 1\n' > "$test_root/bin/flock"
+chmod 700 "$test_root/bin/flock"
+expect_status 74 "$backup"
+assert_event backup_failed
+expect_status 74 "$maintain" check
+assert_event backup_failed
+rm -f -- "$test_root/bin/flock"
+pass 'lock contention and lock failure events are delivered on stderr with their original exit codes'
+
 rm -f -- "$test_root/control/mode"
 expect_status 0 env RESTIC_REPOSITORY=/unexpected RESTIC_PASSWORD=fixture RESTIC_PASSWORD_FILE=/wrong \
     RESTIC_PASSWORD_COMMAND=false RESTIC_HOST=wrong RESTIC_CACHE_DIR=/wrong RESTIC_KEY_HINT=wrong \
@@ -95,7 +112,9 @@ expect_status 0 env RESTIC_REPOSITORY=/unexpected RESTIC_PASSWORD=fixture RESTIC
 assert_private
 mapfile -t records < <(find "$LR_STATUS_ROOT" -name snapshot.json)
 [[ ${#records[@]} == 1 && -d ${records[0]%/*}/.complete ]] || fail 'missing exact validated record'
-(cd "${records[0]%/*}" && sha256sum -c SHA256SUMS >/dev/null) || fail 'invalid manifest'
+record_dir=${records[0]%/*}
+assert_event validated "${record_dir##*/}"
+(cd "$record_dir" && sha256sum -c SHA256SUMS >/dev/null) || fail 'invalid manifest'
 jq -e --arg id "$snapshot_id" --arg repo "$repo_id" '
     .snapshot_id == $id and .repository_id == $repo and .scope == "whole_source_tree" and
     .validation == {result:"validated",method:"authenticated_snapshot_metadata"} and
@@ -110,7 +129,7 @@ expect_status 74 "$backup"
     fail 'later failure changed registered recovery point'
 [[ $(find "$LR_STATUS_ROOT" -type d -name .complete | wc -l) == 1 ]] ||
     fail 'later failure registered another recovery point'
-pass 'isolated environment, exact-ID publication and preservation after later failure'
+pass 'isolated environment, exact-ID stderr publication and preservation after later failure'
 
 
 if use_real_filesystem; then

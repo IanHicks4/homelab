@@ -242,7 +242,7 @@ restic_backup_capture() {
          validation: {result: "validated", method: "authenticated_snapshot_metadata"}, consistency: "supplemental_live_filesystem"}
     ' > "$record" || return 74
     backup_publish_set snapshot.json || return $?
-    backup_log restic validated "$BACKUP_RECOVERY_ID" >&3
+    backup_log restic validated "$BACKUP_RECOVERY_ID" 2>&3
 }
 
 restic_finish() {
@@ -335,8 +335,8 @@ restic_main() {
     flock -n -E 73 "$lock_fd" || status=$?
     case $status in
         0) restic_locked "$callback" ;;
-        73) backup_log restic lock_contended >&3; return 73 ;;
-        *) backup_log restic backup_failed >&3; return 74 ;;
+        73) backup_log restic lock_contended 2>&3; return 73 ;;
+        *) backup_log restic backup_failed 2>&3; return 74 ;;
     esac
 }
 

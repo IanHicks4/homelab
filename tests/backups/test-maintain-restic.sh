@@ -76,12 +76,20 @@ file=private-filename.fixture
 expect_status 0 "$backup"
 mapfile -t first_records < <(find "$LR_STATUS_ROOT" -name snapshot.json)
 [[ ${#first_records[@]} == 1 && -d ${first_records[0]%/*}/.complete ]] || fail 'missing first real record'
+record_dir=${first_records[0]%/*}
+assert_event validated "${record_dir##*/}"
 first=$(jq -er '.snapshot_id' "${first_records[0]}")
 
 printf 'changed version\n' > "$LR_SOURCE/$file"
 expect_status 0 "$backup"
 mapfile -t real_records < <(find "$LR_STATUS_ROOT" -name snapshot.json)
 [[ ${#real_records[@]} == 2 ]] || fail 'missing second real record'
+for record in "${real_records[@]}"; do
+    [[ $record == "${first_records[0]}" ]] && continue
+    record_dir=${record%/*}
+    [[ -d $record_dir/.complete ]] || fail 'second real record is incomplete'
+    assert_event validated "${record_dir##*/}"
+done
 ids=$(jq -rs 'map(.snapshot_id) | sort' "${real_records[@]}")
 second=$(jq -er --arg first "$first" '.[] | select(. != $first)' <<< "$ids")
 inventory() { real --json snapshots | jq -ce 'map(.id) | sort'; }
@@ -98,4 +106,4 @@ real restore "$first" --target "$test_root/restore-first" > "$output" 2>&1 || fa
 real restore "$second" --target "$test_root/restore-second" > "$output" 2>&1 || fail 'second real restore failed'
 [[ $(<"$test_root/restore-first$LR_SOURCE/$file") == 'initial version' ]] || fail 'older recovery content changed'
 cmp -s "$test_root/restore-second$LR_SOURCE/$file" "$LR_SOURCE/$file" || fail 'recent recovery content mismatch'
-pass "Restic 0.16.4 with $filesystem: two exact snapshots, history, both checks, dry runs and exact-ID restores"
+pass "Restic 0.16.4 with $filesystem: two exact stderr events and snapshots, history, both checks, dry runs and exact-ID restores"
