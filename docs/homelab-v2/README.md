@@ -1,6 +1,6 @@
 # Homelab 2.0
 
-**Status:** Phase 0 through Phase 1.2 complete. Phases 1.3a through 1.3e merged. Phase 1.3f deployment and scheduling candidates are available for repository review.
+**Status:** Phase 0 through Phase 1.2 complete. Phase 1.3 engineering merged. Phase 1.4 isolated validation is in progress.
 **Discovery baseline:** 2026-12-02
 **Change class:** Repository engineering and isolated synthetic validation
 
@@ -19,13 +19,14 @@ The first implementation milestone is recovery readiness. No production configur
 | [Architecture decisions](architecture-decisions.md) | Confirmed requirements and proposed choices |
 | [Recovery objectives](recovery-objectives.md) | Data classification, RPO/RTO and recovery design |
 | [Backup engineering](backup-engineering.md) | Shared safeguards, tests and proposed retry design |
-| [Vaultwarden backup engineering](vaultwarden-backup-engineering.md) | Quiesced capture, synthetic recovery results and cutover gates |
+| [Vaultwarden backup engineering](vaultwarden-backup-engineering.md) | Quiesced capture, isolated application recovery and cutover gates |
 | [Immich backup engineering](immich-backup-engineering.md) | Versioned capture, exact snapshot verification and deployment blockers |
 | [Paperless backup engineering](paperless-backup-engineering.md) | Quiesced capture, dependency-ordered recovery and synthetic validation |
 | [Local Restic and retention engineering](restic-backup-engineering.md) | Supplemental snapshots, permissions migration, independent checks and retention evaluation |
 | [Backup status reporting](backup-status-engineering.md) | Versioned local status, candidate textfile metrics and RPO-aligned alerts |
 | [Backup deployment and scheduling](backup-deployment-engineering.md) | Versioned release, scheduler, monitoring integration and rollback |
 | [Consolidated lab validation](backup-deployment-lab-validation.md) | Disposable validation and individually approved rollout gates |
+| [Phase 1.4 runtime validation](backup-runtime-validation.md) | Operator-confirmed Local Restic, CIFS and Vaultwarden results |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
@@ -39,4 +40,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49, the [Phase 1.1 reconciliation audit](../audits/backup-reconciliation-2026-12-02.md) in PR #50, the [Phase 1.2 recovery policy](recovery-objectives.md) in PR #51, the [Phase 1.3a safeguards](backup-engineering.md) in PR #52, [Vaultwarden backup engineering](vaultwarden-backup-engineering.md) in PR #53, and [Immich backup engineering](immich-backup-engineering.md) in PR #54. The [Paperless integration](paperless-backup-engineering.md) merged in PR #55 after synthetic capture and recovery-set extraction tests. [Phase 1.3d](restic-backup-engineering.md) merged in PR #56 with real Restic lab validation pending. [Phase 1.3e](backup-status-engineering.md) merged in PR #57. [Phase 1.3f](backup-deployment-engineering.md) implements the deployment and scheduling candidates, with integration and cutover pending. Application recovery, real CIFS validation, repository provisioning, monitoring compatibility, scheduling, production promotion and independent disaster destination selection remain pending.
+The architecture baseline merged in PR #49, followed by the reconciliation audit, recovery policy and Phase 1.3 backup engineering in PRs #50–#58. Phase 1.4 verified genuine Local Restic registration and exact-ID restores, CIFS automount and selected destination failures, and core Vaultwarden backup and isolated restore. The remaining lab and production gates are tracked in the roadmap. [Runtime evidence](backup-runtime-validation.md) · [Migration roadmap](migration-roadmap.md)

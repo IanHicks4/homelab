@@ -1,6 +1,6 @@
 # Migration roadmap
 
-Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. The Phase 1.3a safeguards merged in PR #52, the Phase 1.3b Vaultwarden integration in PR #53, and the Phase 1.3c.1 Immich integration in PR #54. The Phase 1.3c.2 Paperless integration merged in PR #55. The Phase 1.3d local Restic integration merged in PR #56. Phase 1.3e merged in PR #57. Phase 1.3f provides deployment and scheduling candidates for repository review. Production work requires separate approval.
+Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR #49, Phase 1.1 with PR #50, and Phase 1.2 with PR #51. The Phase 1.3a safeguards merged in PR #52, the Phase 1.3b Vaultwarden integration in PR #53, and the Phase 1.3c.1 Immich integration in PR #54. The Phase 1.3c.2 Paperless integration merged in PR #55. The Phase 1.3d local Restic integration merged in PR #56. Phase 1.3e merged in PR #57 and Phase 1.3f in PR #58. Phase 1.4 isolated validation is in progress. Production work requires separate approval.
 
 | Phase | Work | Exit gate |
 |---|---|---|
@@ -23,8 +23,8 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 | 1.1 | Complete. Read-only backup reconciliation | [December 2 audit and milestone updates](../audits/backup-reconciliation-2026-12-02.md) merged in PR #50 |
 | 1.2 | Complete. Owner-approved recovery policy | [Recovery policy](recovery-objectives.md) merged in PR #51 |
 | 1.3 | Backup engineering in Git and the lab. In progress | Validate the scoped tasks below and review results before deployment |
-| 1.4 | Prepare recovery and deployment procedures | Verify current paths, artifact structure, service identifiers, versions, networks, mounts and credential recovery. Prepare rollout, rollback and validation procedures |
-| 1.5 | Controlled Vaultwarden and Paperless rollout and restore validation | Approve each cutover individually. Time isolated restores using approved data handling with production routes and identity reuse disabled |
+| 1.4 | Prepare recovery and deployment procedures. Isolated Local Restic, CIFS and core Vaultwarden exercises completed | Verify remaining scheduler, failure-mode, restore and monitoring gates. [Runtime evidence](backup-runtime-validation.md) |
+| 1.5 | Controlled Vaultwarden and Paperless rollout and restore validation | Use the Vaultwarden lab results when reviewing an individual cutover. Complete Paperless application recovery, validate production-specific access and rollback, and approve each cutover separately |
 | 1.6 | Address Immich rollout and recovery | Verify originals, configuration, database coverage, integrity and measured recovery timing. Obtain individual cutover approval |
 | 1.7 | Protect infrastructure | Export both DNS configs, capture Unbound and necessary host settings, create verified off-host Proxmox backups; test a guest restore |
 | 1.8 | Independent protection and alerts. Pending | Evaluate and approve a destination, establish an independent copy for irreplaceable data, and validate credential recovery and alert delivery before replacing existing alerts |
@@ -32,23 +32,25 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 
 ### Phase 1.3 backup engineering
 
-Use small PRs and isolated lab validation, then seek separate approval for production promotion. Lab integration, alert delivery validation and per-workload cutover remain pending.
+Use small PRs and isolated lab validation, then seek separate approval for production promotion. Remaining lab integration, alert delivery and per-workload cutover gates are tracked below.
 
 | Task | Scope | Validation |
 |---|---|---|
-| 1.3a | [Shared safeguards](backup-engineering.md) merged in PR #52. Scheduling and retries designed | Real filesystem tests, scheduler implementation and production promotion remain pending |
-| 1.3b | [Vaultwarden quiesced backup](vaultwarden-backup-engineering.md) merged in PR #53 | Real CIFS and service validation, monitoring compatibility, isolated application restore and production promotion remain pending |
+| 1.3a | [Shared safeguards](backup-engineering.md) merged in PR #52 | Real ext4 and the tested CIFS identity and publication cases passed in isolation. Active-transfer failure behavior and the production rollout remain open |
+| 1.3b | [Vaultwarden quiesced backup](vaultwarden-backup-engineering.md) merged in PR #53 | Core isolated functional validation passed. Actual forced termination and unresolved recovery, monitoring delivery and production cutover remain open |
 | 1.3c.1 | [Immich versioned backup](immich-backup-engineering.md) merged in PR #54 | Dedicated repository provisioning, persistence classification, runtime validation, application restore, monitoring, scheduling and production promotion remain pending |
 | 1.3c.2 | [Paperless backup](paperless-backup-engineering.md) merged in PR #55 with synthetic recovery-set extraction and failure tests | Writer coordination, CIFS validation, isolated application recovery, monitoring compatibility, scheduling and production promotion remain pending |
-| 1.3d | [Local Restic and retention engineering](restic-backup-engineering.md) merged in PR #56 | Validate with genuine Restic 0.16.4 in a disposable lab. Production credential recovery, permissions, capacity, integrity, restoration and separate retention approval remain gates |
-| 1.3e | [Backup status reporting](backup-status-engineering.md) merged in PR #57 | Exercise PromQL with the deployed Prometheus tool version, validate exact selectors and alert delivery, and preserve legacy coverage until each workload passes cutover |
-| 1.3f | [Versioned deployment and scheduling](backup-deployment-engineering.md) implemented for repository review | Complete [lab validation](backup-deployment-lab-validation.md) with real systemd, tools, CIFS and disposable stacks. Approve individual cutovers and retain existing cron jobs and alerts until replacements are verified |
+| 1.3d | [Local Restic and retention engineering](restic-backup-engineering.md) merged in PR #56 | Real ext4, repository checks, dry runs and two exact-ID restores passed in the lab. Verify scheduled enabled execution and obtain separate production migration and retention approvals |
+| 1.3e | [Backup status reporting](backup-status-engineering.md) merged in PR #57 | Promtool fixtures and Vaultwarden collector output verified in the lab. Live scraping, selectors and alert delivery remain open. Preserve legacy coverage through individual cutovers |
+| 1.3f | [Versioned deployment and scheduling](backup-deployment-engineering.md) merged in PR #58 | Real supervised invocation and fixture-based containment exercised. Complete remaining [lab and rollout gates](backup-deployment-lab-validation.md) and preserve legacy schedules and alerts until each replacement is verified |
 
 The owner accepted the Phase 1.3f paths and scheduler candidates as architectural direction. They remain deployment design inputs. Each actual deployment requires individual change approval.
 
-Phase 1.4 validation found a mount-enumeration incompatibility and gaps in the synthetic tests. Track LAB-001, LAB-002, LAB-003, LAB-008 and LAB-009 through the [corrective release validation checklist](backup-deployment-lab-validation.md#phase-14-corrective-release-validation). The subsequent isolated run produced a local Restic snapshot and completed record, but an event redirection defect prevented status registration. LAB-010 and LAB-011 address the event and regression coverage. Operator approval, isolated validation of exact registration and exact-ID restore evidence remain open. See the [event validation procedure](backup-deployment-lab-validation.md#lab-010-and-lab-011--local-restic-publication-event).
+Phase 1.4 validation found a mount-enumeration incompatibility and gaps in the synthetic tests. LAB-001, LAB-002, LAB-003, LAB-008 and LAB-009 are documented in the [corrective release checklist](backup-deployment-lab-validation.md#phase-14-corrective-release-validation). After PR #60, LAB-010 and LAB-011 passed isolated runtime validation for exact Local Restic registration and restoration. [Local Restic results](backup-runtime-validation.md#local-restic)
 
-Phase 1.4d identified a stacked CIFS automount rejected during preflight. LAB-014 corrects mount identity selection and LAB-015 covers both the autofs/CIFS stack and an unexpected cover. Live cold and warm preflight, overmount and offline rejection, remote recovery-set publication, and preservation of earlier sets still require [operator validation in the isolated VM](backup-deployment-lab-validation.md#lab-014-and-lab-015--stacked-cifs-automounts).
+PR #61 corrected the stacked CIFS automount defect. LAB-014 and LAB-015 are closed for the tested behavior, including destination replacement after staging. Active-transfer stalls and disconnects remain open. [CIFS results](backup-runtime-validation.md#cifs-and-automount)
+
+Phase 1 remains open pending the remaining application restores, live monitoring delivery, production destination ACL and confidentiality checks, independent encrypted protection, separately approved production migration and rollback, and broader recovery including replacement hardware. [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
 
 ## Change execution
 
