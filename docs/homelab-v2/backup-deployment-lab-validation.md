@@ -2,6 +2,8 @@
 
 Use this checklist during Phase 1.4 and individual rollout approvals. The repository suites use synthetic fixtures. Lab systemd activation, Docker, network shares and restore exercises require a separately authorized isolated VM.
 
+The operator completed the isolated Local Restic, CIFS and Vaultwarden core exercises. All nine repository suites passed on the validation VM, including genuine Restic and Promtool coverage. The checklist below remains available for reproductions and newly approved exercises. [Observed runtime results and remaining gates](backup-runtime-validation.md)
+
 ## Prerequisites
 
 - Ubuntu 24.04-compatible Linux VM booted with systemd 255, Linux procfs and an ext4 scratch filesystem. Record local time synchronization and test elapsed UTC schedule windows across both New York DST transitions.
@@ -38,9 +40,9 @@ The monitoring runner checks generated exposition and runs rule fixtures when Pr
 
 The first systemd-launched local Restic backup on the isolated Ubuntu 24.04.5 VM failed with exit 64 on release `ae0979f89a269cb2bd6eb639d4db1cd936e38060`. The launcher finalized the attempt. The failure occurred before snapshot or recovery-record creation. util-linux 2.39.3 rejects combining `--list` and `--raw`. The same enumeration path was used in Restic maintenance, Vaultwarden, Immich and Paperless. The earlier tests accepted the incompatible command in their mocks, even where the repository backend was genuine. The correction shares the compatible raw invocation across all four jobs. It retains the timeout, mount identity and nested-mount rejection checks.
 
-After review and approval, validate the exact corrective commit in the isolated VM:
+For a separately approved corrective-release rerun in the isolated VM:
 
-1. Run `findmnt --version` and `findmnt --kernel --noheadings --raw --output TARGET`. Expect exit 0 and one absolute target per line. Run the eight suites above as an ordinary user with the listed packages. Expect the genuine mount-table assertion, no cleanup prompts and a clear explanation for any skipped coverage.
+1. Run `findmnt --version` and `findmnt --kernel --noheadings --raw --output TARGET`. Expect exit 0 and one absolute target per line. Run the nine suites above as an ordinary user with the listed packages. Expect the genuine mount-table assertion, no cleanup prompts and a clear explanation for any skipped coverage.
 2. Use the [release procedure](backup-deployment-engineering.md) to plan, stage and promote only the reviewed correction. Keep timers disabled. Verify that `current` identifies the expected commit. Use the approved disposable ext4 source and Restic 0.16.4 repository, with separately protected fixture credentials and stable locks.
 3. Execute the supervised manual local Restic candidate and confirm the actual child result, exact completed status record and snapshot ID. Run the structural and full-data checks and retention dry-run against that same disposable repository. Verify the previous snapshots remain present and restore a representative test file from the exact ID into a new isolated directory.
 4. Repeat the affected Vaultwarden, Immich and Paperless preflights in their approved disposable stacks. Verify an expected mounted destination succeeds and wrong or unavailable mounts fail safely. Verify nested mounts only in a separately authorized environment. Keep repository IDs, device details and diagnostics private.
@@ -51,7 +53,7 @@ The operator confirmed that release `0f4be3bc6b43cd18b9aa4bae8d31812b0ebe18a8` c
 
 The script saves its original stderr on FD 3 and suppresses ordinary stderr. `backup_log` writes explicitly to stderr, so the former stdout redirection discarded the event. The correction sends the validation, lock contention and lock failure events to FD 3 with `2>&3`. Raw Restic diagnostics remain suppressed. The regression tests check the exact stderr line and recovery ID, empty stdout, lock exit codes and diagnostic redaction. The event-delivery test runs the actual backup script with a mocked Restic backend, real ext4 mount checks, the real launcher event parser and the real status writer. It skips if a whole ext4 scratch mount is unavailable. When Restic 0.16.4 is present, the disposable real repository suite also verifies each backup's event and performs its existing restore checks.
 
-After approval, stage and promote the exact event correction in the isolated VM with candidate timers disabled. Run the supervised manual local Restic service with disposable inputs and Restic 0.16.4. Confirm the launcher reports `success` without `publication_unverified` or `registration_failed`. Verify that the finalized attempt refers to the exact newly completed recovery set and snapshot ID. The launcher consumes the entry point's `validated` line internally. Run the candidate collector and confirm `recovery_known=1` and a positive `capture_timestamp_seconds` that matches `snapshot.json`. Restore a representative fixture from the recorded snapshot ID into a new isolated directory. Preserve the earlier unregistered set and use the reviewed exact-ID reconciliation procedure only if separately approved. See [backup status engineering](backup-status-engineering.md).
+**Passed for the corrective runtime.** The operator verified genuine publication, exact registration and two historical exact-ID restores. Scheduled enabled execution remains unverified. For a rerun, use the supervised manual local Restic service with disposable inputs, candidate timers disabled and Restic 0.16.4. Check the finalized attempt's exact recovery ID and snapshot ID, the collector's capture timestamp against `snapshot.json`, and representative file contents from an exact-ID restore. Preserve previously unregistered sets for separately approved exact-ID reconciliation. [Local Restic results](backup-runtime-validation.md#local-restic) · [Backup status engineering](backup-status-engineering.md)
 
 ### LAB-014 and LAB-015 — Stacked CIFS automounts
 
@@ -59,7 +61,9 @@ The operator reproduced exit 75 on release `bf7611e73749c3866c9ed2f72c6a8f61fc15
 
 Run `bash tests/backups/test-backup-common.sh` to exercise real `findmnt` against synthetic stacked mountinfo, including a tmpfs cover over the expected CIFS row and a case where the retained row has the wrong mount ID. The test directory is local and `mountpoint` is mocked for these synthetic targets. The same suite tests a real ordinary directory and uses mocks for standalone CIFS, autofs-only, wrong source, lookup ambiguity, stalls and source error classification. Live stacked kernel mounts and remote writes require the approved lab exercise below.
 
-After merge and separate lab approval, stage the exact reviewed release in the isolated VM. Keep candidate timers disabled. Use a disposable CIFS share and synthetic application data. Record the recovery IDs and manifest verification results for the completed sets already present on that share.
+**Closed for the tested runtime behavior.** The operator verified cold and warm access, wrong-source and wrong-filesystem rejection, private-namespace overmount rejection, genuine remote publication, offline rejection and preservation of earlier sets. The operator also verified safe rejection and cleanup when the destination was replaced after staging. Stalled or disconnected writes during active transfer remain untested. [CIFS results](backup-runtime-validation.md#cifs-and-automount)
+
+For a separately approved rerun, stage the exact reviewed release in the isolated VM. Keep candidate timers disabled. Use a disposable CIFS share and synthetic application data. Record the recovery IDs and manifest verification results for the completed sets already present on that share.
 
 1. Start with the lab automount idle. Check for an autofs-only row with `findmnt --kernel --nocanonicalize --mountpoint "$lab_mount" --noheadings --raw --output ID,FSTYPE,SOURCE` before accessing the path. Run the approved supervised manual backup. Confirm it triggers CIFS and publishes a complete, manifest-verified recovery set on the remote share. Run it again with CIFS warm. Verify the configured source and exact recovery record on both runs.
 2. With that share reachable, source the reviewed `scripts/backups/lib/backup-common.sh` and run `backup_require_mount destination "$lab_mount" cifs //example.invalid/wrong-share 10`. Expect exit 64. This changes only the expected source for the test.
@@ -82,6 +86,10 @@ After merge and separate lab approval, stage the exact reviewed release in the i
    ```
 
 4. With the lab automount cold and the disposable endpoint unreachable, confirm that preflight exits 75 within its timeout and publishes no new set, including no local fallback. Reconnect the endpoint and verify earlier recovery IDs and their manifests. Include the sets created by the cold and warm runs. Record the statuses and release SHA in the lab results without recording private share or credential details.
+
+### Vaultwarden isolated functional validation
+
+The operator verified supervised backup, CIFS publication and durable registration, a timed historical restore, preflight outage handling, cooperative cancellation during Docker shutdown and the resulting collector output. The valid outage test stopped Samba on the separate target VM. The earlier attempt on the client VM created a backup and supplied no outage evidence. [Vaultwarden results](backup-runtime-validation.md#vaultwarden) · [Restore runbook](../../runbooks/restore-vaultwarden.md)
 
 ## Authorized VM exercise
 
