@@ -12,9 +12,14 @@ Verify the exact mountpoint, filesystem and source before reading the backup. Wi
 
 Select the exact recovery ID under the configured recovery root. Use durable status for the currently registered ID or an independently reviewed exact ID for a historical restore. Require exactly `application.tar.gz`, `database.sql.gz`, `broker.tar.gz`, `capture.json`, `SHA256SUMS` and an empty, real `.complete/` directory. Recompute the fixed artifact hashes against the manifest in published order. Keep the input set read-only during recovery.
 
+Set `expected_manifest_sha256` to the independently recorded SHA-256 of `SHA256SUMS` when available. Use durable status `recovery.manifest_sha256` only when `recovery.id` exactly matches the selected ID. For a historical restore, use independently retained evidence for that exact historical ID. Leave the variable empty and record the evidence gap if no matching digest is available. A manifest check establishes internal artifact consistency. Backup authenticity depends on trusted provenance or independent evidence outside the set.
+
+Use the local staging procedure exercised in Phase 1.4f. Set `recovery_workspace` to an existing trusted, canonical local directory owned by the restore account with mode 0700. Budget space for the five staged files, the extracted application and broker data, the initialized database and any rollback copy. Keep the artifact directory separate from the initially empty extraction target.
+
 ```bash
-(
+artifact_dir=$(
   set -euo pipefail
+  umask 077
   source "$release/scripts/backups/lib/backup-common.sh"
   backup_require_mount source "$backup_mount" "$backup_fstype" "$backup_source" 10
   [[ $recovery_id =~ ^[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{10}$ ]]
@@ -25,11 +30,32 @@ Select the exact recovery ID under the configured recovery root. Use durable sta
   [[ -z $entry ]]
   entries=$(find -P "$point" -mindepth 1 -maxdepth 1 -printf x)
   [[ ${#entries} == 6 ]]
-  backup_verify_manifest "$point" application.tar.gz database.sql.gz broker.tar.gz capture.json
+  artifacts=(application.tar.gz database.sql.gz broker.tar.gz capture.json)
+  backup_verify_manifest "$point" "${artifacts[@]}"
+  remote_manifest=$(sha256sum < "$point/SHA256SUMS")
+  if [[ -n ${expected_manifest_sha256:-} ]]; then
+    [[ $expected_manifest_sha256 =~ ^[a-f0-9]{64}$ ]]
+    [[ ${remote_manifest%% *} == "$expected_manifest_sha256" ]]
+  fi
+
+  [[ -d $recovery_workspace && -O $recovery_workspace ]]
+  [[ $(realpath -e -- "$recovery_workspace") == "$recovery_workspace" ]]
+  [[ $(stat -c '%a' -- "$recovery_workspace") == 700 ]]
+  staged=$(mktemp -d -- "$recovery_workspace/artifacts-$recovery_id.XXXXXXXX")
+  printf 'Local recovery-artifact directory: %s\n' "$staged" >&2
+  for file in "${artifacts[@]}" SHA256SUMS; do
+    cp -P -- "$point/$file" "$staged/$file"
+  done
+  backup_verify_manifest "$staged" "${artifacts[@]}"
+  local_manifest=$(sha256sum < "$staged/SHA256SUMS")
+  [[ $local_manifest == "$remote_manifest" ]]
+  printf '%s\n' "$staged"
 )
 ```
 
-Review `capture.json` privately. Confirm format 1, the quiesced application and broker consistency method, PostgreSQL plain SQL without owner or grants, the intended database and restore role, extensions, and all three image identities. Record the conservative capture start time and the database capture time separately. A successful manifest check establishes artifact integrity. Functional recovery requires the checks below. [Paperless backup engineering](../docs/homelab-v2/paperless-backup-engineering.md)
+Continue only after the staging command exits successfully. The completion marker was checked on the source. Restoration uses only the five verified local files in `artifact_dir` and can continue if CIFS becomes unavailable. Preserve any failed or incomplete copy in its protected directory for reviewed investigation. Use a fresh directory for another staging attempt.
+
+Review the staged `capture.json` privately. Confirm format 1, the quiesced application and broker consistency method, PostgreSQL plain SQL without owner or grants, the intended database and restore role, extensions, and all three image identities. Record the conservative capture start time and the database capture time separately. [Paperless backup engineering](../docs/homelab-v2/paperless-backup-engineering.md)
 
 ### Legacy production archives
 
@@ -47,7 +73,7 @@ Verify gzip integrity for all three, list both tar archives, and compare any ind
 
 ### 1. Safely extract and configure the recovered stack
 
-Create a fresh, canonical local target beneath a protected recovery workspace. Check free space for both the restore and any rollback copy. Set `target` to that new directory, `application_archive` and `broker_archive` to the verified archive paths, and `database_archive` to the verified SQL gzip path.
+Create a fresh, empty, canonical local extraction target in the protected workspace, separate from the staged archives. Set `target` to that directory. For a candidate restore, set `application_archive`, `broker_archive` and `database_archive` to `"$artifact_dir/application.tar.gz"`, `"$artifact_dir/broker.tar.gz"` and `"$artifact_dir/database.sql.gz"` respectively. For a legacy restore, use the three verified legacy artifact paths. Allow space for the recovery artifacts, restored data and any rollback copy.
 
 Use a private listing of the tar members and archived numeric owners and modes before extraction. The application archive should contain only the expected `compose.yaml`, `.env`, `data/`, `media/`, `export/` and `consume/` trees. The broker archive supplies the separate `valkey/` tree. Reject absolute paths, traversal, overlapping or duplicate members, links, special files and unexpected paths. Keep raw PostgreSQL files out of the target. A legacy archive with a different layout needs separate inspection and explicit path mapping before extraction.
 
