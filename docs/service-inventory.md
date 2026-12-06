@@ -41,7 +41,7 @@ The repo shows these main architectural pieces:
 | `logging` | Loki, Grafana, Alloy | Log collection and dashboards | Localhost ports; Grafana Caddy route | Grafana internal/private via Pi-hole DNS | Loki data, Grafana data | Backup script and restore runbook exist |
 | `monitoring` | Prometheus, node-exporter, cAdvisor | Metrics collection | Localhost ports; proxy network for Prometheus | No public route found | Prometheus data | Backup script and restore runbook exist |
 | `n8n` | n8n | Workflow automation and webhooks | `n8n.kai.coach` internal route; address-form webhook route | Internal/private via Pi-hole DNS | `/srv/docker/n8n` | Backup script and restore runbook exist |
-| `paperless` | Paperless-ngx, PostgreSQL, Valkey | Document management for scanned paper records and personal/project records, including OCR, search, metadata, and tagging | Internal Caddy route `paperless.kai.coach`; proxy network; no direct host port | Internal/private; no public exposure claimed | `data`, `media`, `export`, `consume`, `postgres`, and `valkey` under `/srv/docker/paperless` | Production backup manually tested and scheduled in root crontab; restore runbook exists but is not restore-tested |
+| `paperless` | Paperless-ngx, PostgreSQL, Valkey | Document management for scanned paper records and personal/project records, including OCR, search, metadata, and tagging | Internal Caddy route `paperless.kai.coach`; proxy network; no direct host port | Internal/private; no public exposure claimed | `data`, `media`, `export`, `consume`, `postgres`, and `valkey` under `/srv/docker/paperless` | Legacy production backup manually tested and scheduled in root crontab. Candidate historical restore passed in isolation |
 | `speedtest-tracker` | Speedtest Tracker | Network speed history | `100.77.136.106:8082`; proxy network | Needs verification | `./config` | Backup script and restore runbook exist |
 | `vaultwarden` | Vaultwarden | Password manager | `vault.kai.coach` Caddy route | Internal/private via Pi-hole DNS | `./data` | Backup script and restore runbook exist |
 | `vikunja` | Vikunja, PostgreSQL | Internal task and project management | `vikunja.kai.coach`; `tls internal`; proxy to `vikunja:3456` | Internal/private; no public exposure claimed | `/srv/docker/vikunja/files`, `/srv/docker/vikunja/db`, `.env` | Backup script and restore runbook exist |
@@ -740,7 +740,7 @@ Evidence source:
 
 - Human-provided fact: Paperless-ngx is active on the OptiPlex production Docker host as an internal document-management service.
 - Checked-in definitions: `compose/paperless/compose.yaml`, `compose/paperless/.env.example`, and the `paperless.kai.coach` route in `compose/caddy/Caddyfile`.
-- Human-provided facts: the backup script was copied to production, manually run successfully, and added to root crontab.
+- Human-provided facts: the legacy backup script was copied to production, manually run successfully, and added to root crontab.
 
 Status:
 
@@ -782,19 +782,19 @@ Persistent paths:
 
 Backup relevance:
 
-- Backup script: `scripts/backups/backup-paperless.sh`.
-- Restore runbook: `runbooks/restore-paperless.md`.
-- The backup script stops `paperless-ngx`, creates a logical PostgreSQL dump through Compose service `db`, stops `broker` for a consistent Valkey archive, and archives the verified application paths plus production Compose/`.env` configuration.
+- Repository backup candidate: `scripts/backups/backup-paperless.sh`. Phase 1.4f used it in supervised manual mode in isolation.
+- Restore runbook: `runbooks/restore-paperless.md` covers the candidate and legacy formats.
+- The legacy backup stops `paperless-ngx`, creates a logical PostgreSQL dump through Compose service `db`, stops `broker` for a consistent Valkey archive, and archives the application paths plus production Compose/`.env` configuration.
 - Raw `postgres/` data is excluded because the logical dump is the database restore source. `valkey/` is stored separately under `/mnt/backupshare/paperless/redis`.
 - Backups use private permissions, temporary files followed by rename, and approximately 30-day retention.
 - Production backup status: the human operator manually ran the deployed script and confirmed it completed successfully.
 - Backup schedule: installed in root crontab per the human operator. The exact cron expression is not documented in the repository and should be verified on the host with `sudo crontab -l` during an authorized operational check.
-- Restore status: **not restore-tested**.
+- Restore status: the candidate's historical application restore passed in an isolated environment with synthetic data. Production restore and candidate cutover remain open. [Phase 1.4f evidence](homelab-v2/backup-runtime-validation.md#paperless)
 
 Monitoring/logging relevance:
 
 - Paperless backup freshness should be verified in the UI-managed Grafana alerting/metric workflow now that the working backup is scheduled in root crontab.
-- No Paperless-specific alert rule or backup metric label is present in repository evidence.
+- The repository candidate exposes a `paperless` workload label. Verify the production freshness label and live scrape and notification routing before any change. [Backup status engineering](homelab-v2/backup-status-engineering.md)
 
 Security notes:
 
@@ -1164,7 +1164,7 @@ Verified restore runbooks:
 | Media drive | `runbooks/restore-media-drive.md` |
 | Monitoring/Prometheus | `runbooks/restore-monitoring.md` |
 | n8n | `runbooks/restore-n8n.md` |
-| Paperless-ngx | `runbooks/restore-paperless.md` (not restore-tested) |
+| Paperless-ngx | `runbooks/restore-paperless.md` (candidate historical restore verified in isolation) |
 | Speedtest Tracker | `runbooks/restore-speedtest-tracker.md` |
 | Vaultwarden | `runbooks/restore-vaultwarden.md` |
 | Vikunja | `runbooks/restore-vikunja.md` |
@@ -1197,7 +1197,7 @@ Backup coverage summary:
 | Speedtest Tracker | `scripts/backups/backup-speedtest-tracker.sh` | `runbooks/restore-speedtest-tracker.md` | `/srv/docker/speedtest-tracker` archive excluding logs | `.env`, app config, and database/history may be sensitive | complete |
 | Monitoring/Prometheus | `scripts/backups/backup-monitoring.sh` | `runbooks/restore-monitoring.md` | `/srv/docker/monitoring` archive excluding Prometheus lock/active query files | Prometheus history and host metadata may be sensitive | complete |
 | DDNS | `scripts/backups/backup-ddns.sh` | `runbooks/restore-ddns.md` | `/srv/docker/ddns` archive excluding logs | Porkbun API credentials are sensitive | complete |
-| Paperless-ngx | `scripts/backups/backup-paperless.sh` | `runbooks/restore-paperless.md` | PostgreSQL logical dump, app-state archive (`compose.yaml`, `.env`, `data`, `media`, `export`, `consume`), and separate Valkey persistence archive; raw PostgreSQL files excluded | Documents, OCR text, metadata, `.env`, database dumps, and Valkey state are highly sensitive | deployed and manually tested successfully; scheduled in root crontab with exact time unrecorded; restore not tested |
+| Paperless-ngx | `scripts/backups/backup-paperless.sh` (candidate) | `runbooks/restore-paperless.md` | PostgreSQL logical dump, app-state archive (`compose.yaml`, `.env`, `data`, `media`, `export`, `consume`), and separate Valkey persistence archive; raw PostgreSQL files excluded | Documents, OCR text, metadata, `.env`, database dumps, and Valkey state are highly sensitive | Legacy production job remains in root crontab. Candidate backup and historical restore verified in isolation |
 | Vikunja | `scripts/backups/backup-vikunja.sh` | `runbooks/restore-vikunja.md` | PostgreSQL logical dump plus `compose.yaml`, `.env`, and `files/` archive; raw `db/` excluded | Task/project data, attachments, `.env`, and database dump are sensitive | complete |
 | Books stack | None | `runbooks/restore-books.md` | Backup design pending for both config trees, library, and ingest workflow | Book library, user data, app databases, generated secrets, config directories, covers, and plugins are sensitive | planning only; no backup script or tested restore |
 

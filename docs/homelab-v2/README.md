@@ -21,12 +21,12 @@ The first implementation milestone is recovery readiness. No production configur
 | [Backup engineering](backup-engineering.md) | Shared safeguards, tests and proposed retry design |
 | [Vaultwarden backup engineering](vaultwarden-backup-engineering.md) | Quiesced capture, isolated application recovery and cutover gates |
 | [Immich backup engineering](immich-backup-engineering.md) | Versioned capture, exact snapshot verification and deployment blockers |
-| [Paperless backup engineering](paperless-backup-engineering.md) | Quiesced capture, dependency-ordered recovery and synthetic validation |
+| [Paperless backup engineering](paperless-backup-engineering.md) | Quiesced capture, dependency-ordered recovery and isolated application restoration |
 | [Local Restic and retention engineering](restic-backup-engineering.md) | Supplemental snapshots, permissions migration, independent checks and retention evaluation |
 | [Backup status reporting](backup-status-engineering.md) | Versioned local status, candidate textfile metrics and RPO-aligned alerts |
 | [Backup deployment and scheduling](backup-deployment-engineering.md) | Versioned release, scheduler, monitoring integration and rollback |
 | [Consolidated lab validation](backup-deployment-lab-validation.md) | Disposable validation and individually approved rollout gates |
-| [Phase 1.4 runtime validation](backup-runtime-validation.md) | Operator-confirmed Local Restic, CIFS and Vaultwarden results |
+| [Phase 1.4 runtime validation](backup-runtime-validation.md) | Operator-confirmed Local Restic, CIFS, Vaultwarden and Paperless results |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
@@ -40,4 +40,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49, followed by the reconciliation audit, recovery policy and Phase 1.3 backup engineering in PRs #50–#58. Phase 1.4 verified genuine Local Restic registration and exact-ID restores, CIFS automount and selected destination failures, and core Vaultwarden backup and isolated restore. The remaining lab and production gates are tracked in the roadmap. [Runtime evidence](backup-runtime-validation.md) · [Migration roadmap](migration-roadmap.md)
+The architecture baseline merged in PR #49, followed by the reconciliation audit, recovery policy and Phase 1.3 backup engineering in PRs #50–#58. Phase 1.4 verified genuine Local Restic registration and exact-ID restores, CIFS automount and selected destination failures, and core Vaultwarden and Paperless backup and isolated restore. The remaining lab and production gates are tracked in the roadmap. [Runtime evidence](backup-runtime-validation.md) · [Migration roadmap](migration-roadmap.md)

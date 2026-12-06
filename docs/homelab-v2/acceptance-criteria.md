@@ -1,6 +1,6 @@
 # Acceptance criteria
 
-All implementation checks below are pending. Record test date, scope, result, measured timing, evidence location, residual risk and owner approval. Do not mark a test passed solely because configuration exists in Git. Keep private evidence outside this public repository.
+Record test date, scope, result, measured timing when available, evidence location, residual risk and owner approval. Mark a check passed only with evidence for its stated scope. Keep private evidence outside this public repository.
 
 ## Recovery readiness (gate before disruptive changes)
 
@@ -9,7 +9,7 @@ All implementation checks below are pending. Record test date, scope, result, me
 - [ ] Actual remote filesystem and required source mounts verified; failed mount, partial artifact, concurrency and restart failure tests pass.
 - [ ] Versioned critical backups resist accidental deletion propagation; independent offline/offsite copy and key recovery demonstrated or owner-approved blocking exception documented.
 - [ ] Current DNS exports and off-host guest backups exist and a recovery sample succeeds.
-- [ ] Vaultwarden and Paperless restored in isolated test environment; representative data and login validated.
+- [x] Vaultwarden and Paperless restored on isolated synthetic stacks with representative data and login verified. [Operator runtime evidence](backup-runtime-validation.md)
 - [ ] Immich database and required originals restored/validated in safe environment; full-library recovery capability and timing established or gap explicitly accepted.
 - [ ] Backup alerts detect stale, missing and failed recovery points; restore runbooks match artifacts.
 - [ ] RPO and RTO agreed per failure scenario; one-hour target tested where applicable; unmet objective documented rather than claimed.

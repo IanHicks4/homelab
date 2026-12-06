@@ -38,12 +38,12 @@ Sanitized public-facing backlog as of 2026-12-02. Keep exact live configuration 
 
 ## Phase 1.1 backup reconciliation
 
-These findings extend the existing items. All remediation remains open. Evidence and limitations are recorded in the [December 2 backup reconciliation](../audits/backup-reconciliation-2026-12-02.md).
+These findings extend the existing items. The table records follow-up from the [December 2 backup reconciliation](../audits/backup-reconciliation-2026-12-02.md) and subsequent scoped validation.
 
 | ID | Finding and follow-up |
 |---|---|
 | REC-01a | Immich and Vaultwarden still differ from Git. Review desired-state safeguards and validate destination identity, complete artifact publication and failure/restart handling. Use Paperless as a candidate reference. |
-| REC-02a | Critical application restores remain untested. Verify Immich file and database consistency, Vaultwarden configuration and credential recovery, and the complete Paperless recovery set in isolated restores. |
+| REC-02a | Vaultwarden and Paperless passed isolated recovery with synthetic data. Verify Immich file and database consistency, production-specific recoverability and representative recovery timing. [Operator runtime evidence](backup-runtime-validation.md) |
 | REC-03a | Local Restic shares the production SSD failure domain. Preserve existing points and design independently recoverable, versioned protection for critical data, including Immich originals. |
 | REC-04a | Recurring independent DNS and Proxmox backup coverage is incomplete. Preserve historical artifacts and snapshots while establishing recurring copies and tested recovery. |
 | REC-05a | Fresh artifacts coexist with unexplained historical off-host gaps. Review staging, capacity and retention, including Restic integrity and pruning. Add coverage for Restic, collector freshness, complete recovery sets and failed attempts, and preserve current alerts until validated. |

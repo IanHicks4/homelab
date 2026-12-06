@@ -1,273 +1,144 @@
 # Restore Paperless-ngx
 
-## Purpose And Scope
+Use the completion-marked procedure for the manual Paperless candidate in an authorized isolated environment. The production legacy job still uses date-matched archives and its existing root-crontab entry. A production restore, schedule change or migration requires separate approval. Record the objective, expected data loss, cutover and rollback before changing a live target. [Phase 1.4 runtime evidence](../docs/homelab-v2/backup-runtime-validation.md#paperless) · [Change control](../docs/change-control.md)
 
-Restore the internal/private Paperless-ngx document-management service after a host rebuild, failed update, database loss, or damaged application files.
+Paperless archives include confidential documents, OCR, metadata and protected configuration. Keep archives, SQL, broker state, logs, temporary files and restore evidence in authorized private storage. Run isolated exercises with synthetic data, a trusted administrator-only endpoint and no production routes, workers, scanners, mail or other producers.
 
-Paperless is highly sensitive. It may contain scanned documents, uploaded files, OCR text, document metadata, tags, correspondents, and identity, financial, legal, personal, or project records. Treat every archive, dump, log, and restored directory as private data.
+## Select and independently verify a recovery point
 
-This runbook covers the repository-defined services:
+Verify the exact mountpoint, filesystem and source before reading the backup. With the reviewed release in `release`, use `backup_require_mount source "$backup_mount" "$backup_fstype" "$backup_source" 10` from its `scripts/backups/lib/backup-common.sh` to check read and traversal access. Use the configured CIFS share identity, or the approved local filesystem and device. Resolve the selected paths canonically, reject symlinks and nested mounts, and compare the mount ID of the recovery directory and each artifact to the verified mount with `findmnt --kernel --target PATH --uniq --noheadings --raw --output ID,TARGET,FSTYPE,SOURCE`. Abort if identity, access or provenance cannot be verified.
 
-- `paperless-ngx`: application and OCR/document management
-- `db`: PostgreSQL
-- `broker`: persistent Valkey broker
-- Restore target: `/srv/docker/paperless`
-- Backup script: `scripts/backups/backup-paperless.sh`
+### Completion-marked candidate set
 
-This runbook is **not restore-tested**. Do not claim recovery readiness until a restore has been completed in an authorized non-production environment.
-
-## Operational Backup Status
-
-- Backup script: `scripts/backups/backup-paperless.sh`.
-- Production deployment: the human operator confirms the script was copied to the OptiPlex production Docker host.
-- Manual test: the human operator ran the production copy successfully.
-- Schedule: installed in root crontab per the human operator.
-- Exact schedule: not documented in the repository; verify it on the host with `sudo crontab -l` during an authorized operational check.
-- Restore test: not performed or documented.
-
-## What Is Backed Up
-
-The backup script creates three private, date-matched artifacts.
-
-Application state:
-
-```text
-/mnt/backupshare/paperless/archive/paperless-YYYY-MM-DD.tar.gz
-```
-
-Contains:
-
-- `compose.yaml`
-- Production `.env`
-- `data/`
-- `media/`
-- `export/`
-- `consume/`
-
-PostgreSQL logical dump:
-
-```text
-/mnt/backupshare/paperless/postgres/paperless-postgres-YYYY-MM-DD.sql.gz
-```
-
-Valkey persistence:
-
-```text
-/mnt/backupshare/paperless/redis/paperless-redis-YYYY-MM-DD.tar.gz
-```
-
-The application is stopped before the PostgreSQL dump and file archive. The broker is stopped before archiving `valkey/`. Temporary files are validated and renamed to their final names only after successful creation.
-
-## What Is Not Backed Up
-
-- Raw live `postgres/` files; the logical PostgreSQL dump is the database restore source.
-- The backup script itself.
-- Docker images, containers, networks, and host packages.
-- Caddy configuration and internal DNS.
-- Files outside `/srv/docker/paperless`.
-- Root-crontab configuration and the node-exporter backup-freshness metric producer; these are operationally managed outside this repository.
-
-## Prerequisites
-
-- A Docker Compose host with permission to manage containers and write under `/srv/docker`.
-- `/mnt/backupshare` mounted.
-- Matching application, PostgreSQL, and Valkey artifacts from the same date.
-- Enough free space for the restored service and a complete rollback copy.
-- The external Docker network named `proxy`, if the restored Compose definition still requires it.
-- Internal DNS and any Caddy route restored separately if required.
-- The existing root-crontab backup job identified and paused or otherwise coordinated so it cannot overlap the restore. Its exact schedule must be verified operationally.
-
-Verify the share and select one date without displaying archive contents:
+Select the exact recovery ID under the configured recovery root. Use durable status for the currently registered ID or an independently reviewed exact ID for a historical restore. Require exactly `application.tar.gz`, `database.sql.gz`, `broker.tar.gz`, `capture.json`, `SHA256SUMS` and an empty, real `.complete/` directory. Recompute the fixed artifact hashes against the manifest in published order. Keep the input set read-only during recovery.
 
 ```bash
-mountpoint /mnt/backupshare
-ls -lh /mnt/backupshare/paperless/archive/
-ls -lh /mnt/backupshare/paperless/postgres/
-ls -lh /mnt/backupshare/paperless/redis/
+(
+  set -euo pipefail
+  source "$release/scripts/backups/lib/backup-common.sh"
+  backup_require_mount source "$backup_mount" "$backup_fstype" "$backup_source" 10
+  [[ $recovery_id =~ ^[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{10}$ ]]
+  point=$recovery_root/$recovery_id
+  [[ $(realpath -e -- "$point") == "$point" ]]
+  [[ -d $point/.complete && ! -L $point/.complete ]]
+  entry=$(find -P "$point/.complete" -mindepth 1 -print -quit)
+  [[ -z $entry ]]
+  entries=$(find -P "$point" -mindepth 1 -maxdepth 1 -printf x)
+  [[ ${#entries} == 6 ]]
+  backup_verify_manifest "$point" application.tar.gz database.sql.gz broker.tar.gz capture.json
+)
 ```
 
-Check all three selected artifacts:
+Review `capture.json` privately. Confirm format 1, the quiesced application and broker consistency method, PostgreSQL plain SQL without owner or grants, the intended database and restore role, extensions, and all three image identities. Record the conservative capture start time and the database capture time separately. A successful manifest check establishes artifact integrity. Functional recovery requires the checks below. [Paperless backup engineering](../docs/homelab-v2/paperless-backup-engineering.md)
+
+### Legacy production archives
+
+Select the exact three artifacts from the same capture in the existing production layout. Confirm provenance and match dates. Where multiple captures used one date, confirm all three belong to the same run before using them.
+
+| Artifact | Reported production layout |
+|---|---|
+| Application | `/mnt/backupshare/paperless/archive/paperless-YYYY-MM-DD.tar.gz` |
+| PostgreSQL SQL | `/mnt/backupshare/paperless/postgres/paperless-postgres-YYYY-MM-DD.sql.gz` |
+| Valkey | `/mnt/backupshare/paperless/redis/paperless-redis-YYYY-MM-DD.tar.gz` |
+
+Verify gzip integrity for all three, list both tar archives, and compare any independently recorded hashes. Record the three exact paths and digests. Legacy archives have no candidate completion marker or manifest. Leave capture time unknown when there is only filename or modification-time evidence. Recover a compatible deployment definition, files and credentials from protected records. Continue with the recovery steps below under the approved production procedure when restoring production.
+
+## Prepare the isolated target and recover dependencies
+
+### 1. Safely extract and configure the recovered stack
+
+Create a fresh, canonical local target beneath a protected recovery workspace. Check free space for both the restore and any rollback copy. Set `target` to that new directory, `application_archive` and `broker_archive` to the verified archive paths, and `database_archive` to the verified SQL gzip path.
+
+Use a private listing of the tar members and archived numeric owners and modes before extraction. The application archive should contain only the expected `compose.yaml`, `.env`, `data/`, `media/`, `export/` and `consume/` trees. The broker archive supplies the separate `valkey/` tree. Reject absolute paths, traversal, overlapping or duplicate members, links, special files and unexpected paths. Keep raw PostgreSQL files out of the target. A legacy archive with a different layout needs separate inspection and explicit path mapping before extraction.
 
 ```bash
-gzip -t /mnt/backupshare/paperless/archive/paperless-YYYY-MM-DD.tar.gz
-tar -tzf /mnt/backupshare/paperless/archive/paperless-YYYY-MM-DD.tar.gz >/dev/null
-gzip -t /mnt/backupshare/paperless/postgres/paperless-postgres-YYYY-MM-DD.sql.gz
-gzip -t /mnt/backupshare/paperless/redis/paperless-redis-YYYY-MM-DD.tar.gz
-tar -tzf /mnt/backupshare/paperless/redis/paperless-redis-YYYY-MM-DD.tar.gz >/dev/null
+(
+  set -euo pipefail
+  umask 077
+  [[ -d $target && ! -L $target && $(realpath -e -- "$target") == "$target" ]]
+  entry=$(find -P "$target" -mindepth 1 -print -quit)
+  [[ -z $entry ]]
+  for archive in "$application_archive" "$broker_archive"; do
+    tar --extract --gzip --numeric-owner --same-owner --same-permissions \
+      --keep-old-files --file "$archive" --directory "$target"
+  done
+  [[ ! -e $target/postgres && ! -L $target/postgres ]]
+)
 ```
 
-Stop if any integrity check fails. Do not print `.env`, SQL, OCR, or document content.
+Run extraction under an authorized account that can apply archived numeric IDs. Compare restored modes and ownership against the listing. Keep the recovered `.env` protected and review the matching settings for the isolated instance without sourcing it or printing values. Create a fresh empty PostgreSQL bind directory. Verify the exact image's database bind target and the container identity's required ownership and parent-directory traversal before initialization. Apply any adjustments only to the required paths. Preserve the service-specific ownership of Paperless, PostgreSQL and Valkey.
 
-## Restore Assumptions
+Verify each candidate image against the captured image ID and repository digest. Use the verified cached image or retrieve the exact approved digest. For legacy data, establish compatibility and a pinned image from protected deployment history. Review the archived Compose file as reference and prepare a separate definition for the isolated stack. Use a unique project and distinct container names, network, bind paths, volumes and administrator-only route. Prevent the restored app and broker from communicating with production instances. Disable external producers and suppress automatic workers or scheduled tasks until the replay decision. Pause or hold restored files in `consume/` for explicit review before starting consumers. Keep the input archives intact.
 
-- The restore target is `/srv/docker/paperless`.
-- The selected artifacts use the same `YYYY-MM-DD` date.
-- The restored Compose service keys remain `paperless-ngx`, `db`, and `broker`.
-- PostgreSQL credentials are supplied by the restored `.env` and read inside the database container.
-- PostgreSQL initializes a new `/srv/docker/paperless/postgres` directory before the logical dump is loaded.
-- The archive preserves the application files needed by Paperless; the Valkey archive separately restores `valkey/`.
-- Compose publishes no direct host port. The checked-in Caddy route uses internal TLS for `paperless.kai.coach` and proxies to `paperless-ngx:8000`.
-
-## Restore Procedure
-
-### 1. Stop The Existing Stack
-
-If the existing Compose file is usable:
+Use the reviewed service names and the explicit project and paths for every command. Keep the approved environment file private. Verify the effective network and bind settings privately before startup, including that every data bind belongs to the restore target. [Docker Compose start options](https://docs.docker.com/reference/cli/docker/compose/up/)
 
 ```bash
-cd /srv/docker/paperless
-docker compose down
+restore=(docker compose --project-directory "$target" --env-file "$approved_env"
+  -f "$restore_compose" -p "$restore_project")
+"${restore[@]}" config --quiet
 ```
 
-Do not use `docker compose down -v` and do not delete local data.
+### 2. Initialize and import PostgreSQL before starting Paperless
 
-### 2. Preserve The Existing Directory
-
-Record one timestamp and move the complete service tree aside:
+Start only `db` with the empty bind directory and verified image. In an isolated override, disable automatic restarts so an exited dependency stays visible. Use bounded readiness with an exit check. The sample assumes the pinned PostgreSQL image uses TCP on local loopback once initialization is complete.
 
 ```bash
-RESTORE_TS=$(date +%F-%H%M%S)
-mv /srv/docker/paperless "/srv/docker/paperless.restore-old-$RESTORE_TS"
-mkdir -p /srv/docker/paperless
-```
-
-Do not delete the preserved directory until the restore and a subsequent backup have been validated.
-
-### 3. Restore Application Files And Valkey State
-
-Extract both archives into the new service root:
-
-```bash
-tar -xzf /mnt/backupshare/paperless/archive/paperless-YYYY-MM-DD.tar.gz \
-    -C /srv/docker/paperless
-tar -xzf /mnt/backupshare/paperless/redis/paperless-redis-YYYY-MM-DD.tar.gz \
-    -C /srv/docker/paperless
-```
-
-Verify required paths without reading `.env`:
-
-```bash
-test -f /srv/docker/paperless/compose.yaml
-test -f /srv/docker/paperless/.env
-test -d /srv/docker/paperless/data
-test -d /srv/docker/paperless/media
-test -d /srv/docker/paperless/export
-test -d /srv/docker/paperless/consume
-test -d /srv/docker/paperless/valkey
-test ! -e /srv/docker/paperless/postgres
-```
-
-Create an empty database bind-mount directory:
-
-```bash
-mkdir -p /srv/docker/paperless/postgres
-```
-
-Run extraction and directory creation as the administrative account used by the deployment. Tar should preserve archived numeric ownership and modes. The Compose definition maps Paperless application files to UID/GID `1000`, but do not recursively apply that ownership to `postgres/` or `valkey/`; those images may require different ownership. Resolve permission errors from the deployed image requirements rather than guessing broad ownership changes.
-
-### 4. Validate Compose Without Printing Secrets
-
-List only service names:
-
-```bash
-cd /srv/docker/paperless
-docker compose config --services
-```
-
-Expected service keys:
-
-```text
-broker
-db
-paperless-ngx
-```
-
-Do not print the fully rendered Compose configuration because it may contain interpolated secret values.
-
-### 5. Initialize PostgreSQL
-
-Start only the database service:
-
-```bash
-cd /srv/docker/paperless
-docker compose up -d db
-```
-
-Wait for the configured database to accept connections:
-
-```bash
-until docker compose exec -T db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; do
+(
+  set -euo pipefail
+  "${restore[@]}" up -d --no-deps --pull never --no-build db
+  db_id=$("${restore[@]}" ps --all --quiet db)
+  [[ -n $db_id ]]
+  deadline=$((SECONDS + 60))
+  while (( SECONDS < deadline )); do
+    [[ $(timeout 5s docker inspect --format '{{.State.Status}}' "$db_id") == running ]] || exit 1
+    if timeout 5s "${restore[@]}" exec -T db sh -c \
+      'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; then
+      exit 0
+    fi
     sleep 2
-done
+  done
+  exit 1
+)
 ```
 
-### 6. Restore PostgreSQL
-
-Load the logical dump into the newly initialized configured database:
+Stop on exit or timeout and investigate the dependency before continuing. Confirm the correct database and restore role from the protected configuration and capture metadata, with compatible extensions and required privileges available for import. The sample assumes `POSTGRES_USER` and `POSTGRES_DB` inside the database container match those values. Verify that the target database is clean, then import the verified SQL with the application stopped. Keep error output private. [PostgreSQL 18 psql](https://www.postgresql.org/docs/18/app-psql.html)
 
 ```bash
-set -o pipefail
-gunzip -c /mnt/backupshare/paperless/postgres/paperless-postgres-YYYY-MM-DD.sql.gz \
-    | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"'
+(
+  set -o pipefail
+  gzip -dc -- "$database_archive" | "${restore[@]}" exec -T db sh -c \
+    'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+)
 ```
 
-Stop if `psql` reports an error. Confirm PostgreSQL is still ready:
+On import error, stop and investigate. Use a fresh empty target for a repeat import. Verify the expected historical document count and representative metadata before launching Paperless.
+
+### 3. Validate broker state and decide task replay
+
+Run a trusted, compatible `valkey-check-rdb` on the extracted `valkey/dump.rdb` before starting any broker that can load it. Confirm the pinned broker's RDB-only settings and mounted persistence path. For legacy archives with AOF or a different persistence layout, stop and review a compatible recovery procedure before startup. Preserve the archive and work only on the restored copy.
+
+Start only the isolated `broker` with `"${restore[@]}" up -d --no-deps --pull never --no-build broker`. Use bounded readiness with exit detection as for PostgreSQL, and verify `PING` returns `PONG`. With workers and producers still disconnected, inspect the configured Valkey databases and applicable Celery/Kombu queue and unacknowledged structures. Use a complete cursor scan and review the types and counts of relevant keys in private. Check for delayed or scheduled work and reconcile it against the restored SQL and staged consume files. Ordinary cache, session or task-result keys can coexist with pending work. [Valkey SCAN](https://valkey.io/commands/scan/)
+
+Record an explicit decision before starting the application or workers. If the selected point has no pending work and the consume directory is controlled, document that no replay is required. When work exists or its safety is uncertain, keep consumers stopped until the operator has reconciled each item and approved any replay, requeue or exclusion. Preserve the original RDB and pending input evidence. Avoid broad key deletion. Make this decision independently for each recovery point.
+
+## Start, verify and record recovery
+
+1. Start the isolated `paperless-ngx` service only after SQL import, broker verification and the replay decision. Use `"${restore[@]}" up -d --no-deps --pull never --no-build paperless-ngx` with the reviewed restore project. Recheck the actual container images, bind paths and networks before using the endpoint.
+2. Verify HTTP readiness, authentication, representative historical document access and exact checksums, metadata, OCR and search. Check that expected later documents and tags are absent when restoring an older point. Introduce one synthetic intake file in the isolated stack. Confirm single ingestion, content extraction and an exact comparison of the stored original bytes. Verify the original stack and its data stayed separate.
+3. Keep a private record of the exact recovery ID or legacy artifact paths and hashes, captured time, image identities, replay decision and functional results. In a continuous exercise, record scenario start, readiness and verified recovery separately to measure RTO, and record recovery-point age at scenario onset. Mark RTO unmeasured when the exercise is split across sessions without continuous timing. [Recovery objectives](../docs/homelab-v2/recovery-objectives.md)
+
+For the candidate, register the reviewed restore result with the approved status writer. Use the observed UTC time with seconds and `success` or `failed`. Use Python `-B` so the installed script imports its adjacent module without writing bytecode. The service-level assessment leaves the latest registered backup unchanged. Keep the exact restored ID in private evidence. [Status writer interface](../docs/homelab-v2/backup-status-engineering.md#version-1-local-status-and-writer-interface)
 
 ```bash
-docker compose exec -T db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+/usr/bin/python3 -B "$release/scripts/monitoring/backup-status.py" \
+  --config "$status_config" --state-dir "$status_dir" \
+  restore paperless --result "$restore_result" --observed-at "$restore_observed_at"
 ```
 
-### 7. Start Broker And Paperless
+## Production cutover and rollback
 
-Start the remaining services from `/srv/docker/paperless`:
+For an approved recovery of the existing production deployment, coordinate or pause the legacy root-crontab job and all writers. Verify the protected environment, compatible images, restored data, dependencies and endpoint routing first. Stop the affected production stack and preserve the original `/srv/docker/paperless` tree and configuration under a unique rollback name before any approved switch to the restored target. Keep the prior Compose definition, service identities and internal Caddy route available. Preserve all backups and rollback copies. Avoid commands that remove volumes or merge restored files into the old data tree.
 
-```bash
-docker compose up -d broker
-docker compose up -d paperless-ngx
-```
+Validate the new production stack before resuming producers or its existing backup schedule. If validation fails, stop and fence the restored stack, preserve any new writes and obtain an operator decision before reverting. Restore the preserved target, image, configuration, routing and approved backup schedule, then recheck service health and verify that exactly one backup procedure is active. Retain the legacy procedure until retirement is explicitly approved.
 
-## Validation Checklist
-
-- All selected archive and gzip integrity checks pass.
-- `db`, `broker`, and `paperless-ngx` are running and not restarting repeatedly.
-- PostgreSQL readiness succeeds and logs show no database restore or migration failure.
-- The Paperless web UI is reachable through the intended internal/private path.
-- An existing user can log in.
-- Existing documents, metadata, tags, and correspondents are visible.
-- A representative document opens successfully.
-- OCR text and search return expected results for a known document.
-- The consume workflow successfully imports a non-sensitive test document.
-- `https://paperless.kai.coach` works through the configured Caddy internal route.
-- No direct host port or unintended public exposure was introduced.
-- The existing root-crontab backup job is allowed to resume only after the restored service is accepted.
-
-## Rollback
-
-Stop the failed restored stack:
-
-```bash
-cd /srv/docker/paperless
-docker compose down
-```
-
-Move it aside and restore the directory preserved earlier, substituting the recorded timestamp:
-
-```bash
-mv /srv/docker/paperless "/srv/docker/paperless.failed-restore-$(date +%F-%H%M%S)"
-mv /srv/docker/paperless.restore-old-YYYY-MM-DD-HHMMSS /srv/docker/paperless
-```
-
-Start the preserved stack with its original Compose procedure. Retain the failed restore for investigation until its sensitive contents can be securely removed through an explicitly approved cleanup.
-
-## Security Notes
-
-- Archives, dumps, `.env`, OCR text, metadata, logs, and rollback copies are sensitive.
-- Use private permissions and protected storage/transport for every recovery artifact.
-- Never print environment values, SQL, OCR text, or document contents during validation.
-- Do not copy production records into Git, tickets, chat, or an untrusted test environment.
-- Keep Paperless internal/private; recovery does not authorize public DNS or exposure.
-- Verify the operational Caddy route and authentication model separately before enabling access.
-
-## Restore-Test Status
-
-This procedure is based on the checked-in Compose mounts and the artifacts created by `scripts/backups/backup-paperless.sh`. It has **not** been restore-tested. Record the date, selected artifacts, validation results, and any required corrections after the first authorized non-production restore test.
+For an isolated rollback or exercise closeout, stop only the isolated project, remove temporary access under the lab approval, and retain the protected artifacts and evidence according to the approved retention policy.
