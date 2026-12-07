@@ -26,7 +26,7 @@ The first implementation milestone is recovery readiness. No production configur
 | [Backup status reporting](backup-status-engineering.md) | Versioned local status, candidate textfile metrics and RPO-aligned alerts |
 | [Backup deployment and scheduling](backup-deployment-engineering.md) | Versioned release, scheduler, monitoring integration and rollback |
 | [Consolidated lab validation](backup-deployment-lab-validation.md) | Disposable validation and individually approved rollout gates |
-| [Phase 1.4 runtime validation](backup-runtime-validation.md) | Operator-confirmed Local Restic, CIFS, Vaultwarden and Paperless results |
+| [Phase 1.4 runtime validation](backup-runtime-validation.md) | Operator-confirmed Local Restic, CIFS, Vaultwarden, Paperless and Immich results |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
@@ -40,4 +40,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49, followed by the reconciliation audit, recovery policy and Phase 1.3 backup engineering in PRs #50–#58. Phase 1.4 verified genuine Local Restic registration and exact-ID restores, CIFS automount and selected destination failures, and core Vaultwarden and Paperless backup and isolated restore. The remaining lab and production gates are tracked in the roadmap. [Runtime evidence](backup-runtime-validation.md) · [Migration roadmap](migration-roadmap.md)
+The architecture baseline merged in PR #49, followed by the reconciliation audit, recovery policy and Phase 1.3 backup engineering in PRs #50–#58. Phase 1.4 verified genuine Local Restic registration and exact-ID restores, CIFS automount and selected destination failures, and core Vaultwarden, Paperless and Immich backup and isolated restore. Phase 1.4 remains open. [Runtime evidence](backup-runtime-validation.md) · [Migration roadmap](migration-roadmap.md)

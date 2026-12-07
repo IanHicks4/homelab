@@ -453,9 +453,9 @@ Persistent volumes/bind mounts:
 
 Backup relevance:
 
-- Verified backup script: `scripts/backups/backup-immich.sh`.
+- Repository backup candidate: `scripts/backups/backup-immich.sh`. Phase 1.4g verified supervised manual backup and a historical application restore in isolation.
 - Verified restore runbook: `runbooks/restore-immich.md`.
-- The backup script references library, Postgres dump, and compose backup paths.
+- The legacy job captures a PostgreSQL cluster dump and synchronizes media and configuration. The candidate publishes a completion-marked reference to an encrypted snapshot containing the verified upload root, single-database dump and captured configuration. Production persistence review and promotion remain open. [Phase 1.4g evidence](homelab-v2/backup-runtime-validation.md#immich)
 - Immich `.env`, media library contents, and database metadata are sensitive and must not be committed to Git.
 
 Monitoring/logging relevance:
@@ -1183,7 +1183,7 @@ Backup coverage summary:
 
 | Service/stack | Backup script path | Restore runbook path | Backup scope | Sensitivity notes | Status |
 |---|---|---|---|---|---|
-| Immich | `scripts/backups/backup-immich.sh` | `runbooks/restore-immich.md` | Postgres dump, media library sync, compose backup paths | `.env`, personal media, and database metadata are sensitive | complete |
+| Immich | `scripts/backups/backup-immich.sh` (candidate) | `runbooks/restore-immich.md` | Legacy cluster dump and media mirror. Candidate encrypted versioned media, SQL and configuration | `.env`, personal media, and database metadata are sensitive | Candidate historical restore verified in isolation. Production full-library recovery and cutover remain open |
 | Vaultwarden | `scripts/backups/backup-vault.sh` | `runbooks/restore-vaultwarden.md` | Vaultwarden data archive and data sync | Vault data and admin-token-derived configuration are sensitive | complete |
 | n8n | `scripts/backups/backup-n8n.sh` | `runbooks/restore-n8n.md` | `/srv/docker/n8n` archive after stopping n8n | Workflows, credentials, and runtime state are sensitive | complete |
 | Authelia | `scripts/backups/backup-authelia.sh` | `runbooks/restore-authelia.md` | `/srv/docker/authelia` archive including config, secrets, and Redis data | `jwt_secret`, `session_secret`, and `storage_encryption_key` must be restored exactly | complete |

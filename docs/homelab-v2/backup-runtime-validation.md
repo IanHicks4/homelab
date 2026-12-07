@@ -1,6 +1,6 @@
 # Phase 1.4 backup runtime validation
 
-The operator supplied these results from the isolated Ubuntu 24.04 backup-validation VM and a separate Samba target VM. The Local Restic, CIFS and Vaultwarden record used reviewed release `e309892913cf0430788ce7c329d188e45fc15228`. Paperless used the later release listed below. The exercises used synthetic data and isolated access. Production migration and cutover remain unauthorized.
+The operator supplied these results from the isolated Ubuntu 24.04 backup-validation VM and a separate Samba target VM. The Local Restic, CIFS and Vaultwarden record used reviewed release `e309892913cf0430788ce7c329d188e45fc15228`. The Paperless and Immich sections identify their later releases. The exercises used synthetic data and isolated access. Production migration and cutover remain unauthorized.
 
 ## Local Restic
 
@@ -127,6 +127,76 @@ This runtime exercise covers cancellation during application shutdown. Broker sh
 
 Core isolated backup, historical application restoration, destination outage and cooperative cancellation validation are complete. Production writer coordination and unattended safety, CIFS server-side permissions and archive confidentiality, independent encrypted protection, managed checker installation, representative production-sized capture and recovery performance, further cancellation and transfer scenarios, and production deployment, schedule changes and operational acceptance remain open. [Lab checklist](backup-deployment-lab-validation.md#lab-016-through-lab-021--paperless-runtime-validation)
 
+## Immich
+
+Phase 1.4g exercised deployed release `6655f6a1b6ad6a78181d0a4e8095bbf522128249`, which includes PR #65. The installer verified all 11 runtime artifacts. All nine regression suites passed on the validation VM, including genuine Restic 0.16.4 coverage. Promtool validated 38 rules, the monitoring suite passed 13/13 and deployment passed 14/14. LAB-020 did not recur in this run and remains deferred for investigation.
+
+The Ubuntu 24.04 client used a dedicated 16 GiB ext4 media filesystem and a separate Samba destination VM. The lab ran Immich v3.2.2, PostgreSQL 14.19 and Restic 0.16.4 with an encrypted format-2 repository. Four digest-pinned images were cached. The original and restore stacks used separate Compose projects, networks, containers, bind mounts and volumes. Access was temporary and administrator-only. Machine learning and reverse geocoding were disabled for the offline synthetic exercise. Backup execution remained manual-only.
+
+### Provisioning and persistence
+
+| Finding | Resolution and evidence |
+|---|---|
+| LAB-022 · Filesystem UUID | `blkid -L` resolved a label to a device path. The provisioning procedure used it as a UUID and `findmnt --verify` rejected the invalid `fstab` entry before mount. An explicit UUID query against the independently verified device corrected the entry. Filesystem identity, persistent mount configuration and capacity checks passed. The operator procedure is corrected. |
+| LAB-023 · PostgreSQL metadata | On the previous release the first supervised backup exited 64 before publication. The genuine PostgreSQL 14 client returned only extensions when both queries shared one command argument. PR #65 split the arguments. The corrected call returned `140019` followed by all eight extensions, both backups published, and independent snapshot readback verified the metadata. Resolved for the tested behavior. |
+
+The lab created all six required media directories and `.immich` markers on the dedicated mount. The internal media path remained `/usr/src/app/upload`. The operator reviewed the exact anonymous application `/data` volume privately and approved its exclusion for the lab after verifying it remained empty before and after actual asset ingestion and processing. The ML model cache was empty. Redis was considered rebuildable transient job state for this controlled exercise. Production persistence classification remains open.
+
+### Capture and publication
+
+| Recovery point | Runtime | Synthetic state |
+|---|---:|---|
+| A | 16 s | Two photographs, one video, and historical album and favorite state |
+| B | 17 s | One original photograph permanently deleted and replaced with a new photograph. Album and favorite state changed. |
+
+Both completed records passed independent marker and manifest validation and both exact encrypted snapshots remained available. All three originals in A matched independently recorded SHA-256 values. The deleted original was present in A and absent from B. The replacement was present in B and absent from A. Full repository data verification passed for two snapshots and five packs after B. No application container restarted during either backup. Capture used `online_database_first`. A database-to-media race remains possible during online capture.
+
+### Historical application restore
+
+The operator selected exact snapshot A using privately retained recovery evidence. Restic extracted 54 files and directories totaling 19.471 MiB into protected local staging and verified all 21 restored files. The operator independently verified the capture manifest, gzip integrity, all three historical original hashes, absence of the B-only original, all four captured image identities, and separation of restored media, database and configuration paths.
+
+The operator adapted recovered Compose and protected environment files for the isolated instance. The matching PostgreSQL image initialized an empty database. Before starting Immich, the operator imported the logical SQL with the version-appropriate search-path transformation, `ON_ERROR_STOP` and a single transaction. PostgreSQL reported 14.19 (`140019`). All captured extensions matched on restore: `cube` 1.5, `earthdistance` 1.1, `pg_trgm` 1.6, `plpgsql` 1.0, `unaccent` 1.1, `uuid-ossp` 1.1, `vchord` 0.4.3 and `vector` 0.8.1.
+
+Before startup, all three original database references resolved to the restored media and matched the independent hash inventory. Six derived-media references resolved to nonempty files for those historical assets. Metadata, album and favorite state matched A. The recovered account authenticated and accessed all three assets, including the photograph deleted before B. Thumbnails, photograph rendering, video playback and original-file downloads passed. A fourth synthetic photograph uploaded, processed, rendered and matched its expected SHA-256. The original instance retained its three B assets with unchanged media hashes.
+
+HTTP readiness was observed 52 seconds after the recorded pre-start checkpoint, including operator interaction. That interval covers the checkpoint to observed readiness. Precise startup duration and end-to-end production recovery time remain unmeasured. The operator registered the successful service-level restore assessment on December 7, 2026 UTC. B remained the latest successful backup. [Immich restore runbook](../../runbooks/restore-immich.md)
+
+### Cold destination outage
+
+The operator cleanly disconnected CIFS and stopped Samba on the separate target before triggering the cold automount. The workload exited **75** with durable outcome `destination_unavailable` and destination `unavailable`. Systemd start-to-exit elapsed time was approximately 238 ms. Prior successful recovery and restore records remained intact. After reconnection, both historical manifests verified, the repository still held exactly two snapshots and a structural check passed. All three execution locks released and local staging contained only its stable lock. All eight original and restored containers kept their identities and startup times, and both applications answered HTTP pings.
+
+During the outage the collector reported unavailable destination and unknown recovery presence. After reconnection it reported verified destination and present recovery while retaining the failed attempt. Scheduled retries and active-transfer interruption remain untested.
+
+### Cooperative cancellation
+
+With the installed backup under systemd supervision, a cgroup-scoped diagnostic identified the active Docker PostgreSQL export client. The operator sent SIGTERM to the launcher during export. The launcher exited approximately 166 ms after signal delivery. The workload recorded exit **143**, outcome `interrupted` and termination `cancelled`. A subsequent PostgreSQL activity check found no remaining `pg_dump` sessions. All three locks released, invocation-owned staging was cleaned, and scheduler pending state was null.
+
+Prior successful recovery and restore records and the snapshot inventory remained intact. Both manifests verified and a full Restic data check passed for two snapshots and five packs. No original or restored container restarted, and both apps remained HTTP-responsive. This exercise covers cooperative cancellation during SQL export. Other interruption phases, forced termination and active CIFS transfer failures remain open.
+
+| Collector metric suffix | Final value |
+|---|---:|
+| `attempt_state` | 6 |
+| `attempt_exit_code` | 143 |
+| `attempt_destination_state` | 0 |
+| `destination_state` | 1 |
+| `recovery_known` | 1 |
+| `recovery_presence_state` | 1 |
+| `check_result` with operation `restore` | 1 |
+| `status_valid` | 1 |
+| `collector_healthy` | 1 |
+| `service_recovery_failed` | -1 |
+
+The online Immich exercise required no explicit service recovery assessment. The `-1` value means unknown. The textfile results and Promtool checks leave live Prometheus scraping and Grafana alert delivery open. [Metric contract](backup-status-engineering.md#metric-contract)
+
 ## Remaining acceptance gates
 
-Vaultwarden and Paperless core isolated functional validation is complete. Phase 1 remains open. Verify scheduled enabled Restic execution, actual application forced termination and unresolved recovery handling, stalled or disconnected CIFS transfers, Immich application recovery, live Prometheus scraping and Grafana alert delivery, and production destination ACLs and confidentiality. Independent encrypted protection, production-specific migration and rollback approval, replacement-hardware recovery and the broader recovery objectives remain open. [Migration roadmap](migration-roadmap.md) · [Recovery objectives](recovery-objectives.md)
+Core isolated functional validation is complete for Local Restic, Vaultwarden, Paperless and Immich. Phase 1.4, Phase 1 and production acceptance remain open.
+
+- Verify scheduled enabled Local Restic execution, live Prometheus scraping and end-to-end Grafana alert delivery.
+- Exercise active CIFS transfer stalls and disconnects, actual forced termination and unresolved application recovery, and additional workload-specific interruption phases. Investigate LAB-020 before production acceptance.
+- Address the Immich online database-to-media consistency race through a reviewed decision. Verify production persistence, full-library recovery and representative capture and recovery performance.
+- Demonstrate independent credential and image recovery, independent encrypted offline or offsite protection, and production CIFS ACLs and archive confidentiality.
+- Verify Paperless production writer coordination and managed Valkey checker installation. Review and approve each production migration, rollback, schedule and operational acceptance separately.
+- Complete DNS and Proxmox protection, replacement-hardware recovery and the broader recovery objectives.
+
+[Migration roadmap](migration-roadmap.md) · [Recovery objectives](recovery-objectives.md)

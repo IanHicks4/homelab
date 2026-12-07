@@ -2,7 +2,7 @@
 
 Use this checklist during Phase 1.4 and individual rollout approvals. The repository suites use synthetic fixtures. Lab systemd activation, Docker, network shares and restore exercises require a separately authorized isolated VM.
 
-The operator completed the isolated Local Restic, CIFS, Vaultwarden and Paperless core exercises. All nine repository suites passed on the validation VM, including genuine Restic and Promtool coverage. The Paperless release's initial deployment-suite assertion failure and successful reruns are tracked separately. Use this checklist for reproductions and newly approved exercises. [Observed runtime results and remaining gates](backup-runtime-validation.md)
+The operator completed the isolated Local Restic, CIFS, Vaultwarden, Paperless and Immich core exercises. All nine repository suites passed on the validation VM, including genuine Restic and Promtool coverage. LAB-020 remains deferred despite successful subsequent runs. Use this checklist for reproductions and newly approved exercises. [Observed runtime results and remaining gates](backup-runtime-validation.md)
 
 ## Prerequisites
 
@@ -101,13 +101,17 @@ The initial provisioning exercise reached HTTP readiness in 20 seconds and verif
 
 For an approved rerun, leave the timer disabled. Confirm exact source identity and placement, the separate CIFS destination, and the compatible checker on the restricted launcher `PATH`. Coordinate external writers before the supervised manual invocation. Restore an exact set into the separate project and evaluate pending tasks before permitting workers. Further lab work includes cancellation during broker shutdown, SQL export and dependency polling, forced termination and active CIFS stalls or disconnects. [Restore procedure](../../runbooks/restore-paperless.md)
 
+### LAB-022 — Immich media filesystem provisioning
+
+The initial provisioning procedure used `blkid -L`, which resolves a filesystem label to a device path. `findmnt --verify` rejected the resulting `fstab` source before mount. The operator queried the UUID from the independently verified block device, corrected the entry, and verified filesystem identity, persistent mount configuration and capacity. This resolved an operator procedure defect. For a later approved provisioning exercise, query the verified device explicitly with `blkid -s UUID -o value "$media_device"`. [blkid reference](https://man7.org/linux/man-pages/man8/blkid.8.html)
+
 ### LAB-023 — Immich PostgreSQL 14 metadata capture
 
 On release `a6c85d274ab780478b01b46ddd6b812ecdbe395a`, the first supervised Immich v3.2.2 backup in the isolated VM recorded exit 64 and outcome `failed`. Filesystem, CIFS, repository, capacity, container and database connectivity checks passed. No Restic snapshot or recovery record was created, and all application containers remained healthy.
 
-The PostgreSQL 14.19 client received the server version and extension queries in a single `--command` argument. PostgreSQL 14 `psql` prints only the last SQL result from that argument, so the first line of the captured metadata was an extension instead of a numeric server version. The former mock always printed both results and masked the failure. The correction passes two `--command` arguments in one call and keeps the existing validation. The regression models output per argument, verifies the numeric server version and complete extension inventory in the saved capture, and exercises missing or malformed versions and query failure. Genuine PostgreSQL 14 was unavailable in the engineering environment. [PostgreSQL 14 psql](https://www.postgresql.org/docs/14/app-psql.html)
+The PostgreSQL 14.19 client received both queries in one `--command` argument and printed the final result only. The former mock printed both results and masked the failure. PR #65 split the arguments and added regression coverage for complete metadata and fail-closed handling. The operator subsequently verified the prior and corrected output against genuine PostgreSQL. The corrected query returned `140019` and all eight extensions, and both backups passed publication and independent metadata readback. **Resolved for the tested runtime behavior.** [PostgreSQL 14 psql](https://www.postgresql.org/docs/14/app-psql.html) · [Immich runtime evidence](backup-runtime-validation.md#immich)
 
-Isolated runtime acceptance remains pending. After separate approval, use the reviewed correction for a supervised run against the isolated stack and its dedicated repository. Verify both metadata fields from the exact captured snapshot, confirm complete publication and durable registration, and record the result privately.
+Phase 1.4g also verified an exact historical restore, cold CIFS outage handling and cooperative cancellation during SQL export. The scheduled retry path, other interruption phases, production persistence and full-library recovery remain open. Keep candidate timers inactive for reproductions and select the exact historical point from private evidence. [Restore procedure](../../runbooks/restore-immich.md) · [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
 
 ## Authorized VM exercise
 
