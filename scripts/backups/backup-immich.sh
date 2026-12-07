@@ -280,9 +280,10 @@ check_database() {
         export PGPASSWORD="${POSTGRES_PASSWORD-}"
         unset PGSERVICE PGSERVICEFILE PGHOSTADDR PGOPTIONS
         exec psql --host=/var/run/postgresql --port=5432 --username="$1" --dbname="$2" \
-            --no-password -XAt --set=ON_ERROR_STOP=on --command "$3"
+            --no-password -XAt --set=ON_ERROR_STOP=on --command "$3" --command "$4"
     ' immich-db "$IM_DB_USER" "$IM_DB_NAME" \
-        "SELECT current_setting('server_version_num'); SELECT extname || '=' || extversion FROM pg_extension ORDER BY extname;"
+        "SELECT current_setting('server_version_num');" \
+        "SELECT extname || '=' || extversion FROM pg_extension ORDER BY extname;"
 }
 
 capture_database() (
