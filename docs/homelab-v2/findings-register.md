@@ -50,6 +50,12 @@ These findings extend the existing items. The table records follow-up from the [
 | REC-06a | The one-hour recovery objective remains unproven. Approve scenario-specific objectives and measure timed recovery with intact data and after storage loss. |
 | DOC-01a | Record sanitized ownership, scheduling and success criteria for operationally managed Restic and freshness collection. Reconcile critical runbooks with verified artifacts and restore-test outcomes. |
 
+## Phase 1.4h monitoring finding
+
+| ID | Finding and follow-up |
+|---|---|
+| MON-F01 | Open before production alert adoption. Exporter and collector feed loss resolved existing workload alerts 52–55 seconds and 119–122 seconds before their respective critical telemetry-loss notifications. Workload conditions returned with telemetry. Stale, readable samples preserved incidents. Review wording, pending-period alignment, keep-firing tradeoffs and datasource or telemetry incident routing separately. One observed datasource error inherited workload annotations. Fan-out remains a potential concern. [Phase 1.4h evidence](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss) |
+
 ## Evidence and traceability
 
 - REC items consolidate DNS recovery/startup, compute backup and storage findings from discovery. [Backup drift audit](../audits/backup-script-drift-2026-08-21.md), [alerting](../alerting.md), [backup scripts](../../scripts/backups/) and [runbooks](../../runbooks/) establish historical context.

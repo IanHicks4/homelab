@@ -40,13 +40,19 @@ Additional `homelab_backup_*` series and their labels may be present. Inspect th
 
 The repository does not contain the producer or scheduler that writes `backup_status.prom`. The reconciled node-exporter setting proves collection intent, not metric freshness or writer health.
 
-Paperless-ngx is an active, sensitive internal service. The human operator confirms that `scripts/backups/backup-paperless.sh` was deployed, completed a successful manual production run, and is scheduled through root crontab. The exact cron expression is not documented; verify it during an authorized host check with `sudo crontab -l`. Because the freshness producer, service-label schema, and Grafana rules are not managed in this repository, verify that Paperless has its own `homelab_backup_*` series and is selected by the appropriate UI-managed stale-backup rule. Do not claim active freshness coverage until a scheduled Paperless run and the resulting metric/alert behavior have been observed.
+Paperless-ngx is an active, sensitive internal service. The operator confirmed a successful manual run of the legacy production backup and its root-crontab scheduling. Verify the exact cron expression, legacy freshness output and UI-managed per-workload rule during an authorized production check. The completion-marked candidate remains manual-only. [Paperless backup engineering](homelab-v2/paperless-backup-engineering.md)
 
 ## Candidate backup status reporting
 
 [Phase 1.3e](homelab-v2/backup-status-engineering.md) defines a separate `homelab_backup_v2.prom` file and candidate PromQL for validated capture age, attempt outcomes, service recovery, collector health and Restic maintenance. The local Restic producer design merged in PR #56. The status producer, candidate rules and new alert thresholds are repository candidates. [Phase 1.3f](homelab-v2/backup-deployment-engineering.md) provides candidate status production, bounded retries and scheduling for separately approved individual rollout. The updated Restic rules distinguish missing maintenance telemetry from overdue or failed checks. The operational collector and `backup_status.prom` still provide the legacy signal. Preserve that coverage until its replacement and actual Discord delivery have been verified.
 
 The operator reports existing thresholds of 72 hours for critical backups and 168 hours for standard backups. Verify the deployed per-workload selectors, actual configured values and No Data/Error behavior in the UI during an approved change. The candidate thresholds use the approved application RPOs, with separate operational freshness thresholds for local Restic.
+
+### Isolated monitoring validation
+
+Phase 1.4h verified the isolated Node Exporter and Prometheus scrape path, all 38 recording rules and Grafana firing and resolved notifications through a local webhook. The lab provisioning of the 23 reviewed candidates and the restricted filesystem probe were exercised in isolation. The production deployment and existing Discord route require their own verification and approval. [Phase 1.4h evidence](homelab-v2/backup-monitoring-runtime-validation.md)
+
+**MON-F01 requires review before adopting the candidate alerts.** Exporter or feed loss caused existing workload alerts to resolve before the critical telemetry incident arrived. Verify telemetry coverage and current backup evidence before treating a workload resolution as recovery. Stale, readable telemetry preserved the original incidents. A genuine datasource error also inherited workload-specific annotations. Verify production templates and dedicated telemetry/error routing, independently exercise No Data and invalid evidence, and test actual external Discord firing and resolved delivery before retiring legacy coverage. [MON-F01 details](homelab-v2/backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss)
 
 ## Alert Rules
 

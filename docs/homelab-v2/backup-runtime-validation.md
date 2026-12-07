@@ -12,7 +12,7 @@ LAB-010 and LAB-011 passed corrective runtime validation after PR #60. The actua
 | Full stored-data check | Passed in approximately 2.134 seconds |
 | Retention dry runs | Approximately 3.542 seconds. Both policies reported two retained snapshots and zero removals |
 
-No snapshots were pruned or deleted. The operator exercised the real systemd deployment, invocation locking and repository lock contention. Repository contention preserved prior recovery evidence. Cooperative and forced cancellation and the outer systemd containment were exercised with a dedicated launcher fixture. Genuine Restic cancellation and scheduled enabled Restic execution remain unverified.
+No snapshots were pruned or deleted. The operator exercised the real systemd deployment, invocation locking and repository lock contention. Repository contention preserved prior recovery evidence. Cooperative and forced cancellation and the outer systemd containment were exercised with a dedicated launcher fixture. Phase 1.4h subsequently accepted the regular timer-driven backup in isolation. Genuine Restic cancellation and scheduled maintenance remain unverified. [Scheduled backup evidence](backup-monitoring-runtime-validation.md#scheduled-local-restic-backup)
 
 ## CIFS and automount
 
@@ -73,7 +73,7 @@ The operator verified textfile collector output for Vaultwarden after the cooper
 | `status_valid` | `1` for valid local status |
 | `service_recovery_failed` | Initially `-1` because no explicit service assessment was recorded |
 
-The operator was instructed to record a direct successful health assessment with `assess-service`. Completion of that update was not supplied. Prometheus scraping and Grafana alert delivery remain unverified. [Metric contract](backup-status-engineering.md#metric-contract)
+The collector initially showed unknown service recovery. During MON-07 the operator confirmed that durable status held the successful explicit assessment. Phase 1.4h subsequently verified isolated Prometheus scraping and Grafana notification delivery to the local webhook. [MON-07 evidence](backup-monitoring-runtime-validation.md#mon-07--vaultwarden-freshness-and-interruption-predicates-resolved) · [Metric contract](backup-status-engineering.md#metric-contract)
 
 ## Paperless
 
@@ -186,17 +186,21 @@ Prior successful recovery and restore records and the snapshot inventory remaine
 | `collector_healthy` | 1 |
 | `service_recovery_failed` | -1 |
 
-The online Immich exercise required no explicit service recovery assessment. The `-1` value means unknown. The textfile results and Promtool checks leave live Prometheus scraping and Grafana alert delivery open. [Metric contract](backup-status-engineering.md#metric-contract)
+The online Immich exercise required no explicit service recovery assessment. The `-1` value means unknown. Phase 1.4h subsequently confirmed a healthy scrape and a genuine interruption resolution after backup C registered. [MON-06 evidence](backup-monitoring-runtime-validation.md#mon-06--immich-interruption-predicate-resolved) · [Metric contract](backup-status-engineering.md#metric-contract)
+
+## Phase 1.4h monitoring and scheduling
+
+The operator accepted regular scheduled Local Restic execution with automatic exact recovery registration. The isolated monitoring stack verified both Node Exporter collectors, Prometheus evaluation of 38 reviewed recording rules, Grafana evaluation of the provisioned candidates and firing and resolved delivery to a local webhook across eight controlled exercises. MON-F01 documented workload resolutions during loss of their supporting telemetry, before the corresponding critical telemetry-loss messages. That behavior requires review before production adoption. [Phase 1.4h results](backup-monitoring-runtime-validation.md)
 
 ## Remaining acceptance gates
 
 Core isolated functional validation is complete for Local Restic, Vaultwarden, Paperless and Immich. Phase 1.4, Phase 1 and production acceptance remain open.
 
-- Verify scheduled enabled Local Restic execution, live Prometheus scraping and end-to-end Grafana alert delivery.
-- Exercise active CIFS transfer stalls and disconnects, actual forced termination and unresolved application recovery, and additional workload-specific interruption phases. Investigate LAB-020 before production acceptance.
+- Verify scheduled maintenance and destination-outage retries. Exercise genuine Local Restic cancellation and additional workload-specific cancellation phases, active CIFS transfer stalls and disconnects, actual forced termination and unresolved required application recovery. Investigate LAB-020 before production acceptance.
+- Review MON-F01 and independently exercise Grafana No Data, invalid evidence, and broader error coverage. Verify production selectors, policy, templates and actual external Discord firing and resolved delivery. Demonstrate independent monitoring during primary-host loss. [MON-F01](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss)
 - Address the Immich online database-to-media consistency race through a reviewed decision. Verify production persistence, full-library recovery and representative capture and recovery performance.
 - Demonstrate independent credential and image recovery, independent encrypted offline or offsite protection, and production CIFS ACLs and archive confidentiality.
-- Verify Paperless production writer coordination and managed Valkey checker installation. Review and approve each production migration, rollback, schedule and operational acceptance separately.
+- Verify production persistence classification and writer coordination, including Paperless unattended safety and managed Valkey checker installation. Review and approve each production migration, rollback, schedule and operational acceptance separately.
 - Complete DNS and Proxmox protection, replacement-hardware recovery and the broader recovery objectives.
 
 [Migration roadmap](migration-roadmap.md) · [Recovery objectives](recovery-objectives.md)
