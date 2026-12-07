@@ -61,6 +61,16 @@ printf '%s\n' "$real_gzip" > "$temp/mock/real-gzip"
 printf '%s\n' "$IM_REPOSITORY" > "$temp/mock/expected-repo"
 printf '%s\n' "$IM_REPO_CREDENTIAL_FILE" > "$temp/mock/expected-access"
 printf '%s\n' "$IM_REPOSITORY_ID" > "$temp/mock/repo-id"
+cat > "$temp/mock/db-extensions" <<'EOF'
+cube=1.5
+earthdistance=1.1
+pg_trgm=1.6
+plpgsql=1.0
+unaccent=1.1
+uuid-ossp=1.1
+vchord=0.4.3
+vector=0.8.1
+EOF
 mkdir -- "$temp/mock/snapshots"
 printf 'previous simulated snapshot\n' > "$temp/mock/snapshots/history"
 
@@ -120,7 +130,7 @@ PY
 
 cat > "$temp/bin/docker" <<'PY'
 #!/usr/bin/env python3
-import json, os, pathlib, sys
+import json, os, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent / "mock"
 mode = (root / "mode").read_text().strip()
@@ -154,7 +164,24 @@ elif args[0] == "exec":
     elif "immich-app" in args:
         sys.exit(mode == "storage_override")
     elif "exec psql" in args[4]:
-        print("140018\nplpgsql=1.0\nvchord=0.4.3\nvectors=0.2.0")
+        assert args[5:8] == ["immich-db", env["IM_DB_USER"], env["IM_DB_NAME"]]
+        positions = re.findall(r'--command "\$(\d+)"', args[4])
+        assert positions
+        version_query = "SELECT current_setting('server_version_num')"
+        extensions_query = "SELECT extname || '=' || extversion FROM pg_extension ORDER BY extname"
+        version_rows = {"missing_db_version": [], "malformed_db_version": ["14.19"]}.get(mode, ["140019"])
+        results = {version_query: version_rows, extensions_query: (root / "db-extensions").read_text().splitlines()}
+        with (root / "actions").open("a") as out:
+            print("database-metadata", file=out)
+        # PostgreSQL 14 psql emits only the last result in each --command argument.
+        for position in positions:
+            command = args[5 + int(position)]
+            queries = [query.strip() for query in command.split(";") if query.strip()]
+            assert queries and all(query in results for query in queries)
+            if mode == "metadata_query_failed" and extensions_query in queries:
+                sys.exit(3)
+            for row in results[queries[-1]]:
+                print(row)
     elif "exec pg_dump" in args[4]:
         if mode == "cancel_database":
             os.execv(sys.executable, [sys.executable, str(root / "hold.py")])
@@ -460,6 +487,17 @@ mkdir -- "$IM_REPOSITORY/data"
 no_event database-finished
 printf 'PASS: source and destination preflight, persistence, identity, capacity and locking\n'
 
+for test in missing_db_version malformed_db_version metadata_query_failed; do
+    reset_case "$test"
+    run_status 64
+    grep -qx database-metadata "$temp/mock/actions" || fail 'database metadata query was not exercised'
+    no_event database-finished
+    no_event snapshot
+    no_success
+    [[ -z $(find "$IM_RECORD_ROOT" -mindepth 1 -print -quit) ]] || fail 'unexpected recovery record'
+done
+printf 'PASS: missing or malformed server version and metadata query failure prevent database capture and publication\n'
+
 for test in dump_failed empty_dump corrupt_dump source_disappears; do
     reset_case "$test"
     run_status 74
@@ -494,6 +532,15 @@ for pair in "compose.yaml:$IM_COMPOSE_FILE" "config.yml:$IM_CONFIG_FILE" "enviro
     cmp -s -- "$capture/${pair%%:*}" "${pair#*:}" || fail 'configuration readback mismatch'
 done
 grep -q '"repo_digest": "synthetic/image@sha256:' "$capture/capture.json" || fail 'missing retrievable image identity'
+python3 -I - "$capture/capture.json" "$temp/mock/db-extensions" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+metadata = json.loads(Path(sys.argv[1]).read_text())
+assert type(metadata["postgres_server_version_num"]) is int and metadata["postgres_server_version_num"] == 140019
+assert metadata["extensions"] == Path(sys.argv[2]).read_text().splitlines()
+PY
 gzip -dc -- "$capture/database.sql.gz" | grep -q private-fixture-name.jpg || fail 'missing logical database fixture'
 [[ ! -e $saved$IM_DB_DATA_ROOT && ! -e $saved$IM_REPO_CREDENTIAL_FILE ]] || fail 'excluded data captured'
 grep -q '^validation=exact_snapshot_media_structure_and_capture_readback$' "$record" || fail 'missing validation record'
@@ -501,7 +548,7 @@ grep -qx media-verified "$temp/mock/actions" || fail 'snapshot media listing did
 [[ $(<"$IM_CIFS_MOUNT/legacy-mirror/original") == 'historical mirror' &&
     $(<"$IM_CIFS_MOUNT/legacy-dumps/old") == 'historical dump' &&
     $(<"$temp/mock/snapshots/history") == 'previous simulated snapshot' ]] || fail 'historical data changed'
-printf 'PASS: validated record, exact readback, protected scope and preserved history\n'
+printf 'PASS: numeric PostgreSQL server version, complete extension inventory, exact readback and preserved history\n'
 
 verify_previous_record() {
     [[ -d ${record%/*}/.complete ]] || fail 'previous completed record was removed'

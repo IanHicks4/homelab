@@ -101,6 +101,14 @@ The initial provisioning exercise reached HTTP readiness in 20 seconds and verif
 
 For an approved rerun, leave the timer disabled. Confirm exact source identity and placement, the separate CIFS destination, and the compatible checker on the restricted launcher `PATH`. Coordinate external writers before the supervised manual invocation. Restore an exact set into the separate project and evaluate pending tasks before permitting workers. Further lab work includes cancellation during broker shutdown, SQL export and dependency polling, forced termination and active CIFS stalls or disconnects. [Restore procedure](../../runbooks/restore-paperless.md)
 
+### LAB-023 — Immich PostgreSQL 14 metadata capture
+
+On release `a6c85d274ab780478b01b46ddd6b812ecdbe395a`, the first supervised Immich v3.2.2 backup in the isolated VM recorded exit 64 and outcome `failed`. Filesystem, CIFS, repository, capacity, container and database connectivity checks passed. No Restic snapshot or recovery record was created, and all application containers remained healthy.
+
+The PostgreSQL 14.19 client received the server version and extension queries in a single `--command` argument. PostgreSQL 14 `psql` prints only the last SQL result from that argument, so the first line of the captured metadata was an extension instead of a numeric server version. The former mock always printed both results and masked the failure. The correction passes two `--command` arguments in one call and keeps the existing validation. The regression models output per argument, verifies the numeric server version and complete extension inventory in the saved capture, and exercises missing or malformed versions and query failure. Genuine PostgreSQL 14 was unavailable in the engineering environment. [PostgreSQL 14 psql](https://www.postgresql.org/docs/14/app-psql.html)
+
+Isolated runtime acceptance remains pending. After separate approval, use the reviewed correction for a supervised run against the isolated stack and its dedicated repository. Verify both metadata fields from the exact captured snapshot, confirm complete publication and durable registration, and record the result privately.
+
 ## Authorized VM exercise
 
 1. Review exact commit, candidate unit contents and config. Follow the [staging procedure](backup-deployment-engineering.md). Verify trusted runtime and unit files, stable locks, credential access, approved environment and phase-specific restore prerequisites.
