@@ -10,7 +10,8 @@ Record test date, scope, result, measured timing when available, evidence locati
 - [ ] Versioned critical backups resist accidental deletion propagation; independent offline/offsite copy and key recovery demonstrated or owner-approved blocking exception documented.
 - [ ] Current DNS exports and off-host guest backups exist and a recovery sample succeeds.
 - [x] Vaultwarden and Paperless restored on isolated synthetic stacks with representative data and login verified. [Operator runtime evidence](backup-runtime-validation.md)
-- [ ] Immich database and required originals restored/validated in safe environment; full-library recovery capability and timing established or gap explicitly accepted.
+- [x] Immich historical database, original and derived media, and application access verified on an isolated synthetic stack. [Phase 1.4g evidence](backup-runtime-validation.md#immich)
+- [ ] Immich production persistence and full-library recovery capability and representative timing established, or the remaining gap explicitly accepted.
 - [ ] Backup alerts detect stale, missing and failed recovery points; restore runbooks match artifacts.
 - [ ] RPO and RTO agreed per failure scenario; one-hour target tested where applicable; unmet objective documented rather than claimed.
 

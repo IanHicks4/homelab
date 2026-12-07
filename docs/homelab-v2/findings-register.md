@@ -43,7 +43,7 @@ These findings extend the existing items. The table records follow-up from the [
 | ID | Finding and follow-up |
 |---|---|
 | REC-01a | Immich and Vaultwarden still differ from Git. Review desired-state safeguards and validate destination identity, complete artifact publication and failure/restart handling. Use Paperless as a candidate reference. |
-| REC-02a | Vaultwarden and Paperless passed isolated recovery with synthetic data. Verify Immich file and database consistency, production-specific recoverability and representative recovery timing. [Operator runtime evidence](backup-runtime-validation.md) |
+| REC-02a | Vaultwarden, Paperless and Immich passed isolated recovery with synthetic data. Verify production persistence and representative recovery timing, including Immich full-library recovery and the residual online consistency risk. [Operator runtime evidence](backup-runtime-validation.md) |
 | REC-03a | Local Restic shares the production SSD failure domain. Preserve existing points and design independently recoverable, versioned protection for critical data, including Immich originals. |
 | REC-04a | Recurring independent DNS and Proxmox backup coverage is incomplete. Preserve historical artifacts and snapshots while establishing recurring copies and tested recovery. |
 | REC-05a | Fresh artifacts coexist with unexplained historical off-host gaps. Review staging, capacity and retention, including Restic integrity and pruning. Add coverage for Restic, collector freshness, complete recovery sets and failed attempts, and preserve current alerts until validated. |
