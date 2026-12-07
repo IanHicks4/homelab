@@ -433,6 +433,260 @@ tests:
     exp_samples:
     - labels: homelab_backup_v2_candidate_signal{condition="ssd_series_missing",severity="warning"}
       value: 1
+
+- name: workload candidate identities through monitoring loss and recovery
+  interval: 15m
+  input_series:
+  - series: up{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x28 0 1+0x9
+  - series: homelab_backup_v2_collector_timestamp_seconds{job="node",instance="host.docker.internal:9100"}
+    values: 0+900x28 stale 27000 stale 28800 29700 30600 30600 30600 33300 34200 35100
+  - series: homelab_backup_v2_collector_healthy{job="node",instance="host.docker.internal:9100"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x28 stale 1 stale 1+0x5 0 1
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="paperless"}
+    values: 0+0x28 stale 0 stale 0+0x7
+  - series: homelab_backup_v2_enabled{job="node",instance="host.docker.internal:9100",service="restic"}
+    values: 0+0x28 stale 0 stale 0+0x7
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x28 stale 1 stale 1 stale 1+0x2 33240 1 1
+  - series: homelab_backup_v2_capture_timestamp_seconds{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="vaultwarden",operation="backup"}
+    values: 6+0x28 stale 6 stale 6+0x4 2 6 6
+  - series: homelab_backup_v2_attempt_state{job="node",instance="host.docker.internal:9100",service="immich",operation="backup"}
+    values: 6+0x28 stale 6 stale 6+0x7
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: -1+0x28 stale -1 stale -1+0x7
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_destination_state{job="node",instance="host.docker.internal:9100",service="vaultwarden"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_status_valid{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_recovery_known{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_service_recovery_failed{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: -1+0x28 stale -1 stale -1+0x7
+  - series: homelab_backup_v2_recovery_presence_state{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  - series: homelab_backup_v2_destination_state{job="node",instance="host.docker.internal:9100",service="immich"}
+    values: 1+0x28 stale 1 stale 1+0x7
+  promql_expr_test:
+  # Baseline
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      or homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+    eval_time: 7h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+      value: 0
+  # Exporter unavailable
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      or homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+    eval_time: 7h15m
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+      value: 0
+  # Exporter restored with the same failing observations
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+    eval_time: 7h30m
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 0
+  # Exporter up and collector feed gone
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      or homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+      or homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+    eval_time: 7h45m
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="target_unavailable",severity="critical"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+      value: 0
+  # Feed restored with the same failing observations
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+    eval_time: 8h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+      value: 0
+  # Only the Vaultwarden capture timestamp is absent
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+      or homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="immich"}
+    eval_time: 8h15m
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="immich"}
+      value: 0
+  # Complete feed restored with the original Vaultwarden capture
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="immich"}
+    eval_time: 8h30m
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="immich"}
+      value: 0
+  # Repeated last-known samples before heartbeat expiry
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="collector_stale_or_invalid",severity="warning"}
+    eval_time: 8h45m
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_stale_or_invalid",severity="warning"}
+      value: 0
+  # Collector heartbeat reaches 30 minutes and samples remain readable
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="collector_stale_or_invalid",severity="warning"}
+      or homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+    eval_time: 9h
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_stale_or_invalid",severity="warning"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_missing",severity="critical"}
+      value: 0
+  # New validated Vaultwarden capture and successful attempt
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="collector_stale_or_invalid",severity="warning"}
+      or homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+    eval_time: 9h15m
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="collector_stale_or_invalid",severity="warning"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+      value: 0
+  # Explicit disablement gates otherwise firing Vaultwarden inputs
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+    eval_time: 9h30m
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 0
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+      value: 0
+  # Re-enabling makes the current Vaultwarden evidence actionable
+  - expr: >-
+      homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      or homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service=~"vaultwarden|immich"}
+      or homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+    eval_time: 9h45m
+    exp_samples:
+    - labels: homelab_backup_v2_candidate_signal{condition="recovery_age",severity="critical",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="vaultwarden"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="interrupted_or_abandoned",severity="warning",service="immich"}
+      value: 1
+    - labels: homelab_backup_v2_candidate_signal{condition="workload_telemetry_lost",severity="critical",service="vaultwarden"}
+      value: 0
 - name: completely missing collector on reachable target
   interval: 1h
   input_series:

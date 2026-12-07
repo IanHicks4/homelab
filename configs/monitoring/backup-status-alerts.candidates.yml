@@ -7,6 +7,34 @@ reduce: last
 threshold_above: 0.5
 no_data: route_as_telemetry_incident
 error: route_as_datasource_incident
+notifications:
+  send_resolved: true
+  template_file: backup-status-notifications.candidate.tmpl
+  title_template: homelab.backup.title
+  message_template: homelab.backup.message
+  # Scope these routes to the reviewed backup rules before applying first-match precedence.
+  # Match generated alerts by the exact originating rulename from alerts below as well as alertname.
+  # Each matching route stops sibling evaluation. Receivers are logical roles.
+  routes:
+    - match: {alertname: DatasourceError}
+      receiver: backup_monitoring
+      group_by: [alertname, datasource_uid]
+      incident_severity: critical
+    - match: {alertname: DatasourceNoData}
+      receiver: backup_monitoring
+      group_by: [alertname, datasource_uid]
+      incident_severity: critical
+    - match:
+        condition: [target_unavailable, collector_missing, collector_stale_or_invalid, textfile_scrape_error, ssd_series_missing]
+      receiver: backup_monitoring
+      group_by: [condition, severity]
+    - match:
+        condition: [workload_telemetry_lost, restic_maintenance_telemetry_lost]
+      receiver: backup_monitoring
+      group_by: [condition, severity, service]
+    - match: remaining_backup_alerts
+      receiver: backup_workloads
+      group_by: [condition, severity, service]
 alerts:
   - name: Backup capture approaching freshness limit
     condition: recovery_age

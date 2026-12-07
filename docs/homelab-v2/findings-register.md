@@ -54,7 +54,7 @@ These findings extend the existing items. The table records follow-up from the [
 
 | ID | Finding and follow-up |
 |---|---|
-| MON-F01 | Open before production alert adoption. Exporter and collector feed loss resolved existing workload alerts 52–55 seconds and 119–122 seconds before their respective critical telemetry-loss notifications. Workload conditions returned with telemetry. Stale, readable samples preserved incidents. Review wording, pending-period alignment, keep-firing tradeoffs and datasource or telemetry incident routing separately. One observed datasource error inherited workload annotations. Fan-out remains a potential concern. [Phase 1.4h evidence](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss) |
+| MON-F01 | Open before production alert adoption. Exporter and collector feed loss resolved existing workload alerts 52–55 seconds and 119–122 seconds before their respective critical telemetry-loss notifications. Workload conditions returned with telemetry. Stale, readable samples preserved incidents. One datasource error inherited workload annotations. Phase 1.4i.1 proposes explicit resolution wording and separate monitoring routes. Workload alerts can still stop firing during sustained telemetry loss. Assess fan-out and measured delivery times in isolation. A mitigated classification requires runtime evidence and explicit owner acceptance of the residual risk. [Phase 1.4h evidence](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss) · [Validation plan](backup-deployment-lab-validation.md#phase-14i1-notification-semantics-validation) |
 
 ## Evidence and traceability
 
