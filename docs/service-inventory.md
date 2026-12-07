@@ -671,7 +671,7 @@ Monitoring/logging relevance:
 
 - Prometheus scrapes `host.docker.internal:9100`, `cadvisor:8080`, and `192.168.1.53:9100`.
 - node-exporter enables `--collector.textfile.directory=/host/var/lib/node_exporter/textfile_collector`, matching the audited live container and the backup-freshness model in `docs/alerting.md`.
-- The metric producer and scheduler that write the host-side textfile are not represented in this repository and need verification.
+- The operational legacy textfile producer and scheduler need production verification. The repository candidate uses a separate metric file and its own deployment artifacts. Phase 1.4h verified its isolated exporter, Prometheus and Grafana path to a local webhook. The restricted lab exporter design requires separate review for production. [Monitoring validation](homelab-v2/backup-monitoring-runtime-validation.md)
 
 Security notes:
 

@@ -2,7 +2,7 @@
 
 Use this checklist during Phase 1.4 and individual rollout approvals. The repository suites use synthetic fixtures. Lab systemd activation, Docker, network shares and restore exercises require a separately authorized isolated VM.
 
-The operator completed the isolated Local Restic, CIFS, Vaultwarden, Paperless and Immich core exercises. All nine repository suites passed on the validation VM, including genuine Restic and Promtool coverage. LAB-020 remains deferred despite successful subsequent runs. Use this checklist for reproductions and newly approved exercises. [Observed runtime results and remaining gates](backup-runtime-validation.md)
+The operator completed the isolated Local Restic, CIFS, Vaultwarden, Paperless and Immich core exercises. All nine repository suites passed on the validation VM, including genuine Restic and Promtool coverage. Phase 1.4h accepted regular scheduled Local Restic execution and verified the isolated monitoring path to a local webhook. LAB-020 remains deferred despite successful subsequent runs. Use this checklist for reproductions and newly approved exercises. [Observed runtime results and remaining gates](backup-runtime-validation.md)
 
 ## Prerequisites
 
@@ -112,6 +112,12 @@ On release `a6c85d274ab780478b01b46ddd6b812ecdbe395a`, the first supervised Immi
 The PostgreSQL 14.19 client received both queries in one `--command` argument and printed the final result only. The former mock printed both results and masked the failure. PR #65 split the arguments and added regression coverage for complete metadata and fail-closed handling. The operator subsequently verified the prior and corrected output against genuine PostgreSQL. The corrected query returned `140019` and all eight extensions, and both backups passed publication and independent metadata readback. **Resolved for the tested runtime behavior.** [PostgreSQL 14 psql](https://www.postgresql.org/docs/14/app-psql.html) · [Immich runtime evidence](backup-runtime-validation.md#immich)
 
 Phase 1.4g also verified an exact historical restore, cold CIFS outage handling and cooperative cancellation during SQL export. The scheduled retry path, other interruption phases, production persistence and full-library recovery remain open. Keep candidate timers inactive for reproductions and select the exact historical point from private evidence. [Restore procedure](../../runbooks/restore-immich.md) · [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
+
+## Phase 1.4h monitoring and scheduler validation
+
+The existing lab timer selected a single eligible noon UTC Local Restic backup, registered recovery automatically and skipped duplicate dispatch on later eligibility ticks. This accepts the regular backup path. Scheduled maintenance, retry during destination outage and genuine Restic cancellation remain open. [Timer evidence](backup-monitoring-runtime-validation.md#scheduled-local-restic-backup)
+
+The operator verified both live exporter collectors, Prometheus scraping and evaluation, and Grafana firing and resolved delivery across MON-01 through MON-08. Before production alert adoption, review MON-F01, exercise separate No Data and invalid-evidence scenarios, check policy, templates and selectors, and verify actual external Discord firing and resolved delivery. Datasource-error fan-out and independent monitoring during host loss remain untested. [Monitoring evidence](backup-monitoring-runtime-validation.md) · [MON-F01](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss)
 
 ## Authorized VM exercise
 
