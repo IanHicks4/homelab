@@ -1,0 +1,54 @@
+{{ define "homelab.backup.title" }}Backup alert notifications{{ end }}
+
+{{ define "homelab.backup.message" -}}
+{{ $monitoringFiring := false -}}
+{{ $monitoringResolved := false -}}
+{{ $workloadFiring := false -}}
+{{ $workloadResolved := false -}}
+{{ $missingSeries := false -}}
+{{ range .Alerts -}}
+{{ $name := index .Labels "alertname" -}}
+{{ $condition := index .Labels "condition" -}}
+{{ $severity := index .Labels "severity" -}}
+{{ $service := index .Labels "service" -}}
+{{ $generated := eq $name "DatasourceError" "DatasourceNoData" -}}
+{{ $monitoring := or $generated (eq $condition "target_unavailable" "collector_missing" "collector_stale_or_invalid" "textfile_scrape_error" "ssd_series_missing" "workload_telemetry_lost" "restic_maintenance_telemetry_lost") -}}
+{{ $resolved := eq .Status "resolved" -}}
+{{ if $generated -}}
+[{{ .Status }}] critical monitoring · {{ $name }} · datasource {{ index .Labels "datasource_uid" }} · originating rule {{ index .Labels "rulename" }}
+{{ else if $monitoring -}}
+[{{ .Status }}] {{ $severity }} monitoring · {{ $condition }}{{ with $service }} · {{ . }}{{ end }}
+{{ else -}}
+[{{ .Status }}] {{ $severity }} workload · {{ $condition }}{{ with $service }} · {{ . }}{{ end }}
+{{ end -}}
+{{ if and $resolved (eq (index .Annotations "grafana_state_reason") "MissingSeries") -}}
+Grafana reported MissingSeries for this instance.
+{{ $missingSeries = true -}}
+{{ end -}}
+{{ if and $monitoring $resolved -}}
+{{ $monitoringResolved = true -}}
+{{ else if $monitoring -}}
+{{ $monitoringFiring = true -}}
+{{ else if $resolved -}}
+{{ $workloadResolved = true -}}
+{{ else -}}
+{{ $workloadFiring = true -}}
+{{ end -}}
+{{ end -}}
+
+{{ if $workloadFiring -}}
+Firing workload alerts report a predicate that evaluated as firing. Check the latest evidence for the condition.
+{{ end -}}
+{{ if $workloadResolved -}}
+Resolved workload alerts are no longer firing. This alone cannot confirm backup or application recovery. Verify current telemetry and condition-specific evidence before closing the incident.
+{{ end -}}
+{{ if $monitoringFiring -}}
+Firing monitoring alerts report missing, stale or invalid evidence. Verify the affected coverage before assessing current workload health. Previously resolved workload alerts may still represent outstanding failures.
+{{ end -}}
+{{ if $monitoringResolved -}}
+Resolved monitoring alerts are no longer firing. Verify that monitoring coverage has returned and reassess affected workloads.
+{{ end -}}
+{{ if $missingSeries -}}
+MissingSeries indicates that Grafana lost the series supporting the marked instance.
+{{ end -}}
+{{ end }}
