@@ -37,8 +37,10 @@ if [[ $mode == wait || $mode == hold ]]; then
 fi
 if [[ $mode == empty ]]; then exit 0; fi
 if [[ $mode == orphan ]]; then
-    setsid /bin/bash -c 'touch "$1/descendant-ready"; while [[ ! -e $1/release-descendant ]]; do sleep 0.05; done' \
-        bash "$dir" </dev/null >/dev/null 2>&1 &
+    setsid /bin/bash -c '
+        touch "$1/descendant-ready"
+        while [[ -d $1 && ! -e $1/release-descendant ]]; do sleep 0.05; done
+    ' bash "$dir" </dev/null >/dev/null 2>&1 &
     exit 0
 fi
 case ${1-} in
@@ -434,19 +436,32 @@ class Deployment(unittest.TestCase):
     def test_adopted_descendant_blocks_lock_release_after_child_exit(self):
         self.configure()
         (self.source / "mode").write_text("orphan")
-        child = subprocess.Popen(self.command(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        ready = self.source / "descendant-ready"
+        release_descendant = self.source / "release-descendant"
+        stderr_path = self.root / "launcher.stderr"
+        diagnostic = b"backup_launcher job=restic event=waiting_for_descendants\n"
+        with stderr_path.open("wb") as stderr:
+            child = subprocess.Popen(self.command(), stdout=subprocess.PIPE, stderr=stderr)
         try:
-            self.wait_file(self.source / "descendant-ready")
+            # The diagnostic proves the launcher observed a live descendant after reaping its direct child.
+            for _ in range(100):
+                err = stderr_path.read_bytes()
+                if ready.exists() and diagnostic in err:
+                    break
+                time.sleep(0.02)
+            else:
+                self.fail(f"fixture did not reach descendant supervision boundary: {err!r}")
             self.assertEqual(self.run_job().returncode, 73)
-            (self.source / "release-descendant").touch()
-            _, err = child.communicate(timeout=12)
+            release_descendant.touch()
+            child.communicate(timeout=12)
+            err = stderr_path.read_bytes()
             self.assertEqual(child.returncode, 0, err)
             self.assertIn(b"waiting_for_descendants", err)
             with release.lock(self.locks, "restic.invocation.lock", exclusive=True):
                 pass
         finally:
+            release_descendant.touch()
             if child.poll() is None:
-                (self.source / "release-descendant").touch()
                 child.communicate(timeout=12)
 
     def test_interrupted_finalization_is_resumed_without_another_backup(self):
