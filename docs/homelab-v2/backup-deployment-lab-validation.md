@@ -54,7 +54,7 @@ The operator confirmed that release `0f4be3bc6b43cd18b9aa4bae8d31812b0ebe18a8` c
 
 The script saves its original stderr on FD 3 and suppresses ordinary stderr. `backup_log` writes explicitly to stderr, so the former stdout redirection discarded the event. The correction sends the validation, lock contention and lock failure events to FD 3 with `2>&3`. Raw Restic diagnostics remain suppressed. The regression tests check the exact stderr line and recovery ID, empty stdout, lock exit codes and diagnostic redaction. The event-delivery test runs the actual backup script with a mocked Restic backend, real ext4 mount checks, the real launcher event parser and the real status writer. It skips if a whole ext4 scratch mount is unavailable. When Restic 0.16.4 is present, the disposable real repository suite also verifies each backup's event and performs its existing restore checks.
 
-**Passed for the corrective runtime.** The operator verified genuine publication, exact registration and two historical exact-ID restores. Scheduled enabled execution remains unverified. For a rerun, use the supervised manual local Restic service with disposable inputs, candidate timers disabled and Restic 0.16.4. Check the finalized attempt's exact recovery ID and snapshot ID, the collector's capture timestamp against `snapshot.json`, and representative file contents from an exact-ID restore. Preserve previously unregistered sets for separately approved exact-ID reconciliation. [Local Restic results](backup-runtime-validation.md#local-restic) · [Backup status engineering](backup-status-engineering.md)
+**Passed for the corrective runtime.** The operator verified genuine publication, exact registration and two historical exact-ID restores. Phase 1.4h later verified regular timer dispatch. For a rerun, use the supervised manual local Restic service with disposable inputs, candidate timers disabled and Restic 0.16.4. Check the finalized attempt's exact recovery ID and snapshot ID, the collector's capture timestamp against `snapshot.json`, and representative file contents from an exact-ID restore. Preserve previously unregistered sets for separately approved exact-ID reconciliation. [Local Restic results](backup-runtime-validation.md#local-restic) · [Backup status engineering](backup-status-engineering.md)
 
 ### LAB-014 and LAB-015 — Stacked CIFS automounts
 
@@ -62,7 +62,7 @@ The operator reproduced exit 75 on release `bf7611e73749c3866c9ed2f72c6a8f61fc15
 
 Run `bash tests/backups/test-backup-common.sh` to exercise real `findmnt` against synthetic stacked mountinfo, including a tmpfs cover over the expected CIFS row and a case where the retained row has the wrong mount ID. The test directory is local and `mountpoint` is mocked for these synthetic targets. The same suite tests a real ordinary directory and uses mocks for standalone CIFS, autofs-only, wrong source, lookup ambiguity, stalls and source error classification. Live stacked kernel mounts and remote writes require the approved lab exercise below.
 
-**Closed for the tested runtime behavior.** The operator verified cold and warm access, wrong-source and wrong-filesystem rejection, private-namespace overmount rejection, genuine remote publication, offline rejection and preservation of earlier sets. The operator also verified safe rejection and cleanup when the destination was replaced after staging. Stalled or disconnected writes during active transfer remain untested. [CIFS results](backup-runtime-validation.md#cifs-and-automount)
+**Closed for the tested runtime behavior.** The operator verified cold and warm access, wrong-source and wrong-filesystem rejection, private-namespace overmount rejection, genuine remote publication, offline rejection and preservation of earlier sets. The operator also verified safe rejection and cleanup when the destination was replaced after staging. A later Vaultwarden exercise covered interruption during an active CIFS transfer. [CIFS results](backup-runtime-validation.md#cifs-and-automount)
 
 For a separately approved rerun, stage the exact reviewed release in the isolated VM. Keep candidate timers disabled. Use a disposable CIFS share and synthetic application data. Record the recovery IDs and manifest verification results for the completed sets already present on that share.
 
@@ -90,7 +90,7 @@ For a separately approved rerun, stage the exact reviewed release in the isolate
 
 ### Vaultwarden isolated functional validation
 
-The operator verified supervised backup, CIFS publication and durable registration, a timed historical restore, preflight outage handling, cooperative cancellation during Docker shutdown and the resulting collector output. The valid outage test stopped Samba on the separate target VM. The earlier attempt on the client VM created a backup and supplied no outage evidence. [Vaultwarden results](backup-runtime-validation.md#vaultwarden) · [Restore runbook](../../runbooks/restore-vaultwarden.md)
+The operator verified supervised backup, CIFS publication and durable registration, a timed historical restore, preflight outage handling, cooperative cancellation during Docker shutdown and the resulting collector output. The valid outage test stopped Samba on the separate target VM. The earlier attempt on the client VM created a backup and supplied no outage evidence. Later isolated exercises verified interruption during an active CIFS transfer and a regular timer dispatch that registered and completed an automatic retry. [Vaultwarden results](backup-runtime-validation.md#vaultwarden) · [Restore runbook](../../runbooks/restore-vaultwarden.md)
 
 ### LAB-016 through LAB-021 — Paperless runtime validation
 
@@ -116,7 +116,7 @@ Phase 1.4g also verified an exact historical restore, cold CIFS outage handling 
 
 ## Phase 1.4h monitoring and scheduler validation
 
-The existing lab timer selected a single eligible noon UTC Local Restic backup, registered recovery automatically and skipped duplicate dispatch on later eligibility ticks. This accepts the regular backup path. Scheduled maintenance, retry during destination outage and genuine Restic cancellation remain open. [Timer evidence](backup-monitoring-runtime-validation.md#scheduled-local-restic-backup)
+The existing lab timer selected a single eligible noon UTC Local Restic backup, registered recovery automatically and skipped duplicate dispatch on later eligibility ticks. This accepts the regular backup path. [Timer evidence](backup-monitoring-runtime-validation.md#scheduled-local-restic-backup) · [Subsequent runtime evidence and open gates](backup-runtime-validation.md)
 
 The operator verified both live exporter collectors, Prometheus scraping and evaluation, and Grafana firing and resolved delivery across MON-01 through MON-08. This is the baseline evidence for the later notification candidate. [Monitoring evidence](backup-monitoring-runtime-validation.md) · [MON-F01](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss)
 

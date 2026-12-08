@@ -50,10 +50,11 @@ These findings extend the existing items. The table records follow-up from the [
 | REC-06a | The one-hour recovery objective remains unproven. Approve scenario-specific objectives and measure timed recovery with intact data and after storage loss. |
 | DOC-01a | Record sanitized ownership, scheduling and success criteria for operationally managed Restic and freshness collection. Reconcile critical runbooks with verified artifacts and restore-test outcomes. |
 
-## Phase 1.4 monitoring finding
+## Phase 1.4 runtime and monitoring findings
 
 | ID | Finding and follow-up |
 |---|---|
+| LAB-020 | **Open.** A descendant supervision diagnostic assertion failed once. Subsequent suites passed. Diagnose the unconfirmed test reliability issue before production acceptance. [Paperless lab findings](backup-runtime-validation.md#paperless) |
 | MON-F01 | **Mitigated with accepted residual risk.** Phase 1.4i.2 verified separate monitoring delivery and wording that identified workload recovery as unconfirmed during exporter and feed loss. Both incidents met their notification targets. The owner accepted that workload alerts can still stop firing during sustained telemetry loss. Production approval and deferred monitoring checks remain open. [Original finding](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss) · [Focused validation](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation) |
 
 ## Evidence and traceability
