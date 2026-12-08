@@ -54,7 +54,7 @@ These findings extend the existing items. The table records follow-up from the [
 
 | ID | Finding and follow-up |
 |---|---|
-| LAB-020 | **Open.** A descendant supervision diagnostic assertion failed once. Subsequent suites passed. Diagnose the unconfirmed test reliability issue before production acceptance. [Paperless lab findings](backup-runtime-validation.md#paperless) |
+| LAB-020 | **Test synchronization corrected and verified locally.** A controlled run reproduced the missing diagnostic with contention protection intact. The corrected test waits for the diagnostic before probing contention. It passed 20/20 and the full deployment suite passed 14/14. The original lab failure's exact ordering remains unverified. [Controlled reproduction and validation](backup-runtime-validation.md#lab-020-test-synchronization) |
 | MON-F01 | **Mitigated with accepted residual risk.** Phase 1.4i.2 verified separate monitoring delivery and wording that identified workload recovery as unconfirmed during exporter and feed loss. Both incidents met their notification targets. The owner accepted that workload alerts can still stop firing during sustained telemetry loss. Production approval and deferred monitoring checks remain open. [Original finding](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss) · [Focused validation](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation) |
 
 ## Evidence and traceability
