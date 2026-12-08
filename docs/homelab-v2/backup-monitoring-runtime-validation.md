@@ -1,6 +1,6 @@
-# Phase 1.4h monitoring and scheduler runtime validation
+# Phase 1.4 monitoring and scheduler runtime validation
 
-The operator ran these exercises on the isolated backup-validation VM without production or internet access. The deployed backup runtime remained `6655f6a1b6ad6a78181d0a4e8095bbf522128249` after the documentation-only merge of PR #66. The monitoring configuration and notification receiver were lab implementations. Production acceptance and Phases 1.4 and 1 remain open.
+The operator ran these exercises on the isolated backup-validation VM. The Phase 1.4h lab had no production or internet access and retained backup runtime `6655f6a1b6ad6a78181d0a4e8095bbf522128249` after the documentation-only merge of PR #66. The monitoring configuration and notification receiver were lab implementations. Production acceptance and Phases 1.4 and 1 remain open.
 
 ## Scheduled Local Restic backup
 
@@ -51,7 +51,7 @@ The operator paused collection while leaving the metric file readable with its S
 
 The operator stopped Prometheus while Grafana stayed running. One genuine Grafana `DatasourceError` firing identified the correct datasource and originating rule. The resolved notification matched its fingerprint after Prometheus recovered. Both delivery intervals were approximately 11.91 seconds. The resolved event contained `grafana_state_reason: MissingSeries`. Both scrape targets and all 38 rules recovered, and the original five conditions were visible again.
 
-The error notification inherited workload-specific annotations. Review production templates and routing so operators can tell a datasource failure from an application recovery failure. Notification fan-out remains a potential concern. The short outage did not establish fan-out behavior, all error pending periods or independent No Data behavior.
+The error notification inherited workload-specific annotations. This short outage left sustained fan-out, all error pending periods and independent No Data behavior unverified. The later candidate exercise tested grouped delivery and monitoring-specific wording. [Phase 1.4i.2 results](#phase-14i2-focused-notification-validation)
 
 ### MON-06 — Immich interruption predicate resolved
 
@@ -71,4 +71,22 @@ MON-02 and MON-03 reproducibly resolved existing workload alerts when supporting
 
 MON-04 preserved the incidents with stale, readable telemetry. In MON-06, MON-07 and MON-08 healthy telemetry and verified improvement supported actual predicate resolution. A workload resolution during feed loss is an alert-state transition. Use independent backup or recovery evidence to determine whether the workload improved.
 
-MON-F01 is an operational alert-semantics concern that requires review before production adoption. Options for a separate review include explicit notification wording, aligning telemetry-loss pending periods with workload resolution timing, evaluating Grafana keep-firing behavior and its tradeoffs, and dedicated datasource and telemetry incident routing. [Alerting guide](../alerting.md#isolated-monitoring-validation) · [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
+**Mitigated with accepted residual risk.** The owner accepted that workload alerts can stop firing during sustained telemetry loss. PR #68's separate monitoring route and explicit resolution wording address how operators interpret that transition. The underlying alert-state behavior remains. [Focused validation](#phase-14i2-focused-notification-validation) · [Alerting guide](../alerting.md#isolated-monitoring-validation)
+
+## Phase 1.4i.2 focused notification validation
+
+After PR #68 merged, the operator provisioned the candidate templates and scoped routes in Grafana 13.2.2. All 23 existing Grafana alert definitions and 38 Prometheus recording rules stayed unchanged. Four existing workload alerts reached the workload route with the candidate rendering.
+
+| Isolated fault | Approximate time to first critical notification | Target | Result |
+|---|---:|---:|---|
+| Exporter loss | 112 s | 180 s | Met |
+| Collector-feed loss | 160 s | 240 s | Met |
+| Sustained Prometheus outage (`DatasourceError`) | 15 s | 300 s | Met |
+
+During exporter and feed loss, workload resolutions explicitly said recovery was unconfirmed. Both critical monitoring incidents resolved after telemetry returned, and all four original workload conditions returned. Workload `MissingSeries` resolutions also rendered correctly.
+
+The sustained outage produced four grouped `DatasourceError` notifications with up to 13 originating rules in a notification. The messages used monitoring-specific wording and retained the originating rule names. The operator observed `DatasourceNoData` firing and resolved notifications during Prometheus recovery. Explicit `DatasourceError` resolved delivery under the candidate remains unverified. MON-05 retains the earlier baseline evidence for that transition.
+
+The operator kept the evidence locally under `~/monitoring-evidence/phase-1.4i.2/`, restored the original Grafana provisioning, and removed the temporary candidate resources. The operator reported no cleanup command errors. The provisioning comparison showed no drift. All three monitoring containers were running, both scrape targets returned `1`, the collector timer was active, and Grafana reported database health OK.
+
+Focused isolated validation is complete. The independent No Data exercise, controlled partial-series disappearance, invalid recovery artifact exercise, genuine workload recovery under the candidate template, and explicit `DatasourceError` resolved delivery remain deferred or unverified. MON-06 and MON-07 retain the earlier genuine workload recovery evidence. Production selectors, policy and external Discord delivery, and independent monitoring during primary-host loss remain open. [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
