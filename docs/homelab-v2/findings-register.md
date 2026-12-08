@@ -50,11 +50,11 @@ These findings extend the existing items. The table records follow-up from the [
 | REC-06a | The one-hour recovery objective remains unproven. Approve scenario-specific objectives and measure timed recovery with intact data and after storage loss. |
 | DOC-01a | Record sanitized ownership, scheduling and success criteria for operationally managed Restic and freshness collection. Reconcile critical runbooks with verified artifacts and restore-test outcomes. |
 
-## Phase 1.4h monitoring finding
+## Phase 1.4 monitoring finding
 
 | ID | Finding and follow-up |
 |---|---|
-| MON-F01 | Open before production alert adoption. Exporter and collector feed loss resolved existing workload alerts 52–55 seconds and 119–122 seconds before their respective critical telemetry-loss notifications. Workload conditions returned with telemetry. Stale, readable samples preserved incidents. One datasource error inherited workload annotations. Phase 1.4i.1 proposes explicit resolution wording and separate monitoring routes. Workload alerts can still stop firing during sustained telemetry loss. Assess fan-out and measured delivery times in isolation. A mitigated classification requires runtime evidence and explicit owner acceptance of the residual risk. [Phase 1.4h evidence](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss) · [Validation plan](backup-deployment-lab-validation.md#phase-14i1-notification-semantics-validation) |
+| MON-F01 | **Mitigated with accepted residual risk.** Phase 1.4i.2 verified separate monitoring delivery and wording that identified workload recovery as unconfirmed during exporter and feed loss. Both incidents met their notification targets. The owner accepted that workload alerts can still stop firing during sustained telemetry loss. Production approval and deferred monitoring checks remain open. [Original finding](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss) · [Focused validation](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation) |
 
 ## Evidence and traceability
 

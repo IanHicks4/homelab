@@ -15,7 +15,8 @@ Record test date, scope, result, measured timing when available, evidence locati
 - [x] Regular systemd dispatch of a Local Restic backup, exact recovery registration and no duplicate dispatch verified in the observed isolated window. [Scheduler evidence](backup-monitoring-runtime-validation.md#scheduled-local-restic-backup)
 - [ ] Scheduled maintenance and destination-outage retry behavior verified with workloads under runtime supervision.
 - [x] Live isolated exporter scraping, recording-rule evaluation, Grafana backup alert evaluation and local webhook firing and resolved delivery verified for MON-01 through MON-08. [Monitoring evidence](backup-monitoring-runtime-validation.md#notification-exercises)
-- [ ] Backup alerts and restore runbooks cover stale, missing and failed points. Review MON-F01 and verify separate No Data and invalid-evidence behavior, production selectors, policy and templates, and external Discord firing and resolved delivery.
+- [x] Focused isolated validation of PR #68 wording, routing and critical telemetry delivery completed. The owner accepted the remaining MON-F01 risk that workload alerts can stop firing during sustained telemetry loss. [Phase 1.4i.2 evidence](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation)
+- [ ] Backup alerts and restore runbooks cover stale, missing and failed points. Deferred or unverified candidate cases include independent No Data, controlled partial-series disappearance, invalid recovery artifacts, genuine workload recovery with revised wording and explicit `DatasourceError` resolved delivery. Verify production selectors, policy, templates and external Discord firing and resolved delivery. Demonstrate independent monitoring during primary-host loss.
 - [ ] RPO and RTO agreed per failure scenario; one-hour target tested where applicable; unmet objective documented rather than claimed.
 
 ## Network and DNS

@@ -27,7 +27,7 @@ The first implementation milestone is recovery readiness. No production configur
 | [Backup deployment and scheduling](backup-deployment-engineering.md) | Versioned release, scheduler, monitoring integration and rollback |
 | [Consolidated lab validation](backup-deployment-lab-validation.md) | Disposable validation and individually approved rollout gates |
 | [Phase 1.4 runtime validation](backup-runtime-validation.md) | Operator-confirmed Local Restic, CIFS, Vaultwarden, Paperless and Immich results |
-| [Phase 1.4h monitoring and scheduler validation](backup-monitoring-runtime-validation.md) | Regular Local Restic dispatch, isolated alert delivery and MON-F01 |
+| [Phase 1.4 monitoring and scheduler validation](backup-monitoring-runtime-validation.md) | Regular Local Restic dispatch, isolated alert delivery and focused MON-F01 mitigation |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
@@ -41,4 +41,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49, followed by the reconciliation audit, recovery policy and Phase 1.3 backup engineering in PRs #50–#58. Phase 1.4 verified core isolated backup and recovery across all four workloads. Phase 1.4h accepted regular Local Restic scheduling and verified the isolated monitoring path to a local webhook. Phase 1.4 and Phase 1 remain open for the remaining gates, including MON-F01 and production alert delivery. [Runtime evidence](backup-runtime-validation.md) · [Migration roadmap](migration-roadmap.md)
+The architecture baseline merged in PR #49, followed by the reconciliation audit, recovery policy and Phase 1.3 backup engineering in PRs #50–#58. Phase 1.4 verified core isolated backup and recovery across all four workloads. Phase 1.4h accepted regular Local Restic scheduling and verified isolated alert delivery to a local webhook. Phase 1.4i.2 completed focused notification validation and recorded MON-F01 as mitigated with accepted residual risk. Phase 1.4, Phase 1 and production acceptance remain open. [Runtime evidence](backup-runtime-validation.md) · [Migration roadmap](migration-roadmap.md)
