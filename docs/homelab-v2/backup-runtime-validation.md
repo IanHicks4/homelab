@@ -1,6 +1,6 @@
 # Phase 1.4 backup runtime validation
 
-The operator supplied these results from the isolated Ubuntu 24.04 backup-validation VM and a separate Samba target VM. The Local Restic, CIFS and Vaultwarden record used reviewed release `e309892913cf0430788ce7c329d188e45fc15228`. The Paperless and Immich sections identify their later releases. The exercises used synthetic data and isolated access. Production migration and cutover remain unauthorized.
+The results come from the isolated Ubuntu 24.04 backup-validation VM and a separate Samba target VM. The initial Local Restic, CIFS and Vaultwarden exercises used reviewed release `e309892913cf0430788ce7c329d188e45fc15228`. The later exercises identify their deployed releases. The exercises used synthetic data and isolated access. Production migration and cutover remain unauthorized.
 
 ## Local Restic
 
@@ -12,7 +12,17 @@ LAB-010 and LAB-011 passed corrective runtime validation after PR #60. The actua
 | Full stored-data check | Passed in approximately 2.134 seconds |
 | Retention dry runs | Approximately 3.542 seconds. Both policies reported two retained snapshots and zero removals |
 
-No snapshots were pruned or deleted. The operator exercised the real systemd deployment, invocation locking and repository lock contention. Repository contention preserved prior recovery evidence. Cooperative and forced cancellation and the outer systemd containment were exercised with a dedicated launcher fixture. Phase 1.4h subsequently accepted the regular timer-driven backup in isolation. Genuine Restic cancellation and scheduled maintenance remain unverified. [Scheduled backup evidence](backup-monitoring-runtime-validation.md#scheduled-local-restic-backup)
+No snapshots were pruned or deleted. The operator exercised the real systemd deployment, invocation locking and repository lock contention. Repository contention preserved prior recovery evidence. Cooperative and forced cancellation and the outer systemd containment were exercised with a dedicated launcher fixture. Phase 1.4h subsequently accepted the regular timer-driven backup in isolation. [Scheduled backup evidence](backup-monitoring-runtime-validation.md#scheduled-local-restic-backup)
+
+### Genuine Restic cancellation
+
+On December 8, 2026, at approximately 00:39:32–00:39:33 UTC, the operator observed the genuine Restic process (PID 941053) under release `6655f6a1b6ad6a78181d0a4e8095bbf522128249`. The launcher recorded `cancellation_started` and `interrupted`. The workload exited **143** with termination `cancelled`. The prior recovery record stayed intact and scheduler pending state was null. The first attempt completed before cancellation could be triggered and was inconclusive for this exercise.
+
+### Scheduled Restic retention dry run
+
+On December 8, 2026, the live `homelab-backup@restic-retention.timer` was active, with retention scheduling enabled in the protected workload configuration. The systemd timer checks every five minutes and is disabled at boot. The deployed launcher selects the regular retention window on Tuesdays at 15:00 UTC with a 15-minute eligibility period. The deployed retention path runs `forget --dry-run` for both policy candidates and checks their counts against the snapshot inventory.
+
+The December 8 window was still ahead at the end of the Vaultwarden exercise. Its scheduler had no selected or pending invocation, and durable retention evidence still described an earlier attempt. The timer was left armed for genuine dispatch. Collect the timer journal, linked attempt and maintenance results, and verify snapshot preservation after the window.
 
 ## CIFS and automount
 
@@ -28,7 +38,11 @@ PR #61 corrected LAB-014 and LAB-015. All nine repository regression suites pass
 | Unavailable Samba endpoint | Exit 75 in under one second. The previously completed point verified after destination recovery |
 | Destination replaced after staging | Publication rejected with exit 64. The replacement filesystem received no publication. Invocation-owned staging was cleaned safely and the prior point was preserved |
 
-LAB-014 and LAB-015 are closed for these tested behaviors. Stalled or disconnected CIFS writes during active transfer remain untested.
+LAB-014 and LAB-015 are closed for these tested behaviors.
+
+### Active CIFS transfer interruption
+
+On December 8, 2026, at 00:45:52 UTC, the operator observed an active Vaultwarden remote transfer under release `6655f6a1b6ad6a78181d0a4e8095bbf522128249`. The operator blocked SMB for 60 seconds, then removed the temporary firewall rule. The backup exited **74** after 59 seconds with durable outcome `failed` and no automatic retry. The prior recovery record stayed intact. Its manifest, archive and capture metadata checksums verified, Vaultwarden was healthy, and the operator removed the synthetic source fixture. Temporary CIFS writeback errors cleared and subsequent checks found no blocked processes. The precise kernel-level cause remains unverified.
 
 ## Vaultwarden
 
@@ -59,6 +73,16 @@ The operator sent SIGTERM to the installed launcher when Docker emitted the shut
 | ~400 ms | Launcher exited |
 
 Cancellation began before container shutdown completed. The original container recovered in approximately 137 ms from stop to start and was running, healthy and HTTP-responsive. The durable outcome was `interrupted`, exit **143**, termination `cancelled`. There was no additional completed recovery set. Previous recovery and restore evidence remained intact, all three execution locks were released, scheduler pending state was null, and local staging contained only the stable lock file.
+
+### Scheduled Vaultwarden destination-outage retry
+
+On December 8, 2026, Codex exercised the armed Vaultwarden timer under release `6655f6a1b6ad6a78181d0a4e8095bbf522128249`. The `02:15 UTC` window was eligible, the automount was active with no CIFS filesystem mounted, and the previously registered manifest and both files verified on the target. The application was healthy and its `/alive` endpoint returned HTTP 200.
+
+Samba stopped on the isolated target at 02:14:37 UTC with a one-time target-side restart armed for 02:16:45 UTC. The launcher recorded `regular` at 02:15:07 UTC and `destination_unavailable` at 02:15:08 UTC. The durable attempt recorded exit **75**. The scheduler recorded a retry due at 02:45:08 UTC with no pending finalization. The failure preserved the previous recovery, restore and service-recovery records, the four existing recovery directories and the application's container start time. Samba was active again at 02:15:17 UTC. The restart failsafe was cleared and the prior artifacts and application health verified again.
+
+The 02:45 tick started at 02:45:06 UTC, two seconds before the retry became eligible, and preserved the registered due time. The 02:50 tick selected `retry` at 02:50:07 UTC. The attempt exited **0** at 02:50:08 UTC and registered the newly published recovery point against the same attempt ID. Durable scheduler state recorded one retry, with `due`, `pending` and `last_abandoned` all null.
+
+The retry mounted CIFS through the existing automount. Readback verified the completion markers, manifest digests, archives and capture metadata for the previous and new recovery points. All four prior directories remained present and the new point was the only addition. The restore and service-recovery assessments stayed intact. Vaultwarden was Docker-healthy and HTTP-responsive at 02:51:23 UTC after its backup restart. At 02:52 UTC Codex restored the operator's saved pre-exercise Vaultwarden configuration and stopped its temporary timer. Samba stayed active and the Restic retention timer remained armed. **The scheduled Vaultwarden outage and automatic retry passed in isolation.**
 
 ### Collector output
 
@@ -196,7 +220,7 @@ Phase 1.4h accepted regular scheduled Local Restic execution with automatic exac
 
 Core isolated functional validation is complete for Local Restic, Vaultwarden, Paperless and Immich. Phase 1.4, Phase 1 and production acceptance remain open.
 
-- Verify scheduled maintenance and destination-outage retries. Exercise genuine Local Restic cancellation and additional workload-specific cancellation phases, active CIFS transfer stalls and disconnects, actual forced termination and unresolved required application recovery. Investigate LAB-020 before production acceptance.
+- Verify scheduled Restic retention and other maintenance modes as applicable, and the Immich scheduled destination-outage retry. Exercise additional workload-specific cancellation and CIFS interruption scenarios, actual forced termination and unresolved required application recovery. Investigate LAB-020 before production acceptance.
 - Monitoring coverage still deferred or unverified includes independent Grafana No Data, controlled partial-series disappearance, invalid recovery artifacts, genuine workload recovery with the revised template, and explicit `DatasourceError` resolved delivery under the candidate. Verify production selectors, policy, templates and external Discord firing and resolved delivery. Demonstrate independent monitoring during primary-host loss. [Monitoring evidence and limits](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation)
 - Address the Immich online database-to-media consistency race through a reviewed decision. Verify production persistence, full-library recovery and representative capture and recovery performance.
 - Demonstrate independent credential and image recovery, independent encrypted offline or offsite protection, and production CIFS ACLs and archive confidentiality.

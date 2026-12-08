@@ -13,7 +13,7 @@ The existing timer dispatched one eligible regular backup on December 6, 2026 UT
 | 12:00:10 | Launcher event `success` |
 | 12:05, 12:10 and 12:15 | Eligibility checks with no duplicate dispatch |
 
-Durable scheduler state recorded the noon UTC window and selection within it. There was no pending finalization, retry or abandoned attempt. Durable backup status correlated the successful scheduled attempt with automatic recovery registration. **Regular timer-driven Local Restic backup is accepted in isolation.** Scheduled maintenance, destination-outage retry execution and genuine Restic cancellation remain separate gates.
+Durable scheduler state recorded the noon UTC window and selection within it. There was no pending finalization, retry or abandoned attempt. Durable backup status correlated the successful scheduled attempt with automatic recovery registration. **Regular timer-driven Local Restic backup is accepted in isolation.** Later exercises cover cancellation and additional scheduler behavior. [Backup runtime evidence](backup-runtime-validation.md)
 
 ## Monitoring pipeline
 

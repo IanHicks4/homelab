@@ -26,7 +26,7 @@ The workflow keeps `main` as the shared synchronization point, uses short-lived 
 
 ### Codex Junior Sysadmin
 
-- Performs scoped repository tasks in codex-lab.
+- Performs scoped repository tasks in codex-lab and executes approved isolated lab work.
 - Inspects relevant files before editing.
 - Changes only files allowed by the task.
 - Uses existing repository patterns and avoids unrelated refactors.
@@ -95,7 +95,7 @@ Before starting a task:
 git status --short
 git fetch origin
 git switch main
-git pull origin main
+git pull --ff-only origin main
 git switch -c codex/<task-name>
 ```
 
@@ -134,6 +134,21 @@ Within task scope, Codex may:
 - Use `git status`, `git diff`, `git log`, searches, formatters, and permitted tests.
 - Create short-lived `codex/<task-name>` branches.
 - Document repository evidence and facts explicitly provided by the human.
+
+## Isolated Backup Lab Execution
+
+When the owner authorizes a backup validation task, run routine commands directly from `codex-lab` (VM 130) through the existing restricted `backup-lab-access` SSH relay. Both aliases authenticate as `codex-runner` with passwordless `sudo`.
+
+| SSH alias | VMID | Address | Purpose |
+| --- | --- | --- | --- |
+| `backup-validation-01` | 150 | `10.50.10.10` | Application and backup runtime validation |
+| `backup-target-01` | 151 | `10.50.10.20` | Isolated Samba backup destination |
+
+Within the approved exercise, use SSH and `sudo` to inspect configuration, journals, timers and backup evidence, administer existing lab services and containers, and create and remove temporary synthetic fixtures. For an authorized destination outage, confirm the live eligibility window and baseline, arm a bounded target-side Samba restart that survives SSH disconnects, and restore Samba as soon as the failure is confirmed. Verify service health and clean up temporary changes.
+
+Keep production access under the existing approval rules. Leave P360, the hypervisor, relay, network namespace, Tailscale, isolation and authentication settings, and SSH identities untouched. Preserve validated recovery artifacts. Use the deployed implementation and genuine timer dispatch. Leave clocks, scheduler timestamps and durable status intact. Escalate material defects, unexpected data loss, boundary concerns and actions outside the approved scope to the owner.
+
+Record the deployed revision, UTC timestamps, trigger, outcome, relevant durable state, artifact integrity and cleanup or health checks as applicable. Attribute operator-supplied results. Keep sanitized runtime evidence outside Git and omit credentials, private keys, live status files, databases and archives from commits. Lab results support isolated validation only. The owner retains production acceptance and merge authority.
 
 ## What Codex May Not Do Without Explicit Approval
 
