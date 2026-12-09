@@ -1,6 +1,6 @@
 # Phase 1.4 backup runtime validation
 
-The results come from the isolated Ubuntu 24.04 backup-validation VM and a separate Samba target VM. The initial Local Restic, CIFS and Vaultwarden exercises used reviewed release `e309892913cf0430788ce7c329d188e45fc15228`. The later exercises identify their deployed releases. The exercises used synthetic data and isolated access. Production migration and cutover remain unauthorized.
+The results come from the isolated Ubuntu 24.04 backup-validation VM and a separate Samba target VM. The initial Local Restic, CIFS and Vaultwarden exercises used reviewed release `e309892913cf0430788ce7c329d188e45fc15228`. The later exercises identify their deployed releases. The exercises used synthetic data and isolated access. The owner reported the initial production deployment separately. [Production evidence](backup-production-validation.md)
 
 ## Local Restic
 
@@ -20,9 +20,9 @@ On December 8, 2026, at approximately 00:39:32–00:39:33 UTC, the operator obse
 
 ### Scheduled Restic retention dry run
 
-On December 8, 2026, the live `homelab-backup@restic-retention.timer` was active, with retention scheduling enabled in the protected workload configuration. The systemd timer checks every five minutes and is disabled at boot. The deployed launcher selects the regular retention window on Tuesdays at 15:00 UTC with a 15-minute eligibility period. The deployed retention path runs `forget --dry-run` for both policy candidates and checks their counts against the snapshot inventory.
+The regular retention invocation ran on December 8, 2026, at 15:00:07–15:00:11 UTC under release `6655f6a1b6ad6a78181d0a4e8095bbf522128249`. It exited 0 and registered both policy results. The policies (7 or 14 daily, 4 weekly and 6 monthly) each reported five retained snapshots and two hypothetical removal candidates. The 15:05 and 15:10 eligibility ticks launched no duplicate. The original config was restored and the temporary retention timer stopped. The regular backup and collector timers stayed active.
 
-The December 8 window was still ahead at the end of the Vaultwarden exercise. Its scheduler had no selected or pending invocation, and durable retention evidence still described an earlier attempt. The timer was left armed for genuine dispatch. Collect the timer journal, linked attempt and maintenance results, and verify snapshot preservation after the window.
+All seven snapshot IDs matched manifest-verified pre-run recovery records. The dry run reconciled both policies to its seven-snapshot inventory. Ext4 modification and inode change times corroborated continuity of the snapshot directory and objects. The deployed path used `forget --dry-run` for both policies. No snapshots were removed or pruned. A standalone pre-run inventory export was unavailable.
 
 ## CIFS and automount
 
@@ -43,6 +43,8 @@ LAB-014 and LAB-015 are closed for these tested behaviors.
 ### Active CIFS transfer interruption
 
 On December 8, 2026, at 00:45:52 UTC, the operator observed an active Vaultwarden remote transfer under release `6655f6a1b6ad6a78181d0a4e8095bbf522128249`. The operator blocked SMB for 60 seconds, then removed the temporary firewall rule. The backup exited **74** after 59 seconds with durable outcome `failed` and no automatic retry. The prior recovery record stayed intact. Its manifest, archive and capture metadata checksums verified, Vaultwarden was healthy, and the operator removed the synthetic source fixture. Temporary CIFS writeback errors cleared and subsequent checks found no blocked processes. The precise kernel-level cause remains unverified.
+
+A later metadata-only inspection dated an unpublished Vaultwarden staging directory to 00:45:53 UTC, about 21 hours and 34 minutes before inspection. It contained a zero-byte archive and lacked capture metadata, a manifest and a completion marker. Its contents and timestamps are consistent with the interrupted transfer, which logged a CIFS socket error at 00:45:52.775 UTC and exited 74 at 00:46:34 UTC. The directory was preserved in place.
 
 ## Vaultwarden
 
@@ -83,6 +85,14 @@ Samba stopped on the isolated target at 02:14:37 UTC with a one-time target-side
 The 02:45 tick started at 02:45:06 UTC, two seconds before the retry became eligible, and preserved the registered due time. The 02:50 tick selected `retry` at 02:50:07 UTC. The attempt exited **0** at 02:50:08 UTC and registered the newly published recovery point against the same attempt ID. Durable scheduler state recorded one retry, with `due`, `pending` and `last_abandoned` all null.
 
 The retry mounted CIFS through the existing automount. Readback verified the completion markers, manifest digests, archives and capture metadata for the previous and new recovery points. All four prior directories remained present and the new point was the only addition. The restore and service-recovery assessments stayed intact. Vaultwarden was Docker-healthy and HTTP-responsive at 02:51:23 UTC after its backup restart. At 02:52 UTC Codex restored the operator's saved pre-exercise Vaultwarden configuration and stopped its temporary timer. Samba stayed active and the Restic retention timer remained armed. **The scheduled Vaultwarden outage and automatic retry passed in isolation.**
+
+### Genuine Vaultwarden forced termination and recovery
+
+On December 8, 2026, a supervised manual backup on release `6655f6a1b6ad6a78181d0a4e8095bbf522128249` used a supported 60-second normal budget and 180-second recovery grace. With an independent restart failsafe armed, Codex observed the real Docker stop request at 18:43:52 UTC and sent SIGSTOP only to the backup worker. The original container exited cleanly while all three locks were held. At 18:43:53 UTC Codex sent SIGTERM only to the launcher.
+
+The launcher escalated at 18:46:53 UTC. The child exited 137 and durable status recorded `interrupted`, `forced` and unresolved service recovery. All six observed process identities exited and all three locks became available. The attempt registered no recovery point or retry. All five prior recovery sets and the previous durable recovery and restore records verified.
+
+Codex independently restarted the original container at 18:46:58 UTC. At 18:48:02 UTC Docker health, HTTP readiness, synthetic-account prelogin and read-only SQLite integrity verified. The reviewed status writer recorded successful service recovery and cleared the unresolved flag. The forced backup attempt stayed interrupted. The original configuration and timer states were restored and invocation-owned scratch and transient controls cleared. The owner accepted this isolated exercise.
 
 ### Collector output
 
@@ -146,7 +156,7 @@ This runtime exercise covers cancellation during application shutdown. Broker sh
 | LAB-017 | PostgreSQL initialization was blocked by bind-mount parent permissions. Targeted ownership correction resolved the lab provisioning issue. |
 | LAB-018 | The initial operator readiness loop kept polling an exited dependency. The corrected bounded procedure checks for container exit on each iteration. |
 | LAB-019 | The temporary browser access relay expired as designed. This was an operational inconvenience. |
-| LAB-020 | **Test synchronization corrected and verified locally.** The original failure's exact process ordering remains unverified. [Controlled reproduction and test results](#lab-020-test-synchronization) |
+| LAB-020 | **Closed for the test synchronization defect after PR #71 merged.** The original failure's exact process ordering remains unverified. [Controlled reproduction and test results](#lab-020-test-synchronization) |
 | LAB-021 | The compatible Valkey checker was initially outside the launcher's restricted `PATH` and could not be found under the exact supervised environment. After checking package ownership, the operator installed a checksum-identical root-owned executable at `/usr/bin/valkey-check-rdb` in the lab. Genuine RDB validation passed. Production requires a reviewed managed installation method. |
 
 Core isolated backup, historical application restoration, destination outage and cooperative cancellation validation are complete. Production writer coordination and unattended safety, CIFS server-side permissions and archive confidentiality, independent encrypted protection, managed checker installation, representative production-sized capture and recovery performance, further cancellation and transfer scenarios, and production deployment, schedule changes and operational acceptance remain open. [Lab checklist](backup-deployment-lab-validation.md#lab-016-through-lab-021--paperless-runtime-validation)
@@ -161,7 +171,7 @@ The corrected test polls a regular diagnostic file within the existing readiness
 
 Phase 1.4g exercised deployed release `6655f6a1b6ad6a78181d0a4e8095bbf522128249`, which includes PR #65. The installer verified all 11 runtime artifacts. All nine regression suites passed on the validation VM, including genuine Restic 0.16.4 coverage. Promtool validated 38 rules, the monitoring suite passed 13/13 and deployment passed 14/14. LAB-020 did not recur in this run.
 
-The Ubuntu 24.04 client used a dedicated 16 GiB ext4 media filesystem and a separate Samba destination VM. The lab ran Immich v3.2.2, PostgreSQL 14.19 and Restic 0.16.4 with an encrypted format-2 repository. Four digest-pinned images were cached. The original and restore stacks used separate Compose projects, networks, containers, bind mounts and volumes. Access was temporary and administrator-only. Machine learning and reverse geocoding were disabled for the offline synthetic exercise. Backup execution remained manual-only.
+The Ubuntu 24.04 client used a dedicated 16 GiB ext4 media filesystem and a separate Samba destination VM. The lab ran Immich v3.2.2, PostgreSQL 14.19 and Restic 0.16.4 with an encrypted format-2 repository. Four digest-pinned images were cached. The original and restore stacks used separate Compose projects, networks, containers, bind mounts and volumes. Access was temporary and administrator-only. Machine learning and reverse geocoding were disabled for the offline synthetic exercise. The original exercises were manual. Later exercises added scheduled dispatch.
 
 ### Provisioning and persistence
 
@@ -195,7 +205,7 @@ HTTP readiness was observed 52 seconds after the recorded pre-start checkpoint, 
 
 The operator cleanly disconnected CIFS and stopped Samba on the separate target before triggering the cold automount. The workload exited **75** with durable outcome `destination_unavailable` and destination `unavailable`. Systemd start-to-exit elapsed time was approximately 238 ms. Prior successful recovery and restore records remained intact. After reconnection, both historical manifests verified, the repository still held exactly two snapshots and a structural check passed. All three execution locks released and local staging contained only its stable lock. All eight original and restored containers kept their identities and startup times, and both applications answered HTTP pings.
 
-During the outage the collector reported unavailable destination and unknown recovery presence. After reconnection it reported verified destination and present recovery while retaining the failed attempt. Scheduled retries and active-transfer interruption remain untested.
+During the outage the collector reported unavailable destination and unknown recovery presence. After reconnection it reported verified destination and present recovery while retaining the failed attempt. Active-transfer interruption for Immich remains untested. The later scheduled test is recorded below.
 
 ### Cooperative cancellation
 
@@ -222,14 +232,22 @@ The online Immich exercise required no explicit service recovery assessment. The
 
 Phase 1.4h accepted regular scheduled Local Restic execution with automatic exact recovery registration. The isolated monitoring stack verified both Node Exporter collectors, all 38 recording rules, Grafana evaluation and local webhook firing and resolved delivery across eight exercises. Phase 1.4i.2 verified PR #68's candidate wording and scoped routes in the lab and restored the baseline provisioning. The owner accepted the remaining risk that workload alerts can stop firing during sustained telemetry loss, so MON-F01 is mitigated for the tested scope. [Phase 1.4h results](backup-monitoring-runtime-validation.md) · [Phase 1.4i.2 results](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation)
 
+### Scheduled Immich backup and destination-outage retry
+
+The December 8 outage window was missed. The first Samba stop guard read stdout while Samba reported its no-lock result on stderr. A revised command hit a shell quoting error before stopping Samba. The 18:00:07–18:00:25 UTC regular dispatch ran with Samba available, exited 0 and registered one new recovery point. It preserved the three prior sets and passed full Restic readback of four snapshots and nine packs. Immich stayed healthy. The temporary schedule and unused failsafes were removed.
+
+On December 9 the corrected guard passed with CIFS cold, the automount active and an independent restart armed. Samba stopped at 05:58:55 UTC. The 06:00:03 UTC dispatch exited 75 and recorded `destination_unavailable`, with a retry due at 06:30:03 UTC. Samba returned at 06:00:10 UTC. All four prior recovery points and restore evidence were preserved.
+
+The 06:30:02 UTC tick arrived before eligibility. The next tick selected the automatic retry at 06:35:07 UTC. It exited 0 at 06:35:25 UTC and registered exactly one new point against the successful attempt. The repository identity, exact snapshot and manifest matched the authenticated readback. All five snapshots and eleven packs verified. Immich returned HTTP 200 with unchanged container start times and restart counts. The scheduler recorded one retry and cleared due and pending state. The original config was restored byte-for-byte and other timers matched the baseline. The owner accepted this isolated exercise.
+
 ## Remaining acceptance gates
 
 Core isolated functional validation is complete for Local Restic, Vaultwarden, Paperless and Immich. Phase 1.4, Phase 1 and production acceptance remain open.
 
-- Verify scheduled Restic retention and other maintenance modes as applicable, and the Immich scheduled destination-outage retry. Exercise additional workload-specific cancellation and CIFS interruption scenarios, actual forced termination and unresolved required application recovery.
+- Scheduled Restic retention dry-run, scheduled Immich and Vaultwarden outage retries, and genuine Vaultwarden forced termination and recovery are complete in isolation. Other scheduled Restic maintenance modes, additional workload-specific cancellation and CIFS interruption cases, and forced recovery for other workloads remain unexercised.
 - Monitoring coverage still deferred or unverified includes independent Grafana No Data, controlled partial-series disappearance, invalid recovery artifacts, genuine workload recovery with the revised template, and explicit `DatasourceError` resolved delivery under the candidate. Verify production selectors, policy, templates and external Discord firing and resolved delivery. Demonstrate independent monitoring during primary-host loss. [Monitoring evidence and limits](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation)
 - Address the Immich online database-to-media consistency race through a reviewed decision. Verify production persistence, full-library recovery and representative capture and recovery performance.
-- Demonstrate independent credential and image recovery, independent encrypted offline or offsite protection, and production CIFS ACLs and archive confidentiality.
+- Complete functional production Vaultwarden recovery and establish representative recovery timing. Verify production CIFS access and archive confidentiality and demonstrate independent credential recovery and encrypted offline or offsite protection. [Owner-reported production evidence](backup-production-validation.md)
 - Verify production persistence classification and writer coordination, including Paperless unattended safety and managed Valkey checker installation. Review and approve each production migration, rollback, schedule and operational acceptance separately.
 - Complete DNS and Proxmox protection, replacement-hardware recovery and the broader recovery objectives.
 
