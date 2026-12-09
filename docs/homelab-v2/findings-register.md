@@ -1,6 +1,6 @@
 # Findings register and implementation backlog
 
-Sanitized public-facing backlog as of 2026-12-02. Keep exact live configuration differences, security test results and recovery artifacts in private operator records. Earlier discovery identifiers are grouped below to avoid duplicate work. Priority is remediation order, not an exploitability or severity score.
+Sanitized public-facing backlog. Keep exact live configuration differences, security test results and recovery artifacts in private operator records. Earlier discovery identifiers are grouped below to avoid duplicate work. Priority is remediation order, not an exploitability or severity score.
 
 - P0: recovery prerequisite before disruptive changes.
 - P1: significant reliability/security or architecture improvement.
@@ -15,6 +15,7 @@ Sanitized public-facing backlog as of 2026-12-02. Keep exact live configuration 
 | REC-04 | Export both DNS configurations and implement recurring external guest backups | P0 | 1 | Recent independent backups and test restore |
 | REC-05 | Inventory local staging/archive usage, share capacity and backup monitoring coverage | P0 | 1 | Approved retention/capacity plan, freshness alert test |
 | REC-06 | Establish recovery targets and measure outage/recovery times | P0 | 1 | Agreed objectives and documented gaps |
+| SEC-01 | Audit production permissions and harden sensitive files and backup access | P1 | 1/7 | [Verified service access, backup confidentiality and legacy share disposition](#sec-01-production-permissions-and-backup-confidentiality) |
 | NET-01 | Reconcile address allocations, reservations and DNS responsibilities | P1 | 2 | Reviewed allocation/record inventory and conflict-free rollout |
 | NET-02 | Validate explicit private/public/admin ingress boundaries and existing direct-port dependencies | P1 | 2 | Positive and negative reachability tests |
 | NET-03 | Design least-privilege Tailnet access, preserve subnet routes and local recovery | P1 | 2 | Reviewed access matrix, lab tests and rollback |
@@ -54,8 +55,20 @@ These findings extend the existing items. The table records follow-up from the [
 
 | ID | Finding and follow-up |
 |---|---|
-| LAB-020 | **Test synchronization corrected and verified locally.** A controlled run reproduced the missing diagnostic with contention protection intact. The corrected test waits for the diagnostic before probing contention. It passed 20/20 and the full deployment suite passed 14/14. The original lab failure's exact ordering remains unverified. [Controlled reproduction and validation](backup-runtime-validation.md#lab-020-test-synchronization) |
+| LAB-020 | **Closed for the test synchronization defect after PR #71 merged.** A controlled run reproduced the missing diagnostic with contention protection intact. The corrected test waits for the diagnostic before probing contention. It passed 20/20 and the full deployment suite passed 14/14. The original lab failure's exact ordering remains unverified. [Controlled reproduction and validation](backup-runtime-validation.md#lab-020-test-synchronization) |
 | MON-F01 | **Mitigated with accepted residual risk.** Phase 1.4i.2 verified separate monitoring delivery and wording that identified workload recovery as unconfirmed during exporter and feed loss. Both incidents met their notification targets. The owner accepted that workload alerts can still stop firing during sustained telemetry loss. Production approval and deferred monitoring checks remain open. [Original finding](backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss) · [Focused validation](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation) |
+
+## SEC-01 production permissions and backup confidentiality
+
+**Open.** The owner supplied these production observations from December 8, 2026.
+
+- Vaultwarden's `.env` and RSA private key had mode `0644`, and their parent directories were traversable.
+- The legacy Windows SMB share granted `Everyone` read access. NTFS permissions included `Authenticated Users` Modify and `Users` ReadAndExecute.
+- The Linux CIFS mount presented files and directories with mode `0775`. The OptiPlex authenticated to the share with a Windows administrator account. The share did not require SMB encryption.
+
+The observations cover the inspected Vaultwarden files and legacy SMB path. Audit each production Docker stack using its own evidence. Record permissions on sensitive configuration, credentials, private keys and application data, along with backup confidentiality and the access each service needs for normal operation, backup and recovery.
+
+The owner approved provisioning a dedicated restricted SMB share for Homelab V2 and remediating the sensitive Vaultwarden file permissions. The owner reported completing those two actions and verifying encrypted SMB transport. SEC-01 remains open for the per-stack audit, archive confidentiality and legacy-share hardening and retirement. Track legacy SMB hardening while dependencies remain and retire the share only after every dependency has migrated and historical recovery requirements have been satisfied. [Owner-reported production evidence](backup-production-validation.md) · [Migration follow-up](migration-roadmap.md#production-security-hardening)
 
 ## Evidence and traceability
 
