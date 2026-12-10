@@ -79,35 +79,40 @@ def epoch(text):
 
 class Scheduling(unittest.TestCase):
     def test_retry_bounds_duplicate_boot_disable_rollback_supersession(self):
-        start = epoch("2026-12-03T06:00:00+00:00")
+        for job, hour in (("immich", 6), ("paperless", 10)):
+            with self.subTest(job=job):
+                self.check_retry_bounds(job, hour)
+
+    def check_retry_bounds(self, job, hour):
+        start = epoch(f"2026-12-03T{hour:02d}:00:00+00:00")
         state = schedule.new_state()
-        self.assertEqual(schedule.select("immich", state, start + 20, "a", True), "regular")
-        self.assertIsNone(schedule.select("immich", state, start + 30, "a", True))
-        schedule.retry_after("immich", state, start + 30)
+        self.assertEqual(schedule.select(job, state, start + 20, "a", True), "regular")
+        self.assertIsNone(schedule.select(job, state, start + 30, "a", True))
+        schedule.retry_after(job, state, start + 30)
         # A reboot can retain the one pending retry, never a backlog.
         state = json.loads(json.dumps(state))
-        self.assertIsNone(schedule.select("immich", state, start + 1829, "a", True))
-        self.assertEqual(schedule.select("immich", state, start + 1830, "a", True), "retry")
-        schedule.retry_after("immich", state, start + 1835)
-        self.assertEqual(schedule.select("immich", state, start + 3635, "a", True), "retry")
-        schedule.retry_after("immich", state, start + 3640)
+        self.assertIsNone(schedule.select(job, state, start + 1829, "a", True))
+        self.assertEqual(schedule.select(job, state, start + 1830, "a", True), "retry")
+        schedule.retry_after(job, state, start + 1835)
+        self.assertEqual(schedule.select(job, state, start + 3635, "a", True), "retry")
+        schedule.retry_after(job, state, start + 3640)
         self.assertIsNone(state["due"])
 
         state = schedule.new_state()
-        self.assertIsNone(schedule.select("immich", state, start + 1000, "a", True))
-        self.assertEqual(schedule.select("immich", state, start + 43200, "a", True), "regular")
-        schedule.retry_after("immich", state, start + 43201)
-        self.assertIsNone(schedule.select("immich", state, start + 46000, "b", True))
-        self.assertIsNone(schedule.select("immich", state, start + 46000, "a", True))
-        schedule.retry_after("immich", state, start + 43201)
-        self.assertIsNone(schedule.select("immich", state, start + 46000, "a", False))
-        self.assertIsNone(schedule.select("immich", state, start + 46000, "a", True))
-        schedule.retry_after("immich", state, start + 86000)
+        self.assertIsNone(schedule.select(job, state, start + 1000, "a", True))
+        self.assertEqual(schedule.select(job, state, start + 43200, "a", True), "regular")
+        schedule.retry_after(job, state, start + 43201)
+        self.assertIsNone(schedule.select(job, state, start + 46000, "b", True))
+        self.assertIsNone(schedule.select(job, state, start + 46000, "a", True))
+        schedule.retry_after(job, state, start + 43201)
+        self.assertIsNone(schedule.select(job, state, start + 46000, "a", False))
+        self.assertIsNone(schedule.select(job, state, start + 46000, "a", True))
+        schedule.retry_after(job, state, start + 86000)
         self.assertIsNone(state["due"])
-        schedule.retry_after("immich", state, start + 84000)
-        self.assertEqual(schedule.select("immich", state, start + 86400, "a", True), "regular")
+        schedule.retry_after(job, state, start + 84000)
+        self.assertEqual(schedule.select(job, state, start + 86400, "a", True), "regular")
         self.assertIsNone(state["due"])
-        self.assertIsNone(schedule.select("immich", state, start + 85000, "a", True))
+        self.assertIsNone(schedule.select(job, state, start + 85000, "a", True))
 
     def test_utc_cadence_over_both_dst_boundaries_and_quarterly_windows(self):
         zone = ZoneInfo("America/New_York")
@@ -361,6 +366,32 @@ class Deployment(unittest.TestCase):
         with release.lock(self.locks, "deployment.lock", exclusive=True):
             self.assertEqual(self.run_job().returncode, 73)
         self.assertFalse((self.source / "calls").exists())
+
+    def test_paperless_requires_reviewed_coordination_for_both_modes(self):
+        path = self.etc / "backups/paperless.json"
+        data = json.loads((ROOT / "configs/backups/paperless.example.json").read_text())
+        path.write_text(json.dumps(data))
+        self.assertFalse(launcher.config("paperless", self.etc, self.var)[0]["scheduled"]["backup"])
+        stage = self.var / "backup-staging/paperless"
+        data["env"].update(
+            PL_STAGE_ROOT=str(stage), PL_LOCK_FILE=str(stage / ".paperless.lock"),
+            PL_APP_IMAGE_DIGEST="ghcr.io/paperless-ngx/paperless-ngx@sha256:" + "a" * 64,
+            PL_COORDINATION_TIMEOUT=90, PL_APP_READY_DEADLINE=60, PL_SOURCE_FSTYPE="ext4",
+            PL_CAPTURE_BUDGET=1024, PL_DB_BUDGET=1024, PL_DEST_RESERVE=1024,
+        )
+        for mode, other in (("scheduled", "manual"), ("manual", "scheduled")):
+            with self.subTest(mode=mode):
+                data[mode]["backup"] = True
+                data[other]["backup"] = False
+                path.write_text(json.dumps(data))
+                actual, _ = launcher.config("paperless", self.etc, self.var)
+                self.assertTrue(actual[mode]["backup"])
+                for name in ("PL_APP_IMAGE_DIGEST", "PL_COORDINATION_TIMEOUT", "PL_APP_READY_DEADLINE"):
+                    old = data["env"].pop(name)
+                    path.write_text(json.dumps(data))
+                    with self.assertRaises(ValueError):
+                        launcher.config("paperless", self.etc, self.var)
+                    data["env"][name] = old
 
     def test_exact_status_nonzero_publication_registration_failure_and_maintenance(self):
         self.configure()

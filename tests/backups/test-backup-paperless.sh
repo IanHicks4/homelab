@@ -31,6 +31,9 @@ mkdir -- "$MOCK" "$temp/bin" "$temp/local" "$temp/share"
 command -v gzip > "$MOCK/real-gzip"
 command -v cp > "$MOCK/real-cp"
 command -v mkdir > "$MOCK/real-mkdir"
+command -v sha256sum > "$MOCK/real-sha256sum"
+command -v python3 > "$MOCK/real-python3"
+command -v mktemp > "$MOCK/real-mktemp"
 export PATH="$temp/bin:$PATH"
 export PL_APP_CONTAINER=app PL_DB_CONTAINER=db PL_BROKER_CONTAINER=broker PL_COMPOSE_PROJECT=synthetic
 export PL_SOURCE_MOUNT=$temp/local PL_SOURCE_FSTYPE=ext4 PL_SOURCE_DEVICE=/dev/synthetic
@@ -40,6 +43,8 @@ export PL_STAGE_ROOT=$PL_SOURCE_MOUNT/stage PL_DOCKER_SOCKET=$PL_SOURCE_MOUNT/do
 export PL_LOCK_FILE=$PL_STAGE_ROOT/paperless.lock
 export PL_CIFS_MOUNT=$temp/share PL_CIFS_SOURCE=//synthetic/share PL_RECORD_ROOT=$temp/share/records
 export PL_DB_NAME=paperless PL_DB_USER=paperless PL_WRITERS_PAUSED=yes PL_STOPPED_BROKER_RDB_CONFIRMED=yes
+export PL_APP_IMAGE_DIGEST=ghcr.io/paperless-ngx/paperless-ngx@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+export PL_COORDINATION_TIMEOUT=12 PL_APP_READY_DEADLINE=3
 export PL_CAPTURE_BUDGET=1048576 PL_DB_BUDGET=1048576 PL_DEST_RESERVE=1048576 PL_OP_TIMEOUT=60 PL_STOP_TIMEOUT=5
 export PL_BROKER_READY_DEADLINE=3 PL_DB_READY_DEADLINE=3 PL_READINESS_INTERVAL=1 PL_READINESS_PROBE_TIMEOUT=5
 mkdir -p -- "$PL_STORAGE_ROOT"/{data,media,export,consume,postgres,valkey} "$PL_STAGE_ROOT" \
@@ -163,6 +168,8 @@ if args[0] == "inspect":
                               image_ref=image_refs[role], project="synthetic",
                               service="paperless-ngx" if role == "app" else role, mounts=mounts,
                               networks={"default": {"Aliases": [role, "paperless-ngx"]}})))
+    elif fmt.startswith("{{.Path}}"):
+        print("/init []  json-file")
     elif fmt.startswith("{{range"):
         if mode == "external_config":
             print("unsupported")
@@ -171,7 +178,11 @@ if args[0] == "inspect":
     else:
         print((root / role).read_text(), end="")
 elif args[:2] == ["image", "inspect"]:
-    print("synthetic/image@sha256:" + "b" * 64)
+    print("ghcr.io/paperless-ngx/paperless-ngx@sha256:" + ("c" if mode == "wrong_image" else "b") * 64)
+elif args[0] == "logs":
+    print("worker: Warm shutdown (MainProcess)")
+    if mode == "worker_lost":
+        print("WorkerLostError")
 elif args[0] == "stop":
     role = role_of(args[-1])
     if role == "db":
@@ -199,6 +210,9 @@ elif args[0] == "start":
         sys.exit(1)
     if mode == "broker_no_running_state" and role == "broker":
         sys.exit(0)
+    if role == "app":
+        (root / "producer-down").unlink(missing_ok=True)
+        (root / "worker-down").unlink(missing_ok=True)
     if mode == "bad_rdb_payload" and role == "broker":
         (storage / "valkey/dump.rdb").write_bytes((root / "accepted-rdb-fixture").read_bytes())
     (root / role).write_text(running)
@@ -208,13 +222,89 @@ elif args[0] == "exec":
         sys.exit(90)
     if args[2:4] == ["pg_dump", "--version"]:
         print("pg_dump (PostgreSQL) 18.1")
+    elif args[2:4] == ["/command/s6-rc-db", "list"]:
+        print("s6rc-oneshot-runner\ns6rc-fdholder\nsvc-consumer\nsvc-flower\nsvc-scheduler\nsvc-webserver\nsvc-worker")
+        if mode == "unknown_service":
+            print("svc-extra-writer")
+    elif args[2] == "/bin/sh":
+        pass
+    elif args[2].endswith("/s6-svstat"):
+        service = args[-1].split("/")[-1]
+        if service == "svc-flower":
+            print("false false false -1 15 -1 @disabled")
+        elif service in ("svc-webserver", "svc-consumer", "svc-scheduler") and (root / "producer-down").exists():
+            if mode == "slow_transition" and service == "svc-webserver" and not (root / "settling").exists():
+                (root / "settling").touch()
+                print("true false false -1 -1 17 @original")
+            elif service == "svc-consumer":
+                print("false false true -1 15 -1 @stopped")
+            else:
+                print("false false true 0 -1 -1 @stopped")
+        elif service == "svc-worker" and (root / "worker-down").exists():
+            if mode == "forced_worker":
+                print("false false true -1 9 -1 @stopped")
+            else:
+                print("false false true 0 -1 -1 @stopped")
+        else:
+            print("true true false -1 -1 17 @original")
+    elif args[2].endswith("/s6-rc"):
+        if "listall" in args:
+            if args[-1] == "svc-worker":
+                print("legacy-services\nsvc-flower\nsvc-scheduler\nsvc-webserver\nsvc-worker")
+            elif len(args) == 6:
+                print("legacy-services\nsvc-webserver")
+            else:
+                print("legacy-services\nsvc-consumer\nsvc-flower\nsvc-scheduler\nsvc-webserver")
+        elif "-u" in args:
+            event("resume-app")
+            if mode == "slow_transition" and not (root / "settling").exists():
+                sys.exit(90)
+            (root / "producer-down").unlink(missing_ok=True)
+            (root / "worker-down").unlink(missing_ok=True)
+        elif args[-1] == "svc-worker":
+            if not (root / "producer-down").exists():
+                sys.exit(90)
+            event("stop-worker")
+            (root / "worker-down").touch()
+        else:
+            already_down = (root / "producer-down").exists()
+            event("fence-producers")
+            (root / "producer-down").touch()
+            if mode == "slow_transition" and not already_down:
+                sys.exit(2)
+            if mode == "interrupt_fence" and not already_down:
+                marker, = pathlib.Path(os.environ["PL_STAGE_ROOT"]).glob(".control-*/worker")
+                os.kill(int(marker.read_text()), signal.SIGTERM)
+    elif args[2] == "/command/with-contenv":
+        phase = args[-1]
+        if phase == "topology":
+            print("unknown" if mode == "unknown_queue" else "prefix=")
+        elif phase == "ready":
+            print("ready")
+        elif phase == "drain":
+            event("inspect-worker")
+            if not (root / "producer-down").exists() or mode == "missing_worker":
+                sys.exit(2)
+            if mode in ("active_early_ack", "reserved", "eta") and not (root / "drained").exists():
+                (root / "drained").touch()
+                print("busy")
+            else:
+                print("idle")
+        elif phase == "frozen":
+            if mode == "orphan_scratch":
+                sys.exit(2)
+            print("empty")
     elif args[2:4] == ["valkey-cli", "--raw"]:
         cmd = args[4]
         if cmd == "INFO":
-            print("valkey_version:9.0.2")
+            print("valkey_version:9.1.2")
         elif cmd == "CONFIG":
             print("dir\n/data\ndbfilename\ndump.rdb\nsave\n3600 1\nappendonly")
             print("yes" if mode == "aof" else "no")
+            print("rdbchecksum")
+            print("no" if mode == "no_checksum" else "yes")
+        elif args[4:7] == ["-n", "0", "EVAL_RO"]:
+            print(1 if mode == "residual_delivery" and (root / "worker-down").exists() else 0)
         elif cmd == "SAVE":
             if (root / "app").read_text() != exited:
                 sys.exit(90)
@@ -240,7 +330,9 @@ elif args[0] == "exec":
     elif "psql" in args:
         if mode == "db_unavailable":
             sys.exit(1)
-        if "SELECT 1;" in args:
+        if any("documents_paperlesstask" in item for item in args):
+            print("t" if mode == "unresolved_task" else "f")
+        elif "SELECT 1;" in args:
             if mode in ("db_slow", "db_unready"):
                 first = not (root / "db-probed").exists()
                 (root / "db-probed").touch()
@@ -274,7 +366,7 @@ mode=$(<"$MOCK/mode")
 case ${*: -1} in
     "$PL_SOURCE_MOUNT") [[ $mode != missing_source ]] || exit 32 ;;
     "$PL_CIFS_MOUNT")
-        [[ $mode != destination_missing ]] || exit 32
+        [[ $mode != destination_missing && $mode != destination_offline ]] || exit 32
         if [[ $mode == destination_disappeared ]] && grep -qx start-app "$MOCK/actions"; then exit 32; fi
         ;;
     *) exit 90 ;;
@@ -285,6 +377,10 @@ cat > "$temp/bin/findmnt" <<'SH'
 #!/usr/bin/env bash
 set -eu
 mode=$(<"$MOCK/mode")
+if [[ ${2-} == --nocanonicalize ]]; then
+    printf 'autofs systemd-1\n'
+    exit 0
+fi
 if [[ $* == '--kernel --noheadings --raw --output TARGET' ]]; then
     printf '%s\n' "$PL_SOURCE_MOUNT" "$PL_CIFS_MOUNT"
     if [[ $mode == nested_mount ]]; then printf '%s/media/nested\n' "$PL_STORAGE_ROOT"; fi
@@ -324,6 +420,35 @@ cat > "$temp/bin/df" <<'SH'
 set -eu
 printf 'Avail\n'
 if [[ $(<"$MOCK/mode") == low_capacity ]]; then printf '1\n'; else printf '1000000000\n'; fi
+SH
+
+cat > "$temp/bin/systemctl" <<'SH'
+#!/usr/bin/env bash
+printf '%s\ncifs\n' "$PL_CIFS_SOURCE"
+SH
+
+cat > "$temp/bin/python3" <<'SH'
+#!/usr/bin/env bash
+if [[ $# == 5 && $1 == -I && $2 == - && $3 == "$PL_CIFS_MOUNT" && $4 == "$PL_CIFS_SOURCE" ]]; then
+    [[ $(<"$MOCK/mode") == destination_offline ]] && exit 75
+    exit 64
+fi
+exec "$(<"$MOCK/real-python3")" "$@"
+SH
+
+cat > "$temp/bin/sha256sum" <<'SH'
+#!/usr/bin/env bash
+if [[ $# == 2 && $1 == -- && $2 == */bin/valkey-check-rdb && $(<"$MOCK/mode") != wrong_checker ]]; then
+    printf '11f76c2541c3a31c58babc062469da693e0dec7765c4138973bba3a71d469c44  %s\n' "$2"
+else
+    exec "$(<"$MOCK/real-sha256sum")" "$@"
+fi
+SH
+
+cat > "$temp/bin/mktemp" <<'SH'
+#!/usr/bin/env bash
+if [[ ${*: -1} == "$PL_RECORD_ROOT/"* && $(<"$MOCK/mode") == destination_permission ]]; then exit 1; fi
+exec "$(<"$MOCK/real-mktemp")" "$@"
 SH
 
 cat > "$temp/bin/cp" <<'SH'
@@ -377,7 +502,7 @@ reset() {
     printf '%s\n' "${4:-$running}" > "$MOCK/db"
     : > "$MOCK/actions"
     : > "$MOCK/log"
-    rm -f -- "$MOCK/"{ready,actors,child-stopped,export-stopped,broker-probed,db-probed}
+    rm -f -- "$MOCK/"{ready,actors,child-stopped,export-stopped,broker-probed,db-probed,producer-down,worker-down,settling,drained}
 }
 clean_run() {
     if grep -Eq 'private-fixture.pdf|synthetic-confidential-value' "$MOCK/log"; then fail 'sensitive fixture leaked'; fi
@@ -401,11 +526,14 @@ complete_count() {
     [[ $actual == "$1" ]] || fail "expected $1 completed recovery sets, got $actual"
 }
 
-for case_status in destination_missing:75 destination_wrong:64 missing_source:64 nested_mount:64 wrong_bind:64 external_config:64 aof:64 db_unavailable:64 low_capacity:74; do
+for case_status in destination_offline:75 destination_missing:64 destination_wrong:64 destination_permission:74 \
+    missing_source:64 nested_mount:64 wrong_bind:64 external_config:64 aof:64 no_checksum:64 \
+    db_unavailable:64 low_capacity:74 wrong_checker:64 wrong_image:64 unknown_service:64 unknown_queue:64; do
     reset "${case_status%:*}"
     run_status "${case_status#*:}"
     missing stop-app
     missing stop-broker
+    missing fence-producers
     missing database-export
 done
 reset ok 'paused true true false 0 false'
@@ -423,6 +551,8 @@ PL_BROKER_READY_DEADLINE=0 run_status 64
 missing stop-app
 PL_READINESS_INTERVAL=invalid run_status 64
 missing stop-app
+run_status 64 PL_APP_IMAGE_DIGEST=
+run_status 64 PL_COORDINATION_TIMEOUT=
 
 # Hide the checker even on a host where a real Valkey binary is installed.
 mkdir -- "$temp/tools"
@@ -477,7 +607,7 @@ printf 'PASS: root source preserves preflight identity, nesting and path restric
 reset root_source_capture
 run_status 0 PL_SOURCE_MOUNT=/
 reported 'outcome=validated'
-[[ $(<"$MOCK/actions") == $'stop-app\nbroker-save\nstop-broker\ndatabase-export\nstart-broker\nstart-app\nrdb-check\nremote-transfer' ]] ||
+[[ $(<"$MOCK/actions") == $'fence-producers\ninspect-worker\nstop-worker\nstop-app\nbroker-save\nstop-broker\ndatabase-export\nstart-broker\nstart-app\nrdb-check\nremote-transfer' ]] ||
     fail 'backup and recovery operation order was unsafe'
 complete_count 1
 set_dir=$(find "$PL_RECORD_ROOT" -type d -name .complete -printf '%h\n')
@@ -510,25 +640,45 @@ reported 'event=published'
 printf 'PASS: root source capture, ordered SQL and RDB recovery, publication and synthetic extraction\n'
 
 reset ok "$exited" "$exited"
-run_status 0
-reported 'outcome=validated'
-reported 'event=published'
+run_status 64
+no_success
 missing start-app
 missing start-broker
 missing broker-save
-complete_count 2
+complete_count 1
 reset ok "$exited" "$running"
-run_status 0
+run_status 64
 missing start-app
-has start-broker
-complete_count 3
+missing start-broker
+complete_count 1
 for test in stop_app_failed stop_broker_failed forced_stop; do
     reset "$test"
     run_status 74
     missing database-export
     no_success
-    [[ $(<"$MOCK/app") == "$running" && $(<"$MOCK/broker") == "$running" ]] || fail 'stop failure left service down'
+    if [[ $test == forced_stop ]]; then
+        [[ $(<"$MOCK/app") == "$running" && $(<"$MOCK/broker") == "$running" ]] || fail 'forced stop was not recovered'
+    else
+        reported 'job=paperless-app outcome=service_recovery_failed'
+        missing start-app
+    fi
 done
+
+for work in active_early_ack reserved eta; do
+    reset "$work"
+    run_status 0 PL_WRITERS_PAUSED= PL_EXECUTION=scheduled
+    [[ $(grep -cx inspect-worker "$MOCK/actions") == 2 ]] || fail 'work was not drained'
+done
+for defect in missing_worker residual_delivery orphan_scratch unresolved_task worker_lost forced_worker slow_transition interrupt_fence; do
+    reset "$defect"
+    if [[ $defect == interrupt_fence ]]; then run_status 143; else run_status 74; fi
+    has fence-producers
+    has resume-app
+    missing stop-app
+    missing database-export
+    no_success
+done
+printf 'PASS: staged producer and worker shutdown, outstanding work, ambiguous exits and cancellation\n'
 for test in empty_database corrupt_database missing_rdb capture_failed; do
     reset "$test"
     run_status 74
@@ -568,7 +718,7 @@ for dependency in broker db; do
         fail 'readiness restarted a service more than once'
     reported 'outcome=validated'
 done
-complete_count 5
+complete_count 6
 for dependency in broker db; do
     reset "${dependency}_unready"
     PL_BROKER_READY_DEADLINE=2 PL_DB_READY_DEADLINE=2 run_status 70
@@ -579,7 +729,7 @@ for dependency in broker db; do
     missing start-app
     missing rdb-check
     no_success
-    complete_count 5
+    complete_count 6
 done
 reset interrupt_polling
 run_status 143
@@ -589,7 +739,7 @@ has polling-signal
 has start-app
 missing rdb-check
 no_success
-complete_count 5
+complete_count 6
 printf 'PASS: bounded broker and PostgreSQL polling, recovery despite interruption and no repeated starts\n'
 
 for test in bad_rdb_header bad_rdb_payload checker_failed; do
@@ -604,7 +754,7 @@ for test in bad_rdb_header bad_rdb_payload checker_failed; do
     if [[ $test == bad_rdb_header ]]; then missing rdb-check; else has rdb-check; fi
     missing remote-transfer
     no_success
-    complete_count 5
+    complete_count 6
     backup_verify_manifest "$set_dir" application.tar.gz database.sql.gz broker.tar.gz capture.json ||
         fail 'previous recovery set changed during RDB validation failure'
     cp -- "$MOCK/accepted-rdb-fixture" "$PL_STORAGE_ROOT/valkey/dump.rdb"
@@ -653,7 +803,7 @@ for test in destination_disappeared partial_transfer marker_failed; do
     reset "$test"
     run_status 74
     no_success
-    complete_count 5
+    complete_count 6
 done
 [[ $(<"$PL_CIFS_MOUNT/archive/paperless-old.tar.gz") == 'prior archive' &&
    $(<"$PL_CIFS_MOUNT/postgres/paperless-postgres-old.sql.gz") == 'prior dump' &&
