@@ -39,6 +39,7 @@ Expected paths include:
 
 ```bash
 /srv/docker/monitoring/prometheus.yml
+/srv/docker/monitoring/rules/backup-status-candidates.rules.yml
 /srv/docker/monitoring/data
 ```
 
@@ -67,6 +68,7 @@ Verify the compose file exists:
 ```bash
 ls -lh ~/homelab/compose/monitoring/compose.yaml
 ls -lh ~/homelab/compose/monitoring/prometheus.yml
+ls -lh ~/homelab/compose/monitoring/rules/backup-status-candidates.rules.yml
 ```
 
 ## Restore Assumptions
@@ -75,7 +77,7 @@ ls -lh ~/homelab/compose/monitoring/prometheus.yml
 - The selected archive is from the intended restore date.
 - The external `proxy` network exists if compose expects it.
 - Restore commands may require an account with permission to write `/srv/docker/monitoring` and manage containers.
-- The repo files are source artifacts that must be copied or restored into `/srv/docker/monitoring` before Compose is run. Relative `./prometheus.yml` and `./data` mounts are expected to resolve from that deployed directory, not the repository checkout.
+- The repo files are source artifacts that must be copied or restored into `/srv/docker/monitoring` before Compose is run. The relative `./prometheus.yml`, `./rules` and `./data` mounts resolve from that deployed directory.
 - The host path `/var/lib/node_exporter/textfile_collector` and its metric producer are restored or managed separately from this stack archive.
 
 ## Restore Procedure
@@ -112,6 +114,7 @@ Validate expected files:
 ```bash
 test -f /srv/docker/monitoring/compose.yaml
 test -f /srv/docker/monitoring/prometheus.yml
+test -f /srv/docker/monitoring/rules/backup-status-candidates.rules.yml
 test -d /srv/docker/monitoring/data
 ```
 
@@ -120,6 +123,8 @@ If repository-managed files are missing from the selected archive, restore the r
 ```bash
 cp ~/homelab/compose/monitoring/compose.yaml /srv/docker/monitoring/compose.yaml
 cp ~/homelab/compose/monitoring/prometheus.yml /srv/docker/monitoring/prometheus.yml
+mkdir -p /srv/docker/monitoring/rules
+cp ~/homelab/compose/monitoring/rules/backup-status-candidates.rules.yml /srv/docker/monitoring/rules/
 ```
 
 Confirm the separately managed host textfile directory exists before expecting backup-freshness metrics:
@@ -136,7 +141,7 @@ docker start node-exporter
 docker start cadvisor
 ```
 
-If containers were recreated instead of stopped, start from compose:
+Use Compose if the containers need to be created or their bind mounts differ from the reviewed configuration.
 
 ```bash
 cd /srv/docker/monitoring
@@ -147,7 +152,7 @@ Keep `/srv/docker/monitoring.restore-old-*` until restore is confirmed.
 
 ## Ownership And Permissions Notes
 
-- Prometheus must be able to read `prometheus.yml` and write `data`.
+- Prometheus must be able to read `prometheus.yml` and the files in `rules/`, and write to `data/`.
 - node-exporter and cAdvisor depend on host mounts defined in compose.
 - If Prometheus refuses to start, inspect logs before changing ownership.
 

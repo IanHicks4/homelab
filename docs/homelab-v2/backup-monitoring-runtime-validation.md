@@ -29,7 +29,7 @@ Node Exporter ran without a whole-host-root bind, Docker socket or access to bac
 
 ## Notification exercises
 
-All eight controlled exercises passed within the tested scope. The receiver was local to the lab. Production Discord firing and resolved delivery remain unverified.
+All eight controlled exercises passed within the tested scope. The receiver was local to the lab. The owner later verified genuine Vaultwarden firing and resolved delivery in Discord. [D.4 production evidence](backup-production-validation.md#d4-production-monitoring-integration)
 
 ### MON-01 — Initial firing notifications
 
@@ -89,4 +89,4 @@ The sustained outage produced four grouped `DatasourceError` notifications with 
 
 The operator kept the evidence locally under `~/monitoring-evidence/phase-1.4i.2/`, restored the original Grafana provisioning, and removed the temporary candidate resources. The operator reported no cleanup command errors. The provisioning comparison showed no drift. All three monitoring containers were running, both scrape targets returned `1`, the collector timer was active, and Grafana reported database health OK.
 
-Focused isolated validation is complete. The independent No Data exercise, controlled partial-series disappearance, invalid recovery artifact exercise, genuine workload recovery under the candidate template, and explicit `DatasourceError` resolved delivery remain deferred or unverified. MON-06 and MON-07 retain the earlier genuine workload recovery evidence. Production selectors, policy and external Discord delivery, and independent monitoring during primary-host loss remain open. [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
+Focused isolated validation is complete. The owner later verified D.4 production integration and a genuine Vaultwarden workload resolution under the revised template. Independent No Data, controlled partial-series disappearance, invalid recovery artifacts, explicit `DatasourceError` resolved delivery and independent monitoring during primary-host loss remain open. [D.4 production evidence](backup-production-validation.md#d4-production-monitoring-integration) · [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
