@@ -655,6 +655,7 @@ Access classification:
 Persistent volumes/bind mounts:
 
 - `./prometheus.yml:/etc/prometheus/prometheus.yml:ro`
+- `./rules:/etc/prometheus/rules:ro`
 - `./data:/prometheus`
 - node-exporter: `/:/host:ro,rslave`
 - cAdvisor: host Docker/system paths read-only

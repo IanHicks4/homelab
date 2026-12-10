@@ -23,7 +23,7 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 | 1.1 | Complete. Read-only backup reconciliation | [December 2 audit and milestone updates](../audits/backup-reconciliation-2026-12-02.md) merged in PR #50 |
 | 1.2 | Complete. Owner-approved recovery policy | [Recovery policy](recovery-objectives.md) merged in PR #51 |
 | 1.3 | Backup engineering in Git and the lab. In progress | Validate the scoped tasks below and review results before deployment |
-| 1.4 | Core isolated validation completed for all four backup workloads, including the scheduled retry, retention dry-run and Vaultwarden forced-recovery exercises | Phase stays open for remaining scheduler and failure coverage, representative recovery, and production alert and rollout gates. [Runtime evidence](backup-runtime-validation.md) |
+| 1.4 | Core isolated validation completed for all four backup workloads, including the scheduled retry, retention dry-run and Vaultwarden forced-recovery exercises | Phase stays open for remaining scheduler and failure coverage, representative recovery, deferred monitoring cases and individual production rollout gates. [Runtime evidence](backup-runtime-validation.md) |
 | 1.5 | Controlled Vaultwarden and Paperless rollout and restore validation | The owner verified the first supervised production Vaultwarden backup and parallel collector ingestion. Functional Vaultwarden restore, representative timing, writer coordination and separate cutover approvals remain open. [Production evidence](backup-production-validation.md) |
 | 1.5a | Harden sensitive production files and SMB backup access | Verify effective access and backup confidentiality before closing SEC-01. [Production security hardening](#production-security-hardening) |
 | 1.6 | Address Immich rollout and recovery | Use the isolated historical restore evidence. Verify production persistence, full-library coverage, representative recovery timing and residual consistency risk. Obtain individual cutover approval |
@@ -33,7 +33,7 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 
 ### Phase 1.3 backup engineering
 
-Use small PRs and isolated lab validation, then seek separate approval for production promotion. Remaining lab integration, alert delivery and per-workload cutover gates are tracked below.
+Use small PRs and isolated lab validation, then seek separate approval for production promotion. Remaining lab integration, monitoring scenarios and per-workload cutover gates are tracked below.
 
 | Task | Scope | Validation |
 |---|---|---|
@@ -42,7 +42,7 @@ Use small PRs and isolated lab validation, then seek separate approval for produ
 | 1.3c.1 | [Immich versioned backup](immich-backup-engineering.md) merged in PR #54. Core manual backup, historical restore, outage and cooperative cancellation passed in Phase 1.4g | Scheduled outage retry passed in isolation. Production persistence and repository provisioning, representative recovery, monitoring and cutover remain open |
 | 1.3c.2 | [Paperless backup](paperless-backup-engineering.md) merged in PR #55. Core manual backup, historical restore, outage and cooperative cancellation passed in Phase 1.4f | Production writer coordination, managed Valkey checker, representative performance, additional failure scenarios, monitoring delivery and cutover remain open. The candidate is manual-only |
 | 1.3d | [Local Restic and retention engineering](restic-backup-engineering.md) merged in PR #56 | Real ext4, repository checks, dry runs, exact-ID restores, regular timer dispatch and genuine cancellation passed in the lab. Scheduled retention dry-run passed. Other scheduled maintenance modes and separate production approvals remain open |
-| 1.3e | [Backup status reporting](backup-status-engineering.md) merged in PR #57. PR #68 added candidate monitoring routes and resolution wording | Focused isolated notification validation complete. MON-F01 is mitigated with accepted residual risk. Deferred candidate cases and production selectors, policy, templates and Discord delivery remain open |
+| 1.3e | [Backup status reporting](backup-status-engineering.md) merged in PR #57. PR #68 added candidate monitoring routes and resolution wording | Focused isolated notification validation complete. MON-F01 is mitigated with accepted residual risk. D.4 operational monitoring integration passed in production. Deferred monitoring cases remain open |
 | 1.3f | [Versioned deployment and scheduling](backup-deployment-engineering.md) merged in PR #58 | Real supervised invocation and fixture-based containment exercised. Complete remaining [lab and rollout gates](backup-deployment-lab-validation.md) and preserve legacy schedules and alerts until each replacement is verified |
 
 The owner accepted the Phase 1.3f paths and scheduler candidates as architectural direction. They remain deployment design inputs. Each actual deployment requires individual change approval.
@@ -57,7 +57,9 @@ Phase 1.4g resolved the LAB-022 provisioning procedure and verified the LAB-023 
 
 Phase 1.4h accepted regular Local Restic timer dispatch with durable registration and no duplicate backup in the observed window. MON-01 through MON-08 passed in isolation. The operator confirmed Vaultwarden's explicit successful recovery assessment. After focused Phase 1.4i.2 validation of PR #68, the owner accepted that workload alerts can still stop firing during telemetry loss. [Monitoring and scheduler results](backup-monitoring-runtime-validation.md) · [Focused validation and deferred cases](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation)
 
-Phases 1.4 and 1 remain open. Pending work includes other scheduled Restic maintenance modes, deferred workload interruption cases, functional production Vaultwarden recovery, representative recovery timing, production alert delivery, independent monitoring, remaining SEC-01 verification, independent encrypted protection, DNS and Proxmox protection, and replacement-hardware recovery. The owner retains decisions on the Immich consistency risk, production schedules, migrations, rollbacks and operational acceptance. [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
+D.4 production monitoring integration passed, including genuine Vaultwarden firing and resolution under the revised template. [D.4 production evidence](backup-production-validation.md#d4-production-monitoring-integration)
+
+Phases 1.4 and 1 remain open. Pending work includes other scheduled Restic maintenance modes, deferred workload interruption cases, functional production Vaultwarden recovery, representative recovery timing, deferred monitoring scenarios, independent monitoring, remaining SEC-01 verification, independent encrypted protection, DNS and Proxmox protection, and replacement-hardware recovery. The owner retains decisions on the Immich consistency risk, production schedules, migrations, rollbacks and operational acceptance. [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
 
 ### Production security hardening
 

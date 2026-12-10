@@ -27,7 +27,7 @@ bash tests/monitoring/test-backup-status.sh
 bash tests/deployment/test-backup-deployment.sh
 systemd-analyze calendar '*-*-* *:00/5:00 UTC' '*-*-* *:02/15:00 UTC'
 systemd-analyze verify deploy/systemd/*.service deploy/systemd/*.timer
-promtool check rules configs/monitoring/backup-status-candidates.rules.yml
+promtool check rules compose/monitoring/rules/backup-status-candidates.rules.yml
 promtool test rules tests/monitoring/backup-status-candidates.test.yml
 bash -n tests/deployment/test-backup-deployment.sh
 shellcheck tests/deployment/test-backup-deployment.sh
