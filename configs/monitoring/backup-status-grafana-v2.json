@@ -1,0 +1,173 @@
+[
+  {
+    "uid": "hl-53e7bedd133dde265659",
+    "title": "Backup capture approaching freshness limit",
+    "condition": "recovery_age",
+    "severity": "warning",
+    "pending": "0s",
+    "description": "Age of the last validated capture. Check collector heartbeat and latest presence separately."
+  },
+  {
+    "uid": "hl-d145946f07ff09e34968",
+    "title": "Backup capture freshness limit exceeded",
+    "condition": "recovery_age",
+    "severity": "critical",
+    "pending": "0s",
+    "description": "The last validated capture exceeded its limit. This remains actionable when the last reported evidence is stale."
+  },
+  {
+    "uid": "hl-d7c7cdd449b5386170d8",
+    "title": "Critical workload missing validated backup",
+    "condition": "recovery_missing",
+    "severity": "critical",
+    "pending": "15m"
+  },
+  {
+    "uid": "hl-3a254ead9b414d779d94",
+    "title": "Local Restic missing validated backup",
+    "condition": "recovery_missing",
+    "severity": "warning",
+    "pending": "15m"
+  },
+  {
+    "uid": "hl-cf13773281e821e04ddf",
+    "title": "Non-retryable backup execution failure",
+    "condition": "backup_failed",
+    "severity": "warning",
+    "pending": "0s"
+  },
+  {
+    "uid": "hl-e98986f39accee970bb0",
+    "title": "Required application or dependency recovery failure",
+    "condition": "service_recovery_failed",
+    "severity": "critical",
+    "pending": "0s",
+    "description": "The last reported required service recovery failed. Check telemetry freshness and reverify service health."
+  },
+  {
+    "uid": "hl-928672d99de8edb5509c",
+    "title": "Interrupted or abandoned backup operation",
+    "condition": "interrupted_or_abandoned",
+    "severity": "warning",
+    "pending": "0s"
+  },
+  {
+    "uid": "hl-2f854504b8b09513b985",
+    "title": "Registered critical backup point missing or invalid",
+    "condition": "recovery_not_present",
+    "severity": "critical",
+    "pending": "0s",
+    "description": "The last verified destination probe found the nominated point missing or invalid. Check collector freshness and independently verify any alternative recovery points."
+  },
+  {
+    "uid": "hl-67885a15155e0abc1ff5",
+    "title": "Supplemental local Restic registration missing or invalid",
+    "condition": "recovery_not_present",
+    "severity": "warning",
+    "pending": "15m",
+    "description": "The last verified destination probe found the nominated local registration missing or invalid. Check collector freshness and review the exact point."
+  },
+  {
+    "uid": "hl-6c46beb859025d0284b2",
+    "title": "Critical backup workload telemetry missing or invalid",
+    "condition": "workload_telemetry_lost",
+    "severity": "critical",
+    "pending": "2m",
+    "description": "The collector feed is visible but required workload evidence is invalid or absent. Verify workload enablement and last known recovery evidence."
+  },
+  {
+    "uid": "hl-a024f33245699b5d94eb",
+    "title": "Local Restic telemetry missing or invalid",
+    "condition": "workload_telemetry_lost",
+    "severity": "warning",
+    "pending": "5m"
+  },
+  {
+    "uid": "hl-cdb2d59aab73a2c8b272",
+    "title": "Expected backup collector feed absent",
+    "condition": "collector_missing",
+    "severity": "critical",
+    "pending": "2m",
+    "description": "The node is scrapeable but the expected collector heartbeat series disappeared. The current state and enablement of affected workload incidents cannot be determined from this feed."
+  },
+  {
+    "uid": "hl-a75447761e340ccd75ab",
+    "title": "Backup collector heartbeat stale or invalid",
+    "condition": "collector_stale_or_invalid",
+    "severity": "warning",
+    "pending": "2m",
+    "description": "The feed is visible but its heartbeat is at least 30 minutes old, implausible, or reporting invalid local evidence. Workload signals describe the last reported evidence."
+  },
+  {
+    "uid": "hl-b7ec8f90508d462a7fe4",
+    "title": "Node exporter textfile scrape error",
+    "condition": "textfile_scrape_error",
+    "severity": "warning",
+    "pending": "1m"
+  },
+  {
+    "uid": "hl-291b6de112cb3b55dd5f",
+    "title": "Expected node exporter scrape target unavailable",
+    "condition": "target_unavailable",
+    "severity": "critical",
+    "pending": "1m"
+  },
+  {
+    "uid": "hl-64ade41abad8822f85f8",
+    "title": "SSD available space below 35 GiB",
+    "condition": "ssd_available_space",
+    "severity": "warning",
+    "pending": "5m"
+  },
+  {
+    "uid": "hl-e0e1415cb5299c8dae58",
+    "title": "SSD available space below 20 GiB",
+    "condition": "ssd_available_space",
+    "severity": "critical",
+    "pending": "2m"
+  },
+  {
+    "uid": "hl-75a95511d84c9e5148fe",
+    "title": "Expected SSD available-space series missing",
+    "condition": "ssd_series_missing",
+    "severity": "warning",
+    "pending": "5m"
+  },
+  {
+    "uid": "hl-5bc8a1dff86c85880f92",
+    "title": "Restic structural verification overdue",
+    "condition": "structural_overdue",
+    "severity": "warning",
+    "pending": "1h"
+  },
+  {
+    "uid": "hl-19d81ad9173e7de37fcf",
+    "title": "Restic full-data verification overdue",
+    "condition": "full_data_overdue",
+    "severity": "warning",
+    "pending": "1h"
+  },
+  {
+    "uid": "hl-2fa9ea7894c8befba78e",
+    "title": "Restic maintenance operation failed",
+    "condition": "restic_maintenance_failed",
+    "severity": "warning",
+    "pending": "0s"
+  },
+  {
+    "uid": "hl-66b11906c5ce1be0655d",
+    "title": "Required Restic maintenance telemetry missing",
+    "condition": "restic_maintenance_telemetry_lost",
+    "severity": "warning",
+    "pending": "5m",
+    "description": "One or more expected maintenance series are missing for enabled Restic. Overdue and never-successful signals alone cannot establish maintenance health."
+  },
+  {
+    "uid": "hl-3dcd89159e1e5e9075db",
+    "title": "Restic maintenance has no recorded success",
+    "condition": "restic_maintenance_never_succeeded",
+    "severity": "warning",
+    "pending": "1h",
+    "description": "The collector explicitly reports no successful completion for this operation. Check the rollout and maintenance history."
+  }
+]
