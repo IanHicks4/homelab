@@ -43,7 +43,7 @@ The repo shows these main architectural pieces:
 | `n8n` | n8n | Workflow automation and webhooks | `n8n.kai.coach` internal route; address-form webhook route | Internal/private via Pi-hole DNS | `/srv/docker/n8n` | Backup script and restore runbook exist |
 | `paperless` | Paperless-ngx, PostgreSQL, Valkey | Document management for scanned paper records and personal/project records, including OCR, search, metadata, and tagging | Internal Caddy route `paperless.kai.coach`; proxy network; no direct host port | Internal/private; no public exposure claimed | `data`, `media`, `export`, `consume`, `postgres`, and `valkey` under `/srv/docker/paperless` | Legacy production backup manually tested and scheduled in root crontab. Candidate historical restore passed in isolation |
 | `speedtest-tracker` | Speedtest Tracker | Network speed history | `100.77.136.106:8082`; proxy network | Needs verification | `./config` | Backup script and restore runbook exist |
-| `vaultwarden` | Vaultwarden | Password manager | `vault.kai.coach` Caddy route | Internal/private via Pi-hole DNS | `./data` | Backup script and restore runbook exist |
+| `vaultwarden` | Vaultwarden | Password manager | `vault.kai.coach` Caddy route | Internal/private via Pi-hole DNS | `./data` | V2 three-hour fixed-UTC backup schedule and alerts accepted in D.6 |
 | `vikunja` | Vikunja, PostgreSQL | Internal task and project management | `vikunja.kai.coach`; `tls internal`; proxy to `vikunja:3456` | Internal/private; no public exposure claimed | `/srv/docker/vikunja/files`, `/srv/docker/vikunja/db`, `.env` | Backup script and restore runbook exist |
 | `vpn` | Gluetun, qBittorrent | VPN-bound torrent client | `100.77.136.106:8080` | No | VPN config, qBittorrent config, `/mnt/media` | Backup script and restore runbook exist |
 | `wedding-address-form` | nginx static site | Address form frontend | `address.kai.coach` route | Public address form; webhook proxies internally to n8n | Static `./html`; n8n handles webhook | Needs verification |
@@ -943,7 +943,7 @@ Backup relevance:
 
 - Verified backup script: `scripts/backups/backup-vault.sh`.
 - Verified restore runbook: `runbooks/restore-vaultwarden.md`.
-- The backup script archives Vaultwarden data and syncs the live data directory under `/mnt/backupshare/vaultwarden`.
+- The V2 timer runs on a three-hour fixed-UTC schedule with bounded retries for qualifying destination preflight outages. The RPO is six hours. Vaultwarden freshness routes through the V2 Grafana alerts. The owner retired the Vaultwarden cron entry and removed Vaultwarden from the legacy critical freshness allowlist. The legacy script, archives and collector are retained. [D.6 production evidence](homelab-v2/backup-production-validation.md#d6-vaultwarden-production-migration)
 - Vaultwarden data and environment-derived admin configuration are sensitive and must not be committed to Git.
 
 Monitoring/logging relevance:
@@ -1128,7 +1128,7 @@ Backup scripts are under `scripts/backups/`. Restore runbooks are under `runbook
 
 Some backup scripts require root because they archive sensitive or permission-restricted data. Sensitive files such as `.env` files, Authelia secrets, VPN/WireGuard secrets, Homepage integration secrets, n8n credentials/workflows, Vaultwarden data, Caddy certificate state, and DDNS API keys must not be committed to Git.
 
-The repository proves script and runbook presence but generally does not prove scheduling. Paperless is an explicit exception: the human operator confirms its script is installed in root crontab and has completed a successful manual production run, although the exact cron expression is not documented. Verify operational schedules with crontab or the relevant scheduler on the host.
+The repository proves script and runbook presence but generally does not prove scheduling. Vaultwarden uses the owner-verified V2 systemd timer. Paperless is also an explicit exception: the human operator confirms its script is installed in root crontab and has completed a successful manual production run, although the exact cron expression is not documented. Verify operational schedules with crontab or the relevant scheduler on the host.
 
 Verified backup scripts:
 
@@ -1185,7 +1185,7 @@ Backup coverage summary:
 | Service/stack | Backup script path | Restore runbook path | Backup scope | Sensitivity notes | Status |
 |---|---|---|---|---|---|
 | Immich | `scripts/backups/backup-immich.sh` (candidate) | `runbooks/restore-immich.md` | Legacy cluster dump and media mirror. Candidate encrypted versioned media, SQL and configuration | `.env`, personal media, and database metadata are sensitive | Candidate historical restore verified in isolation. Production full-library recovery and cutover remain open |
-| Vaultwarden | `scripts/backups/backup-vault.sh` | `runbooks/restore-vaultwarden.md` | Vaultwarden data archive and data sync | Vault data and admin-token-derived configuration are sensitive | complete |
+| Vaultwarden | `scripts/backups/backup-vault.sh` | `runbooks/restore-vaultwarden.md` | Completion-marked V2 recovery points with quiesced SQLite. Legacy archives and script retained | Vault data and admin-token-derived configuration are sensitive | D.6 migration accepted. Functional production restoration and production RTO remain open |
 | n8n | `scripts/backups/backup-n8n.sh` | `runbooks/restore-n8n.md` | `/srv/docker/n8n` archive after stopping n8n | Workflows, credentials, and runtime state are sensitive | complete |
 | Authelia | `scripts/backups/backup-authelia.sh` | `runbooks/restore-authelia.md` | `/srv/docker/authelia` archive including config, secrets, and Redis data | `jwt_secret`, `session_secret`, and `storage_encryption_key` must be restored exactly | complete |
 | Homepage/Uptime Kuma/Glances | `scripts/backups/backup-homepage-stack.sh` | `runbooks/restore-homepage-stack.md` | `/srv/docker/homepage-stack` archive including Homepage config and Uptime Kuma data | `homepage-config/.env`, integration secrets, notification data, and monitor data are sensitive | complete |
