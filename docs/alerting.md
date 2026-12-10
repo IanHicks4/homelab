@@ -72,13 +72,13 @@ Use policy-based delivery for these candidates so direct per-rule contact select
 
 **Purpose:** Detect stale backups for services classified as critical.
 
-**PromQL/query shape:**
+**Owner-reported PromQL after Vaultwarden migration**
 
 ```promql
-homelab_backup_age_seconds{<critical-backup-selector>} > <critical-threshold-seconds>
+homelab_backup_age_seconds{backup=~"n8n|authelia|homepage-stack|ddns|caddy|vikunja|paperless"}
 ```
 
-The exact label selector and threshold seconds need verification in the Grafana UI.
+The owner removed Vaultwarden from this allowlist after accepting V2 monitoring. Independent Grafana readback, evaluation of the remaining workloads and verification of the configured threshold remain open. [D.6 production evidence](homelab-v2/backup-production-validation.md#d6-vaultwarden-production-migration)
 
 **Threshold:** Configured critical-backup maximum age. Needs verification in Grafana UI.
 
@@ -95,7 +95,17 @@ The exact label selector and threshold seconds need verification in the Grafana 
 3. Confirm the relevant backup script last completed successfully.
 4. Confirm the backup destination was available when that backup was expected to run.
 5. Inspect the selected archive under `/mnt/backupshare/<stack>/archive/` when the share is mounted.
-6. Verify operational scheduling with crontab or the active scheduler; scheduling is not documented as code in this repository.
+6. Check the active scheduler for the affected workload.
+
+### Vaultwarden legacy alert rollback
+
+For an owner-approved alert rollback, capture the current **Critical Backups Stale** rule privately. Confirm the legacy collector is running and Prometheus has a Vaultwarden freshness series. Change only the allowlist, restoring `vaultwarden` alongside the existing workloads. The saved pre-cutover query was:
+
+```promql
+homelab_backup_age_seconds{backup=~"vaultwarden|n8n|authelia|homepage-stack|ddns|caddy|vikunja|paperless"}
+```
+
+Keep any later approved allowlist edits and preserve the rule's threshold, evaluation, labels and routing. Read back the saved query in Grafana, check all expected legacy series and verify that the legacy rule evaluates and delivers through its existing route. Keep V2 coverage during the handoff. Any temporary V2 silence during rollback must match only Vaultwarden workload instances and leave shared telemetry and other workloads' coverage in place. [Scheduler rollback](homelab-v2/backup-deployment-engineering.md#vaultwarden-production-rollback)
 
 ### Standard Backups Stale
 
