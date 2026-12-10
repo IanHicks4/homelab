@@ -112,7 +112,9 @@ On release `a6c85d274ab780478b01b46ddd6b812ecdbe395a`, the first supervised Immi
 
 The PostgreSQL 14.19 client received both queries in one `--command` argument and printed the final result only. The former mock printed both results and masked the failure. PR #65 split the arguments and added regression coverage for complete metadata and fail-closed handling. The operator subsequently verified the prior and corrected output against genuine PostgreSQL. The corrected query returned `140019` and all eight extensions, and both backups passed publication and independent metadata readback. **Resolved for the tested runtime behavior.** [PostgreSQL 14 psql](https://www.postgresql.org/docs/14/app-psql.html) · [Immich runtime evidence](backup-runtime-validation.md#immich)
 
-Phase 1.4g also verified an exact historical restore, cold CIFS outage handling and cooperative cancellation during SQL export. The later scheduled outage and retry passed in isolation. Other interruption phases, production persistence and full-library recovery remain open. Keep candidate timers inactive for reproductions and select the exact historical point from private evidence. [Restore procedure](../../runbooks/restore-immich.md) · [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
+Phase 1.4g also verified an exact historical restore, cold CIFS outage handling and cooperative cancellation during SQL export. The later scheduled outage and retry passed in isolation. Other interruption phases and full-library production recovery remain open. Keep candidate timers inactive for reproductions and select the exact historical point from private evidence. [Restore procedure](../../runbooks/restore-immich.md) · [Remaining acceptance gates](backup-runtime-validation.md#remaining-acceptance-gates)
+
+The owner later completed the production persistence review for the identified capture scope. [Immich production evidence](backup-production-validation.md#readiness-and-provisioning)
 
 ## Phase 1.4h monitoring and scheduler validation
 

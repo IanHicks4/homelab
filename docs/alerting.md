@@ -111,13 +111,13 @@ Keep any later approved allowlist edits and preserve the rule's threshold, evalu
 
 **Purpose:** Detect stale backups for services classified as standard/non-critical.
 
-**PromQL/query shape:**
+**Owner-reported PromQL after Immich migration**
 
 ```promql
-homelab_backup_age_seconds{<standard-backup-selector>} > <standard-threshold-seconds>
+homelab_backup_age_seconds{backup=~"logging|arr|vpn|jellyfin|speedtest-tracker|monitoring"}
 ```
 
-The exact label selector and threshold seconds need verification in the Grafana UI.
+The owner removed only `immich-postgres` from the standard allowlist, confirmed the rule was saved and evaluates normally, and left **Critical Backups Stale** as shown above. Immich uses the shared V2 monitoring and Discord routes. Independent Grafana API readback, post-change per-series evaluation and verification of the legacy threshold remain open. Historical metric series can remain in Prometheus. [Production monitoring evidence](homelab-v2/backup-production-validation.md#v2-monitoring) · [Legacy transition evidence](homelab-v2/backup-production-validation.md#legacy-monitoring-and-outstanding-work)
 
 **Threshold:** Configured standard-backup maximum age. Needs verification in Grafana UI.
 
@@ -134,6 +134,16 @@ The exact label selector and threshold seconds need verification in the Grafana 
 3. Check the corresponding backup archive when `/mnt/backupshare` is mounted.
 4. Review backup-script output or operational scheduler logs.
 5. Do not treat an intentionally unmounted desktop backup share as an immediate failure; determine whether the backup age exceeded its allowed window.
+
+### Immich legacy alert rollback
+
+For an owner-approved rollback, retain a protected copy of the current **Standard Backups Stale** rule. Confirm the legacy collector is running and verify Immich freshness in Prometheus after an approved legacy backup. Restore only `immich-postgres` to the current standard allowlist. The pre-cutover selector was:
+
+```promql
+homelab_backup_age_seconds{backup=~"immich-postgres|logging|arr|vpn|jellyfin|speedtest-tracker|monitoring"}
+```
+
+Preserve any later approved selector edits, the critical rule, and the existing threshold, evaluation, labels and routing. Read back the saved rule in Grafana and verify legacy evaluation and delivery through the existing route. Keep V2 coverage in place during the handoff. Scope any approved temporary V2 silence to Immich workload instances and keep shared telemetry alerts active. [Scheduler rollback](homelab-v2/backup-deployment-engineering.md#immich-production-rollback)
 
 ### Prometheus Target Down
 
