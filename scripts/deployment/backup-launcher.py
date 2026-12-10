@@ -48,9 +48,10 @@ VARS = {
         "path": "DOCKER_SOCKET SOURCE_MOUNT STORAGE_ROOT COMPOSE_FILE ENV_FILE STAGE_ROOT LOCK_FILE CIFS_MOUNT RECORD_ROOT",
         "name": "APP_CONTAINER DB_CONTAINER BROKER_CONTAINER COMPOSE_PROJECT DB_NAME DB_USER",
         "size": "CAPTURE_BUDGET DB_BUDGET DEST_RESERVE", "seconds": "OP_TIMEOUT STOP_TIMEOUT",
-        "short": "BROKER_READY_DEADLINE DB_READY_DEADLINE READINESS_INTERVAL READINESS_PROBE_TIMEOUT",
-        "fstype": "SOURCE_FSTYPE", "device": "SOURCE_DEVICE", "share": "CIFS_SOURCE",
-        "boolean": "STOPPED_BROKER_RDB_CONFIRMED"}),
+        "short": "BROKER_READY_DEADLINE DB_READY_DEADLINE READINESS_INTERVAL READINESS_PROBE_TIMEOUT "
+                 "COORDINATION_TIMEOUT APP_READY_DEADLINE",
+        "image_digest": "APP_IMAGE_DIGEST",
+        "fstype": "SOURCE_FSTYPE", "device": "SOURCE_DEVICE", "share": "CIFS_SOURCE"}),
     "restic": ("LR", {
         "path": "REPOSITORY REPOSITORY_MOUNT CREDENTIAL_FILE LOCK_FILE STAGE_ROOT SOURCE SOURCE_MOUNT STATUS_ROOT",
         "device": "REPOSITORY_DEVICE SOURCE_DEVICE", "repo": "REPOSITORY_ID", "name": "SNAPSHOT_HOST",
@@ -79,12 +80,16 @@ def exact(value, names):
 def parse_env(service, values):
     prefix, groups = VARS[service]
     types = {f"{prefix}_{name}": kind for kind, names in groups.items() for name in names.split()}
+    if service == "paperless" and isinstance(values, dict) and "PL_STOPPED_BROKER_RDB_CONFIRMED" in values:
+        # Existing protected configurations may still carry this flag.
+        types["PL_STOPPED_BROKER_RDB_CONFIRMED"] = "boolean"
     require(type(values) is dict and values.keys() == types.keys())
     patterns = {
         "name": r"[A-Za-z0-9][A-Za-z0-9_.-]*", "optional_name": r"[A-Za-z0-9_.-]*",
         "device": r"/dev/[A-Za-z0-9_./:\[\]\\-]+", "share": r"//[^/\s]+/[^\s]+",
         "repo": r"[a-f0-9]{64}", "fstype": r"ext4|xfs|btrfs|zfs", "yes": r"yes",
         "boolean": r"yes|no",
+        "image_digest": r"ghcr\.io/paperless-ngx/paperless-ngx@sha256:[a-f0-9]{64}",
     }
     for name, kind in types.items():
         value = values[name]
@@ -119,7 +124,6 @@ def config(service, etc, var):
         recovery = bounded(data["recovery_seconds"][op], MIN_RECOVERY[service], 720)
         require(normal + recovery + FINALIZATION_GRACE + START_ALLOWANCE < OUTER_START_SECONDS
                 and recovery + FINALIZATION_GRACE < OUTER_STOP_SECONDS)
-    require(service != "paperless" or not data["scheduled"]["backup"])
     if not (any(data["scheduled"].values()) or any(data["manual"].values())):
         return data, f"{info.st_ino}:{info.st_ctime_ns}"
     env = parse_env(service, data["env"])
@@ -142,9 +146,11 @@ def config(service, etc, var):
         require(all(int(env["LR_MAINTENANCE_SECONDS"]) < data["deadlines"][op] for op in
                     ("structural", "full_data", "retention")))
     if service == "paperless":
-        require(int(env["PL_OP_TIMEOUT"]) < data["deadlines"]["backup"])
+        require(int(env["PL_OP_TIMEOUT"]) + int(env["PL_COORDINATION_TIMEOUT"]) < data["deadlines"]["backup"])
         require(sum(int(env[k]) for k in ("PL_BROKER_READY_DEADLINE", "PL_DB_READY_DEADLINE",
-                                         "PL_READINESS_PROBE_TIMEOUT")) + 120 <= data["recovery_seconds"]["backup"])
+                                         "PL_APP_READY_DEADLINE", "PL_STOP_TIMEOUT"))
+                + int(env["PL_APP_READY_DEADLINE"]) + 120
+                <= data["recovery_seconds"]["backup"])
     data["env"] = env
     return data, f"{info.st_ino}:{info.st_ctime_ns}"
 
@@ -190,6 +196,12 @@ class Events:
 
     def line(self, text, observed):
         service = self.service
+        if service == "paperless" and re.fullmatch(
+            r"job=paperless event=(?:coordination_started|producers_fenced|worker_busy|worker_drained|worker_stopped|"
+            r"capture_started|capture_ended|application_ready|unsupported_topology|coordination_failed)"
+            r" monotonic_cs=[0-9]{1,16}", text
+        ):
+            print(text, file=sys.stderr, flush=True)
         validated = re.fullmatch(fr"job={service} outcome=validated recovery_id=({ID}) retryable=no", text)
         published = re.fullmatch(fr"job={service} event=published recovery_id=({ID}) published_at_utc=({UTC})", text)
         if validated and len(self.validated) < 2:
@@ -521,8 +533,8 @@ def dispatch(args, etc, var, release, promotion, deployment_fd, stop):
             if job == "paperless":
                 require(args.writers_paused)
                 env["PL_WRITERS_PAUSED"] = "yes"
-        if args.writers_paused:
-            require(mode == "manual" and job == "paperless")
+        if job == "paperless" and mode in ("regular", "retry"):
+            env["PL_EXECUTION"] = "scheduled"
         if state != before:
             atomic_json(state_file, state)
         if mode is None or stop.requested:

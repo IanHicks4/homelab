@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 RETRY_INTERVAL = 1800
 MAX_RETRIES = 2
 REGULAR_GRACE = 900
-RETRY_JOBS = {"vaultwarden", "immich"}
+RETRY_JOBS = {"vaultwarden", "immich", "paperless"}
 DAILY = {
     "vaultwarden": tuple((hour, 15) for hour in (2, 5, 8, 11, 14, 17, 20, 23)),
     "immich": ((6, 0), (18, 0)),

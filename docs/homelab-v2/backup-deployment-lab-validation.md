@@ -144,6 +144,20 @@ Use the exact candidate specification and template for the mitigation run. Confi
 
 Measure from fault injection to first webhook receipt for exporter loss (three minutes), collector-feed loss (four minutes) and sustained datasource failure (five minutes). Measure from the first zero predicate evaluation to matching webhook receipt for genuine workload resolution (three minutes). Require firing and resolved delivery. Preserve the timing and grouping evidence if a target is missed and propose a separate timing change for review. Production selectors, actual external Discord delivery and separate monitoring during host loss remain distinct gates.
 
+## Paperless unattended validation
+
+Use a disposable Paperless 3.2.1 project on the existing validation client, distinct protected fixture state, and a dedicated publication directory on the isolated Samba share. Pin PostgreSQL 18.6 and Valkey 9.1.2 and verify candidate release files through the normal installer. Verify both an ordinary manual invocation and a genuine 10:00 or 22:00 UTC timer dispatch with the production template and its unchanged five-minute calendar. In the lab, the Paperless instance may use a temporary service drop-in to select the isolated release, config and state paths. Preserve the existing state and all genuine timestamps.
+
+| Cases | Evidence to collect |
+| --- | --- |
+| PL-U01 to PL-U03 | Exact manual publication and registration. Test genuine OCR, admitted and reserved uploads, and an upload spanning producer fencing. Record worker drain and post-capture HTTP and worker readiness. |
+| PL-U04 to PL-U08 | Preserve ETA work, reject forced or ambiguous lifecycle, reconcile timed-out s6 transitions, and cancel during producer fencing and SQL or broker stop. Record service availability, attempt outcome and previous recovery ID. |
+| PL-U09 to PL-U11 | Arm a target-side Samba restart before stopping the service for the cold outage. Record destination-only status 75 and the real eligible retry, no retry for permission or post-coordination failures, and no duplicate on subsequent ticks. Exercise exhaustion, supersession and reboot persistence in deterministic regressions. |
+| PL-U12 | Install the checker-only package in the lab, verify package ownership, test valid and damaged RDBs in the restricted launcher environment, remove and reinstall, then check the frozen Paperless RDB. |
+| PL-U13 | Restore the exact unattended recovery ID into a separate stack. Verify stored source bytes, task replay decision, metadata, search, authentication and intake. |
+
+Use finite fixture settings and record timestamps for coordination, the producer fence, worker drain, local quiesced capture, and verified recovery. Keep directories and service settings private. Restore lab settings at the end and record what was retained. [Paperless results](backup-runtime-validation.md#paperless) · [Managed checker](paperless-backup-engineering.md#managed-checker)
+
 ## Authorized VM exercise
 
 1. Review exact commit, candidate unit contents and config. Follow the [staging procedure](backup-deployment-engineering.md). Verify trusted runtime and unit files, stable locks, credential access, approved environment and phase-specific restore prerequisites.
