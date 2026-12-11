@@ -1,6 +1,6 @@
 # Paperless backup engineering
 
-The V2 candidate supports supervised manual backups and opted-in scheduling at 10:00 and 22:00 UTC. Both modes use the same staged Paperless coordination. The approved off-host RPO is 24 hours. The production legacy job runs at 05:35 local. Production enablement requires separate approval. [Recovery policy](recovery-objectives.md) · [Compose definition](../../compose/paperless/compose.yaml) · [Isolated runtime evidence](backup-runtime-validation.md#paperless)
+The owner accepted Paperless V2 production execution, scheduling and monitoring on December 11, 2026. Production runs at 10:00 and 22:00 UTC, with a 24-hour off-host RPO. The owner paused the legacy 05:35 local entry and retained its script and archives. [Paperless production evidence](backup-production-validation.md#paperless-production-migration) · [Recovery policy](recovery-objectives.md)
 
 ## Backup method
 
@@ -90,6 +90,4 @@ Treat a checker update as a reviewed package and runtime pin change, with compat
 
 Run the Paperless and deployment regression suites as an ordinary user and exercise the managed checker plus current runtime in the isolated lab. Follow the dedicated validation matrix and restore the new exact unattended ID into an independent stack. [Validation checklist](backup-deployment-lab-validation.md#paperless-unattended-validation) · [Runtime evidence](backup-runtime-validation.md#paperless) · [Restore procedure](../../runbooks/restore-paperless.md)
 
-Keep the production legacy backup and alerting until individually approved cutover, then prevent overlap. Production rollout requires the approved checker and protected config, confirmation of the required no-external-writer condition, effective child-directory SMB permissions, verified downtime and readiness, a first supervised recovery point, monitoring and notification checks, and a separately authorized regular timer dispatch. Reconcile the legacy monitor only after these checks. A 12-hour schedule provides two daily opportunities and still depends on the off-host destination. Full production recovery, sustained RPO, SEC-01 and independent encrypted protection remain open.
-
-For rollback, stop the Paperless timer, atomically disable the schedule in protected JSON, let the invocation and finalization settle, and verify readiness. Preserve the shared locks and durable state, previous releases and both generations of recovery points. Restore the compatible previous config and checker as applicable. Resume a legacy schedule only after separately approved rollback and after confirming that no V2 dispatch can overlap. [Change control](../change-control.md)
+Production uses the verified managed checker, protected configuration and existing V2 monitoring. Further production work includes a functional restore, representative RTO, sustained RPO, Paperless-specific Discord delivery, SEC-01 and independent encrypted protection. [Paperless production evidence](backup-production-validation.md#paperless-production-migration) · [Paperless production rollback](backup-deployment-engineering.md#paperless-production-rollback)

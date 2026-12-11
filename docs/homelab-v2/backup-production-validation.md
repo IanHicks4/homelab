@@ -142,4 +142,89 @@ The supplied journal covered 2026-12-10 06:35 to 19:00 UTC and showed exactly on
 
 The owner inspected both legacy freshness selectors in Grafana, left **Critical Backups Stale** unchanged and removed only `immich-postgres` from **Standard Backups Stale**. The owner confirmed the edited rule was saved and evaluates normally. Before the edit, Prometheus contained the 13 remaining legacy workload series plus the historical Immich and Vaultwarden series. The legacy collector remains unchanged and historical series can remain. Independent API readback and post-change per-series evaluation evidence were not supplied. [Final selectors and alert rollback](../alerting.md#standard-backups-stale)
 
-The owner accepted the online database-first consistency risk for this migration. Full independent production restoration, representative production RTO, independent recovery credential and image retrieval, effective server-side share access and verification of additional external-library dependencies remain outstanding. SEC-01, independent encrypted/offsite protection, and deferred isolated failure and monitoring scenarios remain open. Legacy backup data retirement requires separate authorization. Phase 1.4, Phase 1 and the overall V2 backup migration remain open, including Paperless and Local Restic production migrations. [Acceptance criteria](acceptance-criteria.md) · [Roadmap](migration-roadmap.md)
+The owner accepted the online database-first consistency risk for this migration. Full independent production restoration, representative production RTO, independent recovery credential and image retrieval, effective server-side share access and verification of additional external-library dependencies remain outstanding. SEC-01, independent encrypted/offsite protection, and deferred isolated failure and monitoring scenarios remain open. Legacy backup data retirement requires separate authorization. Phase 1.4, Phase 1 and the overall V2 backup migration remain open, including the Local Restic production migration. [Acceptance criteria](acceptance-criteria.md) · [Roadmap](migration-roadmap.md)
+
+## Paperless production migration
+
+**The owner accepted production backup execution, scheduling and monitoring on December 11, 2026.** The production observations in this section were supplied or explicitly confirmed by the owner during supervised deployment. The coordinated OCR and upload stress tests and the exact-ID restore used synthetic data in the isolated lab. [Isolated validation](backup-runtime-validation.md#coordinated-paperless-follow-on) · [Acceptance criteria](acceptance-criteria.md)
+
+### Runtime, checker and configuration
+
+On December 10 the owner imported the PR #77 merge revision `643d4bc45d90529671fc6c9ea050e0ca9d5d25f3` by verified Git bundle into the protected root-owned deployment repository. All 11 installer artifact checks passed, and staging and atomic promotion succeeded. The previous release, `6655f6a1b6ad6a78181d0a4e8095bbf522128249`, remains available. Existing Vaultwarden and Immich recovery registrations were preserved. Both workloads subsequently completed scheduled backups successfully under the promoted release, and the V2 collector continued normal execution.
+
+The owner installed `homelab-valkey-rdb-checker` version `9.1.5-1` for amd64. The package SHA-256 was `e3a3fc2ef74372480ad9758a49c96d14e0cc58f63bb598195a96f7ebed5349ea`. The root-owned mode-0755 executable at `/usr/bin/valkey-check-rdb` had SHA-256 `11f76c2541c3a31c58babc062469da693e0dec7765c4138973bba3a71d469c44`, matching the isolated checker. It resolved under the restricted launcher PATH and verified the existing production Valkey 9.1.2 RDB with a valid checksum and exit 0. [Managed checker procedure](paperless-backup-engineering.md#managed-checker)
+
+| Setting | Owner-confirmed value |
+| --- | --- |
+| Paperless | 3.2.1, source revision `7575d6078227ebdb4cf443f263d53ebc7575aa37` |
+| App image | `ghcr.io/paperless-ngx/paperless-ngx@sha256:5fa76604a81df6945086e0837b14b56543d137e8ce4f311cc5d9ebe907e74e79` |
+| Database and broker | PostgreSQL 18.6, effective engine `postgresql`. Valkey 9.1.2, RDB-only |
+| Application root | `/srv/docker/paperless` |
+| Protected workload config | `/etc/homelab/backups/paperless.json` |
+| Local staging | `/var/lib/homelab/backup-staging/paperless` |
+| Publication root | `/mnt/homelab-backups/paperless/recovery-records` on the dedicated HomelabBackups CIFS share |
+
+The protected configuration and locks were root-owned with mode 0600. The existing invocation lock was preserved. Local staging and remote publication appeared root-owned with mode 0700 on Linux. Windows ACL inspection of the publication directory showed inherited FullControl for SYSTEM and Administrators and Modify/Synchronize for the dedicated backup identity. The owner reported manual web and mobile use with no independent automated writers.
+
+| Approved budget | Value |
+| --- | ---: |
+| Application capture | 1 GiB |
+| Database | 256 MiB |
+| Destination reserve | 100 GiB |
+| Coordination | 120 s |
+| Long operation | 180 s |
+| Stop | 30 s |
+| Broker readiness | 60 s |
+| Database readiness | 30 s |
+| Application readiness | 90 s |
+| Readiness interval | 2 s |
+| Readiness probe | 5 s |
+| Normal launcher deadline | 600 s |
+| Cancellation recovery allowance | 600 s |
+
+The supervised manual run used a transient systemd unit with a 24-minute start ceiling and a 13-minute stop ceiling.
+
+### Production backup and scheduler cutover
+
+| Evidence | Supervised manual | First unattended |
+| --- | --- | --- |
+| Start or regular dispatch (UTC) | 06:14:22 | 10:00:07 |
+| Capture (UTC) | 06:14:47 | 10:00:33 |
+| Completion (UTC) | 06:15:28 | 10:01:13 |
+| Duration | 66 s | 66 s |
+| Recovery ID | `20261211T061429Z-7XVAm0EkRz` | `20261211T100014Z-DKsIRBPjz1` |
+| Manifest SHA-256 | `ee9366300c5a0ceffb2a41fff21c8c43328af8a8c4281fa552b115fe2a001cb0` | `cb70676628f9956d2020e372eddf6e324d74169ff4e468604c451ae0782c90b3` |
+| Result | Success, exit 0, destination verified | Success, exit 0, destination verified |
+
+Both runs occurred on December 11. For the manual set, the owner independently recomputed all artifact checksums, matched the registered manifest digest, verified the empty completion marker and inspected capture metadata. The recorded consistency was `quiesced_application_and_broker`. The set contained `application.tar.gz` (140,581,260 bytes), `database.sql.gz` (885,014 bytes), `broker.tar.gz` (1,465 bytes) and `capture.json` (1,478 bytes). The app recovered, its container was healthy, and the owner confirmed Paperless functionality.
+
+The owner saved the complete root crontab and commented out only the Paperless 05:35 local entry. The resulting complete crontab preserved unrelated active entries and the previously retired Vaultwarden and Immich entries. No legacy Paperless invocation remained active. The legacy script and archives were retained.
+
+The owner set `manual.backup=false` and `scheduled.backup=true` and enabled and started `homelab-backup@paperless.timer`. Five-minute eligibility checks select regular windows at 10:00 and 22:00 UTC. Qualifying destination preflight outages can receive up to two same-window retries, 30 minutes apart. The off-host RPO is 24 hours.
+
+The first unattended run automatically registered the exact recovery ID. Durable scheduler state showed zero retries and null `due`, `pending` and `last_abandoned`. Subsequent eligibility checks through 18:40 UTC did not dispatch another Paperless backup.
+
+| Observed phase | Manual | Scheduled |
+| --- | ---: | ---: |
+| Producer fence | 1.36 s | 1.39 s |
+| Worker drain | 7.24 s | 7.32 s |
+| Worker shutdown | 5.11 s | 5.28 s |
+| Coordination start to capture start | 17.63 s | 17.95 s |
+| Quiesced capture | 0.74 s | 0.79 s |
+| Capture end to verified readiness | 24.58 s | 24.56 s |
+| Fence closure to verified readiness | 41.59 s | 41.91 s |
+| Total execution | 66 s | 66 s |
+
+Fence closure to verified readiness measures a specific interval in the backup lifecycle. Complete user-visible interruption and disaster-recovery RTO still require separate measurement. The production runs used ordinary workload conditions, with concurrent OCR and slow-upload stress covered in isolation. [Isolated stress and restore results](backup-runtime-validation.md#coordinated-paperless-follow-on)
+
+### Paperless monitoring acceptance
+
+The owner verified the existing V2 collector, Prometheus recording rules and Grafana alert predicates. Paperless uses the shared Discord routes. Workload enabled, status valid, recovery known, recovery presence and destination state each read 1. Backup attempt state was 2 and exit code was 0. All eight Paperless alert predicates read 0. The warning and critical freshness thresholds were 64,800 and 86,400 seconds respectively.
+
+The service-recovery assessment metric read `-1` (unknown, with no separate assessment recorded). The journal, container health and owner-confirmed functionality established successful app recovery. Production restore telemetry remained unknown.
+
+The owner accepted shared Vaultwarden and Immich Discord firing and resolution evidence and did not deliberately induce a production Paperless failure. Paperless-specific delivery remains open. The owner confirmed removal of only `paperless` from the legacy Critical Backups Stale selector. The Standard selector and legacy metric producer stayed in place. Independent Grafana API readback and post-edit evaluation remain unverified. [Exact selectors and alert rollback](../alerting.md#critical-backups-stale)
+
+### Paperless outstanding work
+
+Complete a functional restore of a production set, measure representative disaster-recovery RTO and demonstrate sustained 24-hour RPO compliance. Verify independent retrieval of recovery credentials and images, independent encrypted/offsite protection and Paperless-specific Discord firing and resolution. SEC-01 and production-wide confidentiality remediation, retention policy and authorized cleanup, deferred runtime and monitoring scenarios, Local Restic production migration and the remaining Phase 1.4, Phase 1 and overall V2 gates remain open. [Paperless production rollback](backup-deployment-engineering.md#paperless-production-rollback) · [Findings register](findings-register.md) · [Acceptance criteria](acceptance-criteria.md)
