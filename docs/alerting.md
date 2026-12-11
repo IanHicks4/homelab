@@ -40,7 +40,7 @@ Additional `homelab_backup_*` series and their labels may be present. Inspect th
 
 The repository does not contain the producer or scheduler that writes `backup_status.prom`. The reconciled node-exporter setting proves collection intent, not metric freshness or writer health.
 
-Paperless-ngx is an active, sensitive internal service. The operator confirmed a successful manual run of the legacy production backup and its root-crontab scheduling. Verify the exact cron expression, legacy freshness output and UI-managed per-workload rule during an authorized production check. The completion-marked candidate remains manual-only. [Paperless backup engineering](homelab-v2/paperless-backup-engineering.md)
+Paperless uses V2 production monitoring. The owner observed all eight predicates at zero and accepted shared Discord delivery evidence from Vaultwarden and Immich. Paperless-specific firing and resolution remain open. [Paperless monitoring evidence](homelab-v2/backup-production-validation.md#paperless-monitoring-acceptance)
 
 ## Candidate backup status reporting
 
@@ -72,13 +72,13 @@ Use policy-based delivery for these candidates so direct per-rule contact select
 
 **Purpose:** Detect stale backups for services classified as critical.
 
-**Owner-reported PromQL after Vaultwarden migration**
+**Owner-confirmed PromQL after Paperless migration**
 
 ```promql
-homelab_backup_age_seconds{backup=~"n8n|authelia|homepage-stack|ddns|caddy|vikunja|paperless"}
+homelab_backup_age_seconds{backup=~"n8n|authelia|homepage-stack|ddns|caddy|vikunja"}
 ```
 
-The owner removed Vaultwarden from this allowlist after accepting V2 monitoring. Independent Grafana readback, evaluation of the remaining workloads and verification of the configured threshold remain open. [D.6 production evidence](homelab-v2/backup-production-validation.md#d6-vaultwarden-production-migration)
+The owner removed Vaultwarden earlier and removed only Paperless at the Paperless cutover. The legacy metric producer remains active. Independent Grafana readback, evaluation of the remaining workloads and verification of the configured threshold remain open. [Paperless monitoring evidence](homelab-v2/backup-production-validation.md#paperless-monitoring-acceptance) · [D.6 production evidence](homelab-v2/backup-production-validation.md#d6-vaultwarden-production-migration)
 
 **Threshold:** Configured critical-backup maximum age. Needs verification in Grafana UI.
 
@@ -107,6 +107,10 @@ homelab_backup_age_seconds{backup=~"vaultwarden|n8n|authelia|homepage-stack|ddns
 
 Keep any later approved allowlist edits and preserve the rule's threshold, evaluation, labels and routing. Read back the saved query in Grafana, check all expected legacy series and verify that the legacy rule evaluates and delivers through its existing route. Keep V2 coverage during the handoff. Any temporary V2 silence during rollback must match only Vaultwarden workload instances and leave shared telemetry and other workloads' coverage in place. [Scheduler rollback](homelab-v2/backup-deployment-engineering.md#vaultwarden-production-rollback)
 
+### Paperless legacy alert rollback
+
+With owner approval, save the current Critical Backups Stale rule and verify the legacy Paperless freshness series. Add only `paperless` to the current allowlist, preserving later approved edits, thresholds and delivery settings. Verify saved rule evaluation and delivery before withdrawing Paperless V2 coverage. [Scheduler rollback](homelab-v2/backup-deployment-engineering.md#paperless-production-rollback)
+
 ### Standard Backups Stale
 
 **Purpose:** Detect stale backups for services classified as standard/non-critical.
@@ -117,7 +121,7 @@ Keep any later approved allowlist edits and preserve the rule's threshold, evalu
 homelab_backup_age_seconds{backup=~"logging|arr|vpn|jellyfin|speedtest-tracker|monitoring"}
 ```
 
-The owner removed only `immich-postgres` from the standard allowlist, confirmed the rule was saved and evaluates normally, and left **Critical Backups Stale** as shown above. Immich uses the shared V2 monitoring and Discord routes. Independent Grafana API readback, post-change per-series evaluation and verification of the legacy threshold remain open. Historical metric series can remain in Prometheus. [Production monitoring evidence](homelab-v2/backup-production-validation.md#v2-monitoring) · [Legacy transition evidence](homelab-v2/backup-production-validation.md#legacy-monitoring-and-outstanding-work)
+The owner removed only `immich-postgres` from the standard allowlist, confirmed the rule was saved and evaluates normally, and left **Critical Backups Stale** unchanged at the time of that edit. Immich uses the shared V2 monitoring and Discord routes. Independent Grafana API readback, post-change per-series evaluation and verification of the legacy threshold remain open. Historical metric series can remain in Prometheus. [Production monitoring evidence](homelab-v2/backup-production-validation.md#v2-monitoring) · [Legacy transition evidence](homelab-v2/backup-production-validation.md#legacy-monitoring-and-outstanding-work)
 
 **Threshold:** Configured standard-backup maximum age. Needs verification in Grafana UI.
 

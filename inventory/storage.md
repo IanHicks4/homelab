@@ -57,7 +57,8 @@ The repository Compose source is `compose/paperless`; the backup and restore def
 - `/srv/docker/paperless/consume` is the document-consumption path.
 - `/srv/docker/paperless/postgres` stores live PostgreSQL files; backups use a logical dump instead of archiving this directory.
 - `/srv/docker/paperless/valkey` stores persistent Valkey broker state.
-- `/mnt/backupshare/paperless/archive` stores application-state archives.
+- `/mnt/homelab-backups/paperless/recovery-records` stores completion-marked V2 production recovery sets. [Production evidence](../docs/homelab-v2/backup-production-validation.md#paperless-production-migration)
+- `/mnt/backupshare/paperless/archive` stores retained legacy application-state archives.
 - `/mnt/backupshare/paperless/postgres` stores compressed PostgreSQL logical dumps.
 - `/mnt/backupshare/paperless/redis` stores compressed Valkey persistence archives.
 
