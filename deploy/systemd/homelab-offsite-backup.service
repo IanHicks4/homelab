@@ -1,0 +1,18 @@
+[Unit]
+Description=Replicate validated Immich and Vaultwarden backups offsite
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=homelab-offsite
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/bin/python3 -I /opt/homelab-offsite/scripts/backups/replicate-offsite.py /etc/homelab/offsite/config.json /var/lib/homelab-offsite /var/lib/node_exporter/textfile_collector
+TimeoutStartSec=5h
+TimeoutStopSec=45s
+KillMode=control-group
+SuccessExitStatus=73

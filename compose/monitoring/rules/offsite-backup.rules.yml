@@ -1,0 +1,17 @@
+groups:
+  - name: homelab-offsite-backup
+    rules:
+      - record: homelab_offsite_capture_age_seconds
+        expr: |
+          time() - (max by (service) (homelab_offsite_capture_timestamp_seconds{
+            job="node",instance="host.docker.internal:9100",service=~"immich|vaultwarden"} > 0)
+            or on (service) label_replace(vector(0), "service", "immich", "__name__", ".*")
+            or on (service) label_replace(vector(0), "service", "vaultwarden", "__name__", ".*"))
+      - record: homelab_offsite_warning
+        expr: |
+          (homelab_offsite_capture_age_seconds >= bool 64800)
+            * (homelab_offsite_capture_age_seconds < bool 86400)
+      - record: homelab_offsite_critical
+        expr: |
+          (homelab_offsite_capture_age_seconds >= bool 86400)
+            + (homelab_offsite_capture_age_seconds < bool 0)

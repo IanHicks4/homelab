@@ -1,0 +1,21 @@
+{
+  "cifs_mount": "/mnt/homelab-backups",
+  "cifs_source": "//REVIEW/share",
+  "immich": {
+    "recovery_root": "/mnt/homelab-backups/immich/recovery-records",
+    "source_repository": "/mnt/homelab-backups/immich/repository",
+    "source_repository_id": "REVIEW_LOCAL_IMMICH_REPOSITORY_ID",
+    "source_password_file": "/etc/homelab/credentials/immich-restic",
+    "destination_repository": "s3:https://s3.us-east-005.backblazeb2.com/homelab-immich-art",
+    "destination_repository_id": "REVIEW_B2_IMMICH_REPOSITORY_ID",
+    "destination_password_file": "/etc/homelab/offsite/immich.password",
+    "s3_credentials_file": "/etc/homelab/offsite/immich.aws"
+  },
+  "vaultwarden": {
+    "recovery_root": "/mnt/homelab-backups/vaultwarden",
+    "destination_repository": "s3:https://s3.us-east-005.backblazeb2.com/homelab-vaultwarden-art",
+    "destination_repository_id": "REVIEW_B2_VAULTWARDEN_REPOSITORY_ID",
+    "destination_password_file": "/etc/homelab/offsite/vaultwarden.password",
+    "s3_credentials_file": "/etc/homelab/offsite/vaultwarden.aws"
+  }
+}
