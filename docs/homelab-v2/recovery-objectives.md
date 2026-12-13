@@ -53,9 +53,15 @@ Start with a 30-minute controlled retry interval. Validate behavior when the des
 | Important application and DNS configurations | 7 daily, 4 weekly, 3 monthly |
 | Important Proxmox guests | 4 weekly, 3 monthly |
 | Minecraft worlds | 7 daily while active, 4 weekly |
-| Local Restic | Retain existing 7 daily, 4 weekly, 6 monthly policy initially |
+| Local Restic | Simulate the 7 daily, 4 weekly, 6 monthly baseline and the 14 daily, 4 weekly, 6 monthly comparison policy |
 
 Preserve all existing recovery points until replacement retention policies are validated. Measure capacity and growth, verify coverage against recovery requirements, and obtain explicit approval before pruning.
+
+### Local Restic production policy
+
+The owner adopted daily backups and scheduled structural verification, retention simulation and full-data verification. Snapshot deletion and pruning require separate owner approval. The validated capture age warning is 36 hours and the critical age is 48 hours for supplemental Local Restic coverage. The approved application RPOs still depend on application-aware recovery points. Sustained Local Restic performance remains to be demonstrated. [Production evidence and schedules](backup-production-validation.md#local-restic-production-migration) · [Monitoring thresholds](backup-status-engineering.md#alert-candidates-and-missing-data)
+
+Local Restic shares the production SSD and captures a live filesystem. Exact-snapshot file restores establish representative file recovery, and full-data verification establishes stored data integrity. Representative application recovery and RTO, including recovery after losing the SSD, require functional restores and independent encrypted copies with tested credential retrieval. [Acceptance criteria](acceptance-criteria.md)
 
 ## Backup safety, monitoring and verification
 

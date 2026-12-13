@@ -58,6 +58,10 @@ Phase 1.4h verified the isolated Node Exporter and Prometheus scrape path, all 3
 
 **MON-F01 is mitigated with accepted residual risk.** Phase 1.4i.2 verified that critical exporter and feed-loss incidents reached the monitoring route within their targets and that workload resolutions explicitly left recovery unconfirmed. Workload alerts can still stop firing during sustained telemetry loss. The operator restored the lab's original provisioning after the exercise. Individual workload cutovers still require owner approval. [MON-F01 finding](homelab-v2/backup-monitoring-runtime-validation.md#mon-f01--resolution-during-telemetry-loss) · [Focused evidence and deferred checks](homelab-v2/backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation)
 
+### Local Restic production monitoring
+
+The owner verified Prometheus ingestion and Grafana evaluation during Local Restic production migration, including all five maintenance rules and their expected evaluation states. The owner accepted shared Discord firing and resolution evidence. Restic-specific Discord delivery and first unattended maintenance results remain open. The legacy collector was preserved during script retirement. [Production evidence](homelab-v2/backup-production-validation.md#local-restic-production-migration) · [Deferred monitoring cases](homelab-v2/backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation)
+
 ### Candidate backup notification semantics
 
 A firing notification reports that the predicate evaluated as firing. A resolved notification reports that the instance stopped firing. Verify telemetry and condition-specific evidence before closing a workload incident, and verify the affected monitoring coverage before closing a monitoring incident. During sustained telemetry loss the numeric workload predicates can still fall to zero and stop firing. Resume the workload investigation when the feed returns, including when the original predicate fires again. `MissingSeries` on a resolved instance means Grafana lost the series supporting that instance.
