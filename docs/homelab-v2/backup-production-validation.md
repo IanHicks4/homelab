@@ -58,7 +58,7 @@ MON-F01 retains its accepted residual risk. Deferred monitoring scenarios, funct
 
 The owner had already accepted genuine Discord firing and resolution in D.4. The owner removed the temporary Grafana deployment service account and token, and removed only Vaultwarden from the legacy **Critical Backups Stale** PromQL allowlist. Vaultwarden now uses V2 alert coverage, with all other legacy monitoring retained. The selector change is owner-reported. Independent Grafana readback and evaluation of the remaining workloads were outside this verification. [Selectors and alert rollback](../alerting.md#vaultwarden-legacy-alert-rollback)
 
-Functional production restoration, production RTO, SEC-01, independent encrypted backup protection, MON-F01 residual risk, deferred monitoring scenarios and independent monitoring during primary-host loss remain open. Phase 1 and the overall backup migration remain open. [Acceptance criteria](acceptance-criteria.md)
+Functional production restoration, production RTO, SEC-01, independent encrypted backup protection, MON-F01 residual risk, deferred monitoring scenarios and independent monitoring during primary-host loss remain open. [Acceptance criteria](acceptance-criteria.md)
 
 ## Partial recovery on an independent Mint laptop
 
@@ -142,7 +142,7 @@ The supplied journal covered 2026-12-10 06:35 to 19:00 UTC and showed exactly on
 
 The owner inspected both legacy freshness selectors in Grafana, left **Critical Backups Stale** unchanged and removed only `immich-postgres` from **Standard Backups Stale**. The owner confirmed the edited rule was saved and evaluates normally. Before the edit, Prometheus contained the 13 remaining legacy workload series plus the historical Immich and Vaultwarden series. The legacy collector remains unchanged and historical series can remain. Independent API readback and post-change per-series evaluation evidence were not supplied. [Final selectors and alert rollback](../alerting.md#standard-backups-stale)
 
-The owner accepted the online database-first consistency risk for this migration. Full independent production restoration, representative production RTO, independent recovery credential and image retrieval, effective server-side share access and verification of additional external-library dependencies remain outstanding. SEC-01, independent encrypted/offsite protection, and deferred isolated failure and monitoring scenarios remain open. Legacy backup data retirement requires separate authorization. Phase 1.4, Phase 1 and the overall V2 backup migration remain open, including the Local Restic production migration. [Acceptance criteria](acceptance-criteria.md) · [Roadmap](migration-roadmap.md)
+The owner accepted the online database-first consistency risk for this migration. Full independent production restoration, representative production RTO, independent recovery credential and image retrieval, effective server-side share access and verification of additional external-library dependencies remain outstanding. SEC-01, independent encrypted/offsite protection, and deferred isolated failure and monitoring scenarios remain open. Legacy backup data retirement requires separate authorization. [Acceptance criteria](acceptance-criteria.md) · [Roadmap](migration-roadmap.md)
 
 ## Paperless production migration
 
@@ -227,4 +227,63 @@ The owner accepted shared Vaultwarden and Immich Discord firing and resolution e
 
 ### Paperless outstanding work
 
-Complete a functional restore of a production set, measure representative disaster-recovery RTO and demonstrate sustained 24-hour RPO compliance. Verify independent retrieval of recovery credentials and images, independent encrypted/offsite protection and Paperless-specific Discord firing and resolution. SEC-01 and production-wide confidentiality remediation, retention policy and authorized cleanup, deferred runtime and monitoring scenarios, Local Restic production migration and the remaining Phase 1.4, Phase 1 and overall V2 gates remain open. [Paperless production rollback](backup-deployment-engineering.md#paperless-production-rollback) · [Findings register](findings-register.md) · [Acceptance criteria](acceptance-criteria.md)
+Complete a functional restore of a production set, measure representative disaster-recovery RTO and demonstrate sustained 24-hour RPO compliance. Verify independent retrieval of recovery credentials and images, independent encrypted/offsite protection and Paperless-specific Discord firing and resolution. SEC-01 and production-wide confidentiality remediation, retention policy and authorized cleanup, deferred runtime and monitoring scenarios, and the remaining Phase 1.4, Phase 1 and overall V2 gates remain open. [Paperless production rollback](backup-deployment-engineering.md#paperless-production-rollback) · [Findings register](findings-register.md) · [Acceptance criteria](acceptance-criteria.md)
+
+## Local Restic production migration
+
+**The owner completed the Local Restic backup migration, adopted the maintenance schedules and retired the legacy script on December 11–13, 2026.** The owner supplied the production evidence in this section and identified `643d4bc45d90529671fc6c9ea050e0ca9d5d25f3` as the active runtime release. Phase 1.4, Phase 1 and overall production acceptance remain open. [Acceptance criteria](acceptance-criteria.md)
+
+### Repository hardening and supervised backup
+
+- On December 11 the owner paused the legacy Local Restic root cron entry, preserved the other jobs and kept protected copies of the original script, crontab and repository permission inventory. The owner provisioned the existing repository password in a root-owned mode-0400 credential file and verified the authenticated repository identity and all 14 historical snapshots.
+- The owner applied root ownership throughout the repository, mode 0700 to directories and mode 0400 to files, then verified historical access. A standalone structural check passed in approximately three seconds. The owner restored two representative files from the oldest exact snapshot ID, independently verified content and metadata, and removed the restored payloads while preserving restricted evidence. The repository encryption identity and password were retained. Historical credential exposure and possible master-key exposure remain open. [SEC-01](findings-register.md#sec-01-production-permissions-and-backup-confidentiality)
+- The supervised V2 backup succeeded in 13.170 seconds, added exactly one snapshot and increased the inventory from 14 to 15. The owner verified the exact recovery registration and manifest, restored two representative files from the newly registered exact snapshot ID, and verified content hashes, ownership, permissions, sizes and timestamps. The owner cleaned the restored payloads and temporary staging and disabled manual backup execution after validation.
+- The owner verified Prometheus ingestion and Grafana evaluation and accepted the shared Discord firing and resolution evidence. Restic-specific Discord firing and resolution remain unverified. [Local Restic monitoring](../alerting.md#local-restic-production-monitoring)
+
+### Regular backup scheduler
+
+The owner approved the daily 12:00 UTC backup and completed cutover on December 11. Out-of-window eligibility checks preserved the existing recovery point.
+
+| Unattended backup | Execution (UTC) | Owner-reported evidence |
+|---|---|---|
+| December 12 | 12:00:07–12:00:19 | Regular dispatch, automatic recovery registration and no duplicate dispatch. Inventory increased from 15 to 16 with every prior snapshot preserved. Prometheus capture timestamp independently confirmed by the owner as `1797076808` (12:00:08 UTC). |
+| December 13 | 12:00:09–12:00:24 | Inventory increased from 16 to 17 with every prior snapshot ID preserved. The new recovery record verified. |
+
+These two runs establish regular dispatch and preservation of prior recovery points in the observed windows. Sustained production backup RPO performance remains open. [Recovery policy](recovery-objectives.md#local-restic-production-policy)
+
+### Supervised production maintenance
+
+The owner confirmed successful durable registration, authenticated repository identity, snapshot preservation, cleanup and Prometheus ingestion for all three operations. The owner verified all five relevant Grafana maintenance rules and their expected evaluation states.
+
+| Operation | Execution (UTC) | Systemd runtime | Owner-reported evidence |
+|---|---|---:|---|
+| Structural verification | Dec 12, 18:04:58–18:05:03 | 4.763 s | Passed with no repository allocation change. |
+| Retention dry-run | Dec 12, 18:16:05–18:16:09 | 4.345 s | Baseline `7/4/6` retained 14 with 2 removal candidates. Extended `14/4/6` retained 15 with 1 removal candidate. All 16 snapshots were preserved. Two preceding invocations stopped during preflight before maintenance was enabled or executed. |
+| Full-data verification | Dec 13, 18:41:26–18:52:04 | 638.245 s | Full stored-data verification passed. CPU time was 1217.133 s. All 17 snapshots were preserved and repository allocation stayed at 72,631,783,424 bytes. A preceding invocation stopped during preflight because separation from the next scheduled backup was insufficient. |
+
+Peak memory, disk throughput and application responsiveness were outside the supplied measurements. Full-data verification establishes integrity of the stored packs. Functional application recovery, representative production RTO and independent disaster recovery require separate evidence. The retention runs were simulations, and all snapshots were preserved.
+
+### Maintenance scheduler adoption
+
+The owner approved and completed the cutover on December 13. All four regular backup timers, all three Restic maintenance timers and the shared collector timer were active. All manual Restic execution flags were false and all four scheduled Restic flags were true. The free-space preflight floor remained 70 GiB.
+
+| Local Restic operation | Fixed UTC schedule | Next expected window after cutover (UTC) |
+|---|---|---|
+| Backup | Daily at 12:00 | December 14, 2026 at 12:00 |
+| Structural verification | Sundays at 15:00 | December 20, 2026 at 15:00 |
+| Retention dry-run | Tuesdays at 15:00 | December 15, 2026 at 15:00 |
+| Full-data verification | January 1, April 1, July 1 and October 1 at 16:00 | January 1, 2027 at 16:00 |
+
+Initial maintenance eligibility ticks ran outside their dispatch windows and preserved durable maintenance evidence. One retention tick returned expected lock-contention exit 73. The first unattended production dispatch and result registration remain outstanding for each maintenance operation. [Scheduler design](backup-deployment-engineering.md#window-selection-and-retries)
+
+### Legacy script retirement
+
+On December 13 the owner explicitly approved retirement. The inspected scheduler and wrapper locations had no references to the legacy script. The owner verified that the protected rollback copy was byte-identical to the operational script, removed `/srv/scripts/backup.sh` from its operational location and preserved the restricted copy and original schedule evidence. External or dynamically constructed dependencies remain possible beyond the inspected locations.
+
+The owner confirmed preservation of repository identity, all 17 snapshots, the credential, stable lock inodes, monitoring configuration and durable status. All eight V2 timers remained active, no repository locks or scratch artifacts remained, and unrelated legacy jobs and the legacy collector were preserved. The retained script and schedule are restricted rollback evidence. Any return to a legacy capture path requires separate owner approval and a reviewed credential-file workflow with destructive retention disabled. [Rollback constraints](backup-deployment-engineering.md#local-restic-production-rollback)
+
+### Capacity and recovery limits
+
+Net repository growth was 213,032,960 bytes (approximately 203.16 MiB) on December 11, approximately 188.50 MiB on December 12 and approximately 247.23 MiB on December 13. Three observations are insufficient to establish a reliable growth rate. Approximately 83 GiB remained available after migration and retirement. The approximately 7.5 GiB decrease in filesystem availability between December 12 and 13 was unexplained by the net repository growth and remains open for investigation. No destructive retention or pruning was performed or approved.
+
+Local Restic provides supplemental recovery from a live filesystem on the same SSD as its source. Copies can contain application and database files from different points in time, and SSD loss can remove both source and backup. The exact-snapshot file restores establish representative file recovery only. Application-level production recovery and representative RTO, independent encrypted/offsite protection and independent recovery credential retrieval remain open. Existing deferred failure and monitoring validation and SEC-01 work also remain open. [Findings register](findings-register.md) · [Recovery policy](recovery-objectives.md#local-restic-production-policy)
