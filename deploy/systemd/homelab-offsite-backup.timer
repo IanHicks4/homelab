@@ -1,0 +1,10 @@
+[Unit]
+Description=Replicate Homelab backups every six hours
+
+[Timer]
+OnCalendar=*-*-* 02,08,14,20:30:00 UTC
+AccuracySec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
