@@ -2,6 +2,12 @@
 	email iehianhicks@proton.me
 }
 
+(private_ingress) {
+	# Household LAN and Tailscale peers as seen by Caddy.
+	@untrusted not remote_ip 192.168.1.0/24 100.64.0.0/10 fd7a:115c:a1e0::/48
+	respond @untrusted "Private ingress denied" 403
+}
+
 jellyfin.kai.coach {
 	encode zstd gzip
 	reverse_proxy host.docker.internal:8096
@@ -13,8 +19,11 @@ seerr.kai.coach {
 }
 
 vault.kai.coach {
-        tls internal
-	reverse_proxy vaultwarden:80
+	tls internal
+	route {
+		import private_ingress
+		reverse_proxy vaultwarden:80
+	}
 }
 
 immich.kai.coach {
@@ -30,68 +39,85 @@ immich.kai.coach {
 }
 
 home.kai.coach {
-        tls internal
-        import auth
-        reverse_proxy homepage:3000
+	tls internal
+	route {
+		import private_ingress
+		import auth
+		reverse_proxy homepage:3000
+	}
 }
 
 status.kai.coach {
-        tls internal
-        import auth
-        reverse_proxy uptime-kuma:3001
+	tls internal
+	route {
+		import private_ingress
+		import auth
+		reverse_proxy uptime-kuma:3001
+	}
 }
 
 grafana.kai.coach {
-        tls internal
-        import auth
-        reverse_proxy grafana:3000
+	tls internal
+	route {
+		import private_ingress
+		import auth
+		reverse_proxy grafana:3000
+	}
 }
 
 n8n.kai.coach {
-        tls internal 
-        reverse_proxy n8n:5678
-}
-
-address.kai.coach {
-        encode zstd gzip
-
-        handle /api/wedding-address {
-	        rewrite * /webhook/wedding-address
-                reverse_proxy n8n:5678
-        }
-
-        handle {
-                reverse_proxy wedding-address-form:80
-        }
+	tls internal
+	route {
+		import private_ingress
+		reverse_proxy n8n:5678
+	}
 }
 
 auth.kai.coach {
-        tls internal
-        reverse_proxy authelia:9091
+	tls internal
+	route {
+		import private_ingress
+		reverse_proxy authelia:9091
+	}
 }
 
 tools.kai.coach {
 	tls internal
-	reverse_proxy it-tools:80
+	route {
+		import private_ingress
+		reverse_proxy it-tools:80
+	}
 }
 
 vikunja.kai.coach {
 	tls internal
-	encode zstd gzip
-	reverse_proxy vikunja:3456
+	route {
+		import private_ingress
+		encode zstd gzip
+		reverse_proxy vikunja:3456
+	}
 }
 
 books.kai.coach {
 	tls internal
-	reverse_proxy calibre-web-automated:8083
+	route {
+		import private_ingress
+		reverse_proxy calibre-web-automated:8083
+	}
 }
 
 shelf.kai.coach {
 	tls internal
-	reverse_proxy shelfmark:8084
+	route {
+		import private_ingress
+		reverse_proxy shelfmark:8084
+	}
 }
 
 paperless.kai.coach {
 	tls internal
-	reverse_proxy paperless-ngx:8000
+	route {
+		import private_ingress
+		reverse_proxy paperless-ngx:8000
+	}
 }

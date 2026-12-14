@@ -8,5 +8,5 @@ services:
       APIKEY: ${APIKEY}
       SECRETAPIKEY: ${SECRETAPIKEY}
       DOMAIN: "kai.coach"
-      SUBDOMAINS: "jellyfin,seerr,immich,address,mc"
+      SUBDOMAINS: "jellyfin,seerr,immich,mc"
       INTERVAL: "300"

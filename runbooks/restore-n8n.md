@@ -15,7 +15,7 @@ This runbook is based on:
 - Do not paste secrets, credential values, encryption keys, API tokens, or webhook credentials into this runbook or tickets.
 - n8n credentials may not decrypt if the restored data is paired with a different encryption key or incompatible runtime configuration. Restore any required secret material only from the approved secret store or secure backup location.
 - The n8n UI/admin route `n8n.kai.coach` should remain internal/private and should not be publicly reachable.
-- The public address form may call selected n8n workflows through `address.kai.coach/api/wedding-address`, which proxies internally to `n8n:5678`.
+- The NET-02 retirement removes the public address-form proxy. Preserve the saved workflow state and collected data during n8n recovery. [NET-02 retirement](net-02-caddy-ingress.md#5-retire-the-public-wedding-address-endpoint)
 - The n8n container is not directly host-published in compose. Access should go through Caddy/internal DNS, not a direct public host port.
 
 ## Paths And Backup Format
@@ -155,25 +155,13 @@ Expected:
 - n8n responds through the internal/private route.
 - UI/admin access is not reachable from public DNS.
 
-Validate the public address-form webhook path separately:
-
-```bash
-curl -I https://address.kai.coach/api/wedding-address
-```
-
-Expected:
-
-- The public address domain responds.
-- The webhook path routes through Caddy to `n8n:5678`.
-- The n8n UI/admin route remains separate from the public webhook route.
-
 Log in from a trusted internal network and verify:
 
 - Existing workflows are present.
 - Expected workflows are active or inactive as intended.
 - Credential-backed nodes do not show decryption errors.
 - Recent executions and workflow history are reasonable for the restored backup date.
-- Webhook workflows required by `address.kai.coach/api/wedding-address` are present and enabled if they should be live.
+- The retained wedding-address workflow and expected historical executions are present in the restored state.
 
 ## Rollback Steps
 
@@ -250,20 +238,6 @@ ls -la /srv/docker/n8n
 ```
 
 Confirm the selected archive date is the intended restore point.
-
-### Webhook Path Fails But UI Works
-
-Symptoms:
-
-- Internal n8n UI loads.
-- `address.kai.coach/api/wedding-address` fails.
-
-Check:
-
-- The expected webhook workflow exists.
-- The workflow is active if it should receive live submissions.
-- Caddy route for `address.kai.coach/api/wedding-address` still proxies internally to `n8n:5678`.
-- Public `address.kai.coach` DNS still points to the WAN IP.
 
 ### UI Is Publicly Reachable
 

@@ -22,6 +22,7 @@
   - Uses internal TLS in Caddy
 
 ## Notes
+- The NET-02 candidate retires the `address.kai.coach` Caddy route and DDNS target. Existing DNS records may continue to resolve. [Owner retirement procedure](../runbooks/net-02-caddy-ingress.md#5-retire-the-public-wedding-address-endpoint)
 - Domain management includes Porkbun DDNS.
 - Caddy is the reverse proxy in front of the public services.
 - Books routes are documented as internal/private; route presence is not evidence of public exposure.

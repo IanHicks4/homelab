@@ -40,13 +40,13 @@ The repo shows these main architectural pieces:
 | `jellyfin` | Jellyfin | Media streaming | Host network; Caddy route | Confirmed by `inventory/domains.md` | Config, `/mnt/media` | Backup script and restore runbook exist |
 | `logging` | Loki, Grafana, Alloy | Log collection and dashboards | Localhost ports; Grafana Caddy route | Grafana internal/private via Pi-hole DNS | Loki data, Grafana data | Backup script and restore runbook exist |
 | `monitoring` | Prometheus, node-exporter, cAdvisor | Metrics collection | Localhost ports; proxy network for Prometheus | No public route found | Prometheus data | Backup script and restore runbook exist |
-| `n8n` | n8n | Workflow automation and webhooks | `n8n.kai.coach` internal route; address-form webhook route | Internal/private via Pi-hole DNS | `/srv/docker/n8n` | Backup script and restore runbook exist |
+| `n8n` | n8n | Workflow automation and webhooks | `n8n.kai.coach` internal route | Private via Pi-hole DNS; NET-02 public webhook retirement pending production acceptance | `/srv/docker/n8n` | Backup script and restore runbook exist |
 | `paperless` | Paperless-ngx, PostgreSQL, Valkey | Document management for scanned paper records and personal/project records, including OCR, search, metadata, and tagging | Internal Caddy route `paperless.kai.coach`; proxy network; no direct host port | Internal/private; no public exposure claimed | `data`, `media`, `export`, `consume`, `postgres`, and `valkey` under `/srv/docker/paperless` | Production V2 execution, timer and monitoring accepted. Legacy cron paused. Functional production restore remains open |
 | `speedtest-tracker` | Speedtest Tracker | Network speed history | `100.77.136.106:8082`; proxy network | Needs verification | `./config` | Backup script and restore runbook exist |
 | `vaultwarden` | Vaultwarden | Password manager | `vault.kai.coach` Caddy route | Internal/private via Pi-hole DNS | `./data` | V2 three-hour fixed-UTC backup schedule and alerts accepted in D.6 |
 | `vikunja` | Vikunja, PostgreSQL | Internal task and project management | `vikunja.kai.coach`; `tls internal`; proxy to `vikunja:3456` | Internal/private; no public exposure claimed | `/srv/docker/vikunja/files`, `/srv/docker/vikunja/db`, `.env` | Backup script and restore runbook exist |
 | `vpn` | Gluetun, qBittorrent | VPN-bound torrent client | `100.77.136.106:8080` | No | VPN config, qBittorrent config, `/mnt/media` | Backup script and restore runbook exist |
-| `wedding-address-form` | nginx static site | Address form frontend | `address.kai.coach` route | Public address form; webhook proxies internally to n8n | Static `./html`; n8n handles webhook | Needs verification |
+| `wedding-address-form` | nginx static site | Former address form frontend | Public Caddy route removed in the NET-02 candidate | Production retirement pending owner acceptance | Static `./html` and n8n state retained | Needs verification |
 
 ## Stack Details
 
@@ -693,14 +693,13 @@ Main services:
 Purpose:
 
 - Workflow automation and webhook handling.
-- Only workflow configured is for wedding-address-form
+- The wedding-address workflow is retained under NET-02.
 
 Ports and routes:
 
 - No active host port is configured.
 - Commented Tailscale/private port: `100.77.136.106:5678:5678`
 - Caddy route `n8n.kai.coach` proxies to `n8n:5678`.
-- Caddy route `address.kai.coach` sends `/api/wedding-address` to the n8n webhook path `/webhook/wedding-address`.
 
 Access classification:
 
@@ -709,8 +708,7 @@ Access classification:
 - Internal DNS points `n8n.kai.coach` to `100.77.136.106`.
 - The public Porkbun DNS record for `n8n.kai.coach` was removed; current public DNS no longer resolves.
 - The n8n container is not directly host-published.
-- `address.kai.coach` remains public and points to the WAN IP.
-- `address.kai.coach/api/wedding-address` remains the public address-form webhook path and proxies internally to `n8n:5678`.
+- The NET-02 candidate removes the former public webhook proxy. Production retirement requires owner execution and verification. [NET-02 retirement](../runbooks/net-02-caddy-ingress.md#5-retire-the-public-wedding-address-endpoint)
 
 Persistent volumes/bind mounts:
 
@@ -733,7 +731,6 @@ Security notes:
 - n8n workflows and credentials are sensitive and must not be committed to Git.
 - Caddy route `n8n.kai.coach` does not import the Authelia forward-auth snippet.
 - n8n UI/admin access should remain internal/private.
-- Public access should be limited to the address-form webhook path through `address.kai.coach/api/wedding-address`.
 
 ### `paperless`
 
@@ -1020,14 +1017,11 @@ Ports and routes:
 
 - No active host port is configured.
 - Commented host port: `8090:80`
-- Caddy route `address.kai.coach` proxies normal requests to `wedding-address-form:80`.
-- Caddy route `address.kai.coach/api/wedding-address` rewrites to `/webhook/wedding-address` and proxies to `n8n:5678`.
+- Before NET-02 retirement, Caddy served `address.kai.coach` through `wedding-address-form:80` and rewrote the public submit path to `/webhook/wedding-address` on n8n.
 
 Access classification:
 
-- `address.kai.coach` remains public and points to the WAN IP.
-- `address.kai.coach/api/wedding-address` proxies internally to `n8n:5678`.
-- Public address-form access is separate from n8n UI/admin access, which should not be publicly reachable.
+- The NET-02 candidate removes the Caddy virtual host and the DDNS target. Existing DNS records can still resolve. Production retirement remains pending. [NET-02 retirement](../runbooks/net-02-caddy-ingress.md#5-retire-the-public-wedding-address-endpoint)
 
 Persistent volumes/bind mounts:
 
@@ -1044,8 +1038,7 @@ Monitoring/logging relevance:
 
 Security notes:
 
-- `address.kai.coach` is intentionally public.
-- The webhook path exposes selected n8n workflow execution through `address.kai.coach/api/wedding-address`, while n8n UI/admin access remains internal/private.
+- Preserve the frontend files, n8n workflow state and collected data during retirement. n8n UI and administration remain private.
 
 ## Confirmed Public-Facing Services
 
@@ -1056,7 +1049,8 @@ Confirmed by `inventory/domains.md` or current DNS/access decision:
 | Jellyfin | `jellyfin.kai.coach` | Listed under public domains and configured in Caddy |
 | Seerr | `seerr.kai.coach` | Listed under public domains and configured in Caddy |
 | Immich | `immich.kai.coach` | Listed under public domains and configured in Caddy |
-| Wedding address form | `address.kai.coach` | Remains public and points to the WAN IP; webhook path proxies internally to n8n |
+
+The owner observed that the former wedding-address host responded on the WAN before remediation. Confirm its retirement separately from the three retained public services. [NET-02 baseline](homelab-v2/net-02-ingress-matrix.md#owner-reported-production-exposure)
 
 ## Configured Routes With Exposure Notes
 
@@ -1069,8 +1063,6 @@ These routes are configured in the repo and have internal/private or route-speci
 | Uptime Kuma | `status.kai.coach` | Internal/private via Pi-hole DNS; points to `100.77.136.106`; not Porkbun-DDNS-managed |
 | Grafana | `grafana.kai.coach` | Internal/private via Pi-hole DNS; points to `100.77.136.106`; uses internal TLS and Authelia forward auth; not Porkbun-DDNS-managed |
 | n8n UI | `n8n.kai.coach` | Internal/private via Pi-hole DNS on Pi 4 and Pi-hole LXC; points to `100.77.136.106`; public Porkbun DNS removed |
-| Address-form webhook | `address.kai.coach/api/wedding-address` | Public webhook path on `address.kai.coach`; proxies internally to `n8n:5678` |
-| Wedding address form | `address.kai.coach` | Public address form; points to WAN IP |
 | IT Tools | `tools.kai.coach` | Internal/private via Pi-hole DNS; Caddy route remains valid for internal access; not Porkbun-DDNS-managed |
 | Vaultwarden | `vault.kai.coach` | Internal/private via Pi-hole DNS; Caddy route remains valid for internal access; not Porkbun-DDNS-managed |
 | Calibre Web Automated | `books.kai.coach` | Internal/private route using Caddy internal TLS; public exposure is not claimed |
@@ -1255,8 +1247,8 @@ All Docker-socket-backed services must remain internal/private and should not be
 | Item | Reason |
 |---|---|
 | n8n UI exposure | `n8n.kai.coach` is internal/private only; UI/admin access should not be publicly reachable |
-| Address-form webhook exposure | `address.kai.coach` remains public and `/api/wedding-address` proxies internally to `n8n:5678` |
-| Caddy routes without Authelia import | Review intended auth model for `vault.kai.coach`, `tools.kai.coach`, and `address.kai.coach` |
+| Former address-form webhook | Confirm the retired hostname and submit path reach neither the form nor n8n after owner rollout |
+| Caddy routes without Authelia import | Review intended app authentication for `vault.kai.coach` and `tools.kai.coach` |
 | Internal DNS routes | `auth.kai.coach`, `vault.kai.coach`, `tools.kai.coach`, `n8n.kai.coach`, `home.kai.coach`, `status.kai.coach`, and `grafana.kai.coach` are intentionally internal/private through Pi-hole DNS; Caddy routes remain valid for internal access |
 | Non-DDNS Caddy routes | `vault.kai.coach`, `auth.kai.coach`, `tools.kai.coach`, `n8n.kai.coach`, `home.kai.coach`, `status.kai.coach`, and `grafana.kai.coach` are configured in Caddy but are not managed by the Porkbun DDNS container |
 | Docker socket mounts | Homepage, Glances, and Alloy use read-only Docker socket mounts as accepted high-trust risks for dashboard widgets, host/process metrics, and Docker log discovery; Glances' Tailscale-only binding reduces exposure but does not remove this risk |

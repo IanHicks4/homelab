@@ -59,7 +59,7 @@ ls -lh compose/ddns/compose.yaml
 
 ## Restore Assumptions
 
-- Public DDNS should remain limited to intended public subdomains: `jellyfin`, `seerr`, `immich`, and `address`.
+- Use the owner-approved DDNS target list. After NET-02 retirement the list is `jellyfin,seerr,immich,mc`. The `mc` record is preserved for on-demand use. Older archives can contain `address`, so check and reconcile the restored Compose file before starting the updater. [NET-02 retirement](net-02-caddy-ingress.md#5-retire-the-public-wedding-address-endpoint)
 - Internal-only names must stay in Pi-hole/internal DNS and must not be added to public DDNS.
 - Porkbun API credentials are restored only from the backup archive or approved secret store.
 - Restore commands may require an account with permission to write `/srv/docker/ddns` and manage containers.
@@ -140,7 +140,7 @@ Validate intended public DNS records:
 dig +short jellyfin.kai.coach
 dig +short seerr.kai.coach
 dig +short immich.kai.coach
-dig +short address.kai.coach
+dig +short mc.kai.coach
 ```
 
 Validate internal-only names are not public DDNS targets:
@@ -159,7 +159,7 @@ Expected:
 
 - `porkbun-ddns` is running.
 - Logs show successful update attempts or no credential/config errors.
-- Public records resolve as expected for `jellyfin`, `seerr`, `immich`, and `address`.
+- Public records resolve as expected for `jellyfin`, `seerr`, `immich`, and `mc`. Verify the approved DDNS target list independently of resolution for the former address hostname.
 - Internal-only hostnames do not get added to public DDNS.
 
 ## Rollback Steps
