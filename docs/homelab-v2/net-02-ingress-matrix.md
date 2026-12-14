@@ -4,7 +4,7 @@ This is a repository configuration review against the owner's December 14, 2026 
 
 ## Caddy routes
 
-Compose publishes Caddy on host TCP 80 and 443 without specifying a host IP. The owner reported WAN forwards for both. Public and private virtual hosts share those listeners. Private DNS and Caddy internal TLS establish naming and certificate trust. The owner confirmed WAN requests reached every configured virtual host before remediation. The candidate adds a source gate to all private HTTPS routes and retires public wedding-address ingress. Production promotion and acceptance are pending. [Caddyfile](../../compose/caddy/Caddyfile) · [Caddy Compose](../../compose/caddy/compose.yaml) · [DDNS Compose](../../compose/ddns/compose.yaml) · [Owner promotion and rollback](../../runbooks/net-02-caddy-ingress.md)
+Compose publishes Caddy on host TCP 80 and 443 without specifying a host IP. The owner reported WAN forwards for both. Public and private virtual hosts share those listeners. Private DNS and Caddy internal TLS establish naming and certificate trust. The owner confirmed WAN requests reached every configured virtual host before remediation. Merged PR #88 supplies the private source gate and retires public wedding-address ingress in Git. The monitoring change prepares production promotion, which remains subject to owner acceptance. [Caddyfile](../../compose/caddy/Caddyfile) · [Caddy Compose](../../compose/caddy/compose.yaml) · [DDNS Compose](../../compose/ddns/compose.yaml) · [Owner promotion and rollback](../../runbooks/net-02-caddy-ingress.md)
 
 In both tables, host ports are TCP unless stated otherwise. **Tailnet bind** means the configured OptiPlex address `100.77.136.106`. **None published** means the reviewed service's Compose definition has no active host port mapping. It can still have a container listener or a deployed override. Backend addresses in the proxy column describe container endpoints unless specified.
 
@@ -14,7 +14,7 @@ In both tables, host ports are TCP unless stated otherwise. **Tailnet bind** mea
 | Seerr · `seerr.kai.coach` | Public HTTPS | `seerr:5055` | None published; loopback 5055 example commented | App login; no Caddy forward auth | Homepage widget and media/ARR integrations | Confirm deployed overrides, app authentication and effective access for media integrations. |
 | Immich · `immich.kai.coach` | Public HTTPS | `immich-server:2283` | None published; Tailnet 2283 example commented | App login; no Caddy forward auth | Homepage widget, Immich database/cache/ML | Confirm no direct 2283 publication and public clients authenticate through Caddy. |
 | Vaultwarden · `vault.kai.coach` | Private | `vaultwarden:80`, internal TLS | None published | App authentication and separate admin settings; no Caddy forward auth | Homepage status check and vault clients | Confirm direct host port 8088 from the inventory is absent or restricted, and verify the WAN boundary for vault and admin paths. |
-| Homepage · `home.kai.coach` | Private | `homepage:3000`, internal TLS | Tailnet bind 3000 | Caddy Authelia; app allowed-host setting | Numerous widgets use direct Tailnet ports, proxy HTTPS and Docker endpoints | Direct 3000 bypasses Caddy and Authelia. Verify which clients require it and whether the effective app/host policies restrict it. |
+| Homepage · `home.kai.coach` | Private | `homepage:3000`, internal TLS | Tailnet bind 3000 | Caddy Authelia; app allowed-host setting | Six private [backend monitors](#homepage-backend-monitoring). Widgets use their existing targets. | Direct 3000 bypasses Caddy and Authelia. Verify which clients require it and whether the effective app/host policies restrict it. |
 | Uptime Kuma · `status.kai.coach` | Private | `uptime-kuma:3001`, internal TLS | None published | Caddy Authelia; app accounts | Homepage status check; monitor targets require runtime review | Confirm host 3001 is absent or intentional and review direct access and status-page behavior. |
 | Grafana · `grafana.kai.coach` | Private monitoring and administration | `grafana:3000`, internal TLS | OptiPlex loopback 3002 → 3000 | Caddy Authelia and Grafana login | Homepage, Prometheus/Loki datasources and Discord alert delivery | Local 3002 bypasses Authelia. Check loopback-only scope, any forwarding, and intended operator and alerting access. |
 | n8n UI · `n8n.kai.coach` | Private administration | `n8n:5678`, internal TLS | None published; Tailnet 5678 example commented | Private source gate and n8n app authentication | Workflow state retained | Confirm editor, sign-in and administrative APIs stay private on the shared listener and there is no active 5678 publication. |
@@ -42,6 +42,18 @@ Before remediation, the owner sent HTTPS requests to the WAN address from an ext
 | Private | 200 | Vaultwarden, n8n, Authelia, Vikunja, Shelfmark |
 | Private | 302 | Paperless, Homepage, Uptime Kuma, Grafana, Books |
 | Private | 502 | IT Tools |
+
+### Owner-observed production connection peers
+
+These observations are from the owner's production tests. The last column applies the merged policy to each observed peer independently of the observed HTTP response.
+
+| Probe origin | TCP peer seen by Caddy | Merged source-gate decision |
+| --- | --- | --- |
+| External cellular client | Original public IPv4 | Deny |
+| Desktop over Tailnet | `100.117.228.49` | Admit to the existing private route |
+| Desktop on household LAN | `192.168.1.154` | Admit to the existing private route |
+| OptiPlex request bound to its LAN address | `192.168.1.100` | Admit to the existing private route |
+| Homepage private HTTPS probes | Docker gateway `172.19.0.1` from Homepage origin `172.24.0.2` | Deny before forward auth or upstream access |
 
 ## Private HTTPS source policy
 
@@ -73,7 +85,40 @@ On December 14, 2026 UTC, the local isolated lab used Caddy `2.11.9`, a private 
 | DDNS candidate | Docker Compose `config --quiet` passed with synthetic environment values. Rendered pre-change and candidate configurations differed only by removal of `address` from `SUBDOMAINS`. No updater process or provider API was used. |
 | Rollback | Restored the gated pre-retirement fixture bytes through the same bind mount and verified the former form and fixed webhook handler returned while all 11 private WAN denials remained in force. Reapplying retirement removed the webhook again. Restoring the PR #87 baseline separately reproduced all 15 pre-remediation synthetic responses. |
 
-The managed lab denied the OCI runtime's cgroup creation. Caddy and the bridge client ran in standalone network namespaces attached to the Docker bridge. The lab used explicit DNAT and SNAT rules and the installed `docker-proxy`, so the daemon's automatic Compose port publication and the OptiPlex's effective routing were outside the test. Lab Tailnet-range clients used synthetic IPs. Live Tailscale, household or ISP source provenance, production certificate and old hostname behavior, app sessions, any retained workflow dependencies, container monitoring, the running Docker settings and DDNS provider behavior still require owner verification. The [owner runbook](../../runbooks/net-02-caddy-ingress.md) defines the rollout checks.
+The managed lab denied the OCI runtime's cgroup creation. Caddy and the bridge client ran in standalone network namespaces attached to the Docker bridge. The lab used explicit DNAT and SNAT rules and the installed `docker-proxy`, so automatic Compose port publication was outside that test. Lab Tailnet-range clients used synthetic IPs. The owner's observations above establish peer behavior for the sampled production IPv4 paths. Other address families and source paths, production certificate and retired hostname behavior, app sessions, retained workflow dependencies and DDNS provider behavior still require owner verification. The [owner runbook](../../runbooks/net-02-caddy-ingress.md) defines the rollout checks.
+
+## Homepage backend monitoring
+
+The owner observed the HTTPS statuses below through Caddy before source-gate promotion. The `302` and `401` responses describe the old request path. The six new `siteMonitor` URLs point to the existing Caddy upstream names and container ports. Checked-in Compose attaches Homepage and all six services to the external Docker `proxy` network. Homepage and Kuma also share their stack's default network. The listed responses are expected from the upstream endpoint contracts. Check them against the running images and actual service-name resolution during owner preflight.
+
+| Homepage tile | Owner-observed old HTTPS status | Candidate direct URL | Expected unauthenticated GET |
+| --- | --- | --- | --- |
+| Calibre (Books) | 302 | `http://calibre-web-automated:8083/health` | 200 when the web app's library DB probe passes, 503 when degraded. [Calibre Web Automated health handler](https://github.com/crocodilestick/Calibre-Web-Automated/blob/main/cps/web.py) |
+| Vaultwarden | 200 | `http://vaultwarden:80/alive` | 200 from the endpoint used by the image healthcheck. [Vaultwarden image healthcheck](https://github.com/dani-garcia/vaultwarden/blob/main/docker/healthcheck.sh) |
+| Authelia | 200 | `http://authelia:9091/api/health` | 200 when the HTTP server is accepting requests. [Authelia health configuration](https://www.authelia.com/configuration/miscellaneous/server/#health) |
+| Uptime Kuma | 401 | `http://uptime-kuma:3001/api/entry-page` | 200 with entry-page JSON. This checks an application route. Status history and alert delivery require separate checks. [Uptime Kuma internal API](https://github.com/louislam/uptime-kuma/wiki/Internal-API#entry-page-endpoint) |
+| Grafana | 401 | `http://grafana:3000/api/health` | 200 with database status `ok` when healthy. [Grafana health API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/examples/curl-examples/#check-instance-health) |
+| Vikunja | 200 | `http://vikunja:3456/health` | 200 when the health check passes and optional health Basic Auth is unset, as in the recorded Compose settings. [Vikunja health configuration](https://vikunja.io/docs/config-options/#health) |
+
+Homepage tries HEAD first and can fall back to GET. The six indicators now measure backend availability over an existing Docker network. Browser links and widgets still use their existing destinations. Verify DNS, TLS, the Caddy source gate, Authelia and application sign-in separately from approved LAN and Tailnet clients. [Homepage site monitor documentation](https://gethomepage.dev/configs/services/#site-monitor)
+
+### Isolated monitoring validation
+
+The lab used the official Homepage 2.10.0 standalone application extracted from its public image, synthetic services on a Docker-created bridge, and the merged Caddy source gate. The offline fixtures mapped service names to local listeners, used local certificates for public test names and used a Docker TCP proxy to reproduce the gateway source. The original Homepage config produced six 403 monitor results before any backend request. The candidate returned 200 on all six exact backend paths. Synthetic Authelia and Vikunja rejected HEAD with 405, and Homepage retried each with GET. A Calibre fixture returned 503 through Homepage and recovered to 200. Restoring the previous Homepage file reproduced the six 403s while Caddy remained active.
+
+All 11 private WAN probes through Caddy returned the gate's 403 even with a forwarded LAN address. A trusted request to the Kuma browser route still reached synthetic forward auth and received its 401. All three retained public media routes reached their synthetic backends. The application processes used disposable network namespaces. The owner's exact backend preflight command also passed against the synthetic services. Production image behavior, Docker service-name resolution and UI-managed monitor configuration require owner verification. [Owner monitoring preflight and acceptance](../../runbooks/net-02-caddy-ingress.md#7-preflight-homepage-and-monitoring-dependencies)
+
+### Other monitoring dependencies
+
+The owner used a read-only production SQLite query and found five active Kuma monitors on private Caddy domains. Authelia, Grafana, Vaultwarden (Private), Vikunja (Tasks) and n8n (Automation) target `auth.kai.coach`, `grafana.kai.coach`, `vault.kai.coach`, `vikunja.kai.coach` and `n8n.kai.coach` respectively. Homepage and Kuma already have direct container-based self-checks. The query establishes configured targets. Kuma's effective connection peer and any per-monitor proxy, auth or response assertions still require owner verification. [Proposed Kuma URLs and in-place rollback](../../runbooks/net-02-caddy-ingress.md#10-review-and-migrate-the-five-uptime-kuma-monitors)
+
+Compose attaches Kuma and all five backends to the existing `proxy` network. The first four proposed health paths match those used by Homepage. For n8n, `/healthz/readiness` adds a database and startup check. It returns 200 when ready and 503 when unready on the documented main server, with no application session required. The production image and overrides still need preflight checks. [n8n Compose](../../compose/n8n/compose.yaml) · [n8n health documentation](https://docs.n8n.io/deploy/host-n8n/keep-n8n-running/monitor-n8n/)
+
+The runbook's exact GET probe script returned 200 for all five synthetic endpoints from the isolated bridge client. The n8n fixture returned 503 when unready and 200 after recovery. This exercised the probe commands and synthetic endpoints. Production endpoint responses and the behavior of Kuma's monitor editor and stored assertions remain owner checks.
+
+The proposed URL changes convert five Kuma results to backend availability checks. Keep separate end-to-end tests from an approved LAN or Tailnet client using the private DNS names, the trusted Caddy CA and the expected sign-in behavior. The owner's LAN-bound OptiPlex test also provides an existing source for periodic ingress checks if the owner separately approves using an existing runner there. Periodic unauthenticated probes can cover DNS, TLS, Caddy and the expected challenge or response. A trusted browser session still verifies authenticated application behavior. [Owner end-to-end coverage options](../../runbooks/net-02-caddy-ingress.md#11-retain-end-to-end-private-https-coverage)
+
+The checked-in Prometheus scrapes target node exporter, cAdvisor and Pi-hole LXC directly. The reviewed targets contain no private Caddy HTTPS names. Inspect deployed overrides, UI-managed Grafana checks and any host jobs or external monitors with private HTTPS targets. The Homepage changes cover only its six checked-in site monitors. [Prometheus configuration](../../compose/monitoring/prometheus.yml) · [Homepage configuration](../../configs/homepage/services.yaml)
 
 ## Direct and administrative paths
 

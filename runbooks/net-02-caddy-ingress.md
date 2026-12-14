@@ -1,10 +1,10 @@
 # NET-02 production Caddy promotion and rollback
 
-The owner runs this procedure after reviewing the NET-02 PR and authorizing production work. Steps 1–4 cover the private source gate. Steps 5–6 cover the separately approved wedding-address retirement and its rollback. Keep a working management session and access to a LAN client, a Tailnet client and an independent WAN client. Preserve the pre-change observations, including the existing IT Tools and address-form 502s, in the change record. [Ingress evidence and isolated results](../docs/homelab-v2/net-02-ingress-matrix.md)
+The owner runs this procedure after review and production approval. Complete the [Homepage monitoring preflight and deployment](#7-preflight-homepage-and-monitoring-dependencies) before promoting the source gate in steps 1–4. If the gate is already active, run only steps 7–9 for the Homepage change. Steps 5–6 cover the separately approved wedding-address retirement and its rollback. Keep a working management session and access to a LAN client, a Tailnet client and an independent WAN client. Preserve the pre-change observations in the change record. [Ingress evidence and isolated results](../docs/homelab-v2/net-02-ingress-matrix.md)
 
 ## 1. Record the baseline and verify peer provenance
 
-On the OptiPlex, start a Bash shell. Fill in the approved commit and use the account with access to Docker and the deployed stack files. Save the printed directory for rollback. The comparison with the PR #87 baseline must pass. If it fails, reconcile the drift and review the candidate against the actual deployed version before continuing.
+On the OptiPlex, start a Bash shell after accepting the six direct Homepage probes and reviewing other monitors in steps 7–8. Use the account with access to Docker and the deployed stack files. Save the printed directory for rollback. The comparison with the PR #87 Caddy baseline must pass. If it fails, reconcile the drift and review the candidate against the actual deployed version before continuing.
 
 ```bash
 set -euo pipefail
@@ -34,7 +34,7 @@ docker network inspect proxy --format '{{.Driver}} {{.EnableIPv6}} {{json .IPAM.
 
 Confirm the container uses the expected file bind mount and `proxy` network. Review the active Docker publishing and userland-proxy settings, router forwarding and source NAT, and the ingress interfaces for LAN, WAN and Tailnet clients. Verify that untrusted ingress cannot present a peer in `192.168.1.0/24`, `100.64.0.0/10` or `fd7a:115c:a1e0::/48`, including through an ISP CGNAT range, router hairpin or an intermediate proxy. Address ranges alone cannot establish the ingress interface.
 
-For the peer check, use `tcpdump` installed on the OptiPlex and a second owner terminal. Keep capture output local. Identify the incoming connection's source IP and destination port 443 for one probe at a time. Run matched probes from the test clients below, including one host-originated request, one container-originated request through the actual Homepage monitor path, and each active address family. Compare the Caddy namespace source with the expected source and, where needed, observe the same flow on the host ingress interface using `sudo timeout 90 tcpdump -nn -i any -s 96 'tcp dst port 443'`.
+For the peer check, use `tcpdump` on the OptiPlex and a second owner terminal. Keep capture output local. Identify the incoming connection's source IP and destination port 443 for one probe at a time. Run matched probes from the clients below, including a host-originated request and each active address family. Compare the Caddy namespace source with the expected source and, where needed, observe the same flow on the host ingress interface using `sudo timeout 90 tcpdump -nn -i any -s 96 'tcp dst port 443'`. The owner observed Homepage's old HTTPS request as the Docker gateway peer. The replacement monitors connect directly to application backends from the Homepage container.
 
 ```bash
 caddy_pid=$(docker inspect --format '{{.State.Pid}}' caddy)
@@ -42,7 +42,7 @@ sudo timeout 90 nsenter --target "$caddy_pid" --net \
   tcpdump -nn -i any -s 96 'tcp dst port 443'
 ```
 
-Use the validation commands in step 3 to record baseline status and redirects, trusted app and Authelia sign-in, public pages and existing monitoring. Baseline private WAN requests can reach applications. A WAN peer in the allowlist, uncertain WAN source provenance, or a required client whose peer falls outside the allowlist blocks promotion. Check direct LAN or Tailnet routes separately from hairpin access through the WAN address. If a host or container monitor would lose required access, record its destination and observed source and defer promotion pending owner disposition of that dependency. If Tailnet IPv6 is required and Docker translates its peer to a bridge address, resolve that path separately before promotion.
+Use step 3 to record baseline statuses, redirects, trusted app and Authelia sign-in, and public pages. Record the direct Homepage results and the disposition of remaining monitor dependencies under steps 7–8. Baseline private WAN requests can reach applications. A WAN peer in the allowlist, uncertain WAN source provenance, or a required ingress client whose peer falls outside the allowlist blocks promotion. Check direct LAN or Tailnet routes separately from hairpin access through the WAN address. If Tailnet IPv6 is required and Docker translates its peer to a bridge address, resolve that path separately before promotion.
 
 ## 2. Stage, validate and reload
 
@@ -114,7 +114,7 @@ for path in /signin /rest/settings /api/v1/workflows; do
 done
 ```
 
-On trusted clients, compare all 11 results with the baseline for that source and confirm `source-gate=absent`. Confirm expected sign-in and authenticated app behavior in a browser. Check Homepage, Uptime Kuma and Grafana both signed out and signed in, including the Authelia portal redirect and return. Confirm the host and the actual Homepage container checks behave as approved in step 1. Homepage monitors Books, Vaultwarden, Authelia, Uptime Kuma, Grafana and Vikunja via private HTTPS. [Homepage monitor configuration](../configs/homepage/services.yaml)
+On trusted clients, compare all 11 results with the baseline for that source and confirm `source-gate=absent`. Confirm expected sign-in and authenticated app behavior in a browser. Check Homepage, Uptime Kuma and Grafana both signed out and signed in, including the Authelia portal redirect and return. Then repeat the independent Homepage backend checks and monitor acceptance in step 8. Successful backend probes do not verify the browser ingress path. [Homepage monitor configuration](../configs/homepage/services.yaml)
 
 On the WAN client, verify the three retained public routes with public certificate verification. Compare the status and destination with the pre-change baseline.
 
@@ -134,7 +134,7 @@ done
 
 Confirm public access still matches the baseline and that the allowed private IT Tools request reaches its existing 502 while WAN gets the gate's 403. Use step 5 for the former address hostname once the source gate is accepted.
 
-Record only the reviewed commit, image/version, timestamps, status and gate results, peer classes and service health in the change record. Keep raw observations local. Reject production acceptance if a private WAN test escapes the gate, a required trusted path fails, auth breaks, the public route differs unexpectedly, or a required monitor fails. Use step 4 if service recovery requires restoring the previous file. That file restores the prior WAN exposure, so the owner must record any rollback as an open ingress finding.
+Record only the reviewed commit, image/version, timestamps, status and gate results, peer classes and service health in the change record. Keep raw observations local. Reject production acceptance if a private WAN test escapes the gate, a required trusted path fails, auth breaks, the public route differs unexpectedly, or a required monitor fails. Use step 9 to roll back a Homepage configuration failure. Step 4 is the separate owner decision for an ingress rollback and restores the prior WAN exposure. Record any ingress rollback as an open finding.
 
 After acceptance or successful rollback, remove the staged file with `docker exec caddy rm -- "$stage"` on the OptiPlex. Keep the protected rollback directory through the owner's change window.
 
@@ -280,3 +280,180 @@ sudo tee "$ddns_file" < "$retirement/previous.ddns.yaml" > /dev/null
 sudo cmp "$ddns_file" "$retirement/previous.ddns.yaml"
 docker compose --project-directory "$ddns_dir" -f "$ddns_file" config --quiet
 ```
+
+## 7. Preflight Homepage and monitoring dependencies
+
+On the OptiPlex, use the reviewed Homepage monitoring commit and a new Bash shell. The deployed file should match the pre-change version from merged PR #88. If it differs, review the actual file before replacing it so that local settings are preserved. Store rollback material in the protected directory printed below. The Caddy checksum identifies the active config before the Homepage-only change.
+
+```bash
+set -euo pipefail
+umask 077
+read -r -p 'Reviewed NET-02 Homepage monitoring commit SHA: ' homepage_commit
+checkout="$HOME/homelab"
+config=/srv/docker/homepage-stack/homepage-config
+live="$config/services.yaml"
+mounted=/app/config/services.yaml
+record=$(mktemp -d "$HOME/net-02-homepage.XXXXXXXX")
+printf 'Homepage rollback directory %s\n' "$record"
+
+git -C "$checkout" merge-base --is-ancestor 9a44fc8 "$homepage_commit"
+git -C "$checkout" show "9a44fc8:configs/homepage/services.yaml" > "$record/expected.yaml"
+git -C "$checkout" show "${homepage_commit}:configs/homepage/services.yaml" > "$record/candidate.yaml"
+sudo cat "$live" > "$record/previous.yaml"
+cmp "$record/expected.yaml" "$record/previous.yaml"
+test "$(docker inspect -f '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/app/config")}}{{.Source}}{{end}}{{end}}' homepage)" = "$config"
+docker exec homepage cat "$mounted" | cmp - "$record/previous.yaml"
+docker exec caddy sha256sum /etc/caddy/Caddyfile > "$record/caddy.sha256"
+sha256sum "$record/previous.yaml" "$record/candidate.yaml"
+docker inspect --format '{{.Name}} {{.Image}}' homepage
+
+containers=(homepage calibre-web-automated vaultwarden authelia uptime-kuma grafana vikunja)
+for container in "${containers[@]}"; do
+  test -n "$(docker inspect -f '{{with index .NetworkSettings.Networks "proxy"}}{{.IPAddress}}{{end}}' "$container")"
+done
+docker inspect --format '{{.Name}}{{range $name, $net := .NetworkSettings.Networks}}{{printf " %s=%s" $name $net.IPAddress}}{{end}}' "${containers[@]}"
+```
+
+Define and run the probe below from the same shell. It uses Homepage's DNS and network namespace, makes no authenticated requests, and treats redirects as failures. Compare the resolved addresses with the shared-network addresses shown above. Kuma can resolve through the Homepage stack's default network as well as `proxy`. A passing backend returns GET 200 and either HEAD 200 or a HEAD status that Homepage retries with GET. A missing route, authentication challenge or unrelated DNS answer blocks deployment pending review of the running backend and image.
+
+```bash
+check_homepage_backends() {
+  docker exec -i homepage node --input-type=module - <<'JS'
+import { lookup } from "node:dns/promises";
+
+const endpoints = [
+  "http://calibre-web-automated:8083/health",
+  "http://vaultwarden:80/alive",
+  "http://authelia:9091/api/health",
+  "http://uptime-kuma:3001/api/entry-page",
+  "http://grafana:3000/api/health",
+  "http://vikunja:3456/health",
+];
+const probe = (url, method) =>
+  fetch(url, { method, redirect: "manual", signal: AbortSignal.timeout(10000) });
+for (const endpoint of endpoints) {
+  try {
+    const url = new URL(endpoint);
+    const answers = await lookup(url.hostname, { all: true });
+    const head = await probe(url, "HEAD");
+    const get = await probe(url, "GET");
+    const databaseOk = url.hostname !== "grafana" ||
+      (get.status === 200 && (await get.json()).database === "ok");
+    console.log(endpoint, answers.map(({ address }) => address).join(","),
+                "HEAD", head.status, "GET", get.status);
+    if (get.bodyUsed === false) await get.body?.cancel();
+    if (get.status !== 200 || (head.status !== 200 && head.status <= 403) || !databaseOk) {
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    console.error(endpoint, error.cause?.code ?? error.message);
+    process.exitCode = 1;
+  }
+}
+JS
+}
+check_homepage_backends
+```
+
+Review the five owner-confirmed Kuma dependencies using step 10 before applying the source gate. Confirm the owner disposition of each proposed change, including any existing HTTPS-specific checks. Also inspect deployed Grafana checks, external monitors and host jobs as applicable. [Monitoring dependency evidence](../docs/homelab-v2/net-02-ingress-matrix.md#other-monitoring-dependencies)
+
+## 8. Deploy and accept the six Homepage monitors
+
+Continue in the same shell. Replace only the file under Homepage's directory bind mount and restart the existing Homepage container. Keep the recorded Caddy checksum for the comparison below. Allow the dashboard to return after the restart before accepting the change.
+
+```bash
+sudo cmp "$live" "$record/previous.yaml"
+staged="$config/.services.net02.${record##*.}.yaml"
+sudo cp -p -- "$live" "$staged"
+sudo tee "$staged" < "$record/candidate.yaml" > /dev/null
+sudo cmp "$staged" "$record/candidate.yaml"
+sudo mv -T -- "$staged" "$live"
+docker exec homepage cat "$mounted" | cmp - "$record/candidate.yaml"
+docker restart homepage
+docker inspect --format '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}' homepage
+docker logs --since 2m --tail 100 homepage
+check_homepage_backends
+docker exec caddy sha256sum /etc/caddy/Caddyfile | cmp - "$record/caddy.sha256"
+```
+
+Refresh `https://home.kai.coach` from a trusted client. Confirm the six tiles report up through the next monitor refresh. Verify the six browser links still open their original HTTPS destinations, the Calibre widget still loads and the other existing widgets behave as before. Confirm expected Kuma monitor and notification status from the owner UI. Save the candidate hash, six probe outcomes and the dependency dispositions without storing credentials or monitor tokens.
+
+If the source gate is pending, continue with steps 1–3 in its approved window and recheck these six Homepage indicators afterward. If the source gate is already active, run the ingress acceptance checks in step 3 without a Caddy reload. A failed backend probe or tile, broken widget, or unresolved required monitor blocks acceptance.
+
+## 9. Roll back the Homepage monitor change
+
+Restore the saved Homepage file if its deployment regresses the dashboard or a required integration. Use a fresh owner shell and the protected path saved in step 7. The existing Caddy source gate remains in force during Homepage recovery.
+
+```bash
+set -euo pipefail
+read -r -p 'Homepage rollback directory from step 7: ' record
+config=/srv/docker/homepage-stack/homepage-config
+live="$config/services.yaml"
+mounted=/app/config/services.yaml
+cmp "$record/expected.yaml" "$record/previous.yaml"
+staged="$config/.services.rollback.${record##*.}.yaml"
+sudo cp -p -- "$live" "$staged"
+sudo tee "$staged" < "$record/previous.yaml" > /dev/null
+sudo cmp "$staged" "$record/previous.yaml"
+sudo mv -T -- "$staged" "$live"
+docker exec homepage cat "$mounted" | cmp - "$record/previous.yaml"
+docker restart homepage
+docker logs --since 2m --tail 100 homepage
+```
+
+Verify Homepage loads from a trusted browser and its links and widgets match the baseline. With the source gate active, the restored private HTTPS probes are expected to return Caddy 403 from the observed gateway peer. Record that monitoring remains impaired until the backend probes are corrected and redeployed. With the gate pending, compare the six restored probes with the saved pre-change baseline and defer gate promotion until the monitoring dependency is resolved.
+
+## 10. Review and migrate the five Uptime Kuma monitors
+
+These are proposed URL changes for separate owner approval. Record the exact old URL, including any path or query, privately from each monitor's Edit screen. Record its ID, type, method, accepted statuses, redirects, proxy, authentication and response assertions. Confirm that a direct GET returning 200 fits the existing settings. Treat a proxy that cannot resolve Docker names, an HTTPS-specific assertion, or an auth header that would be sent over HTTP as a blocker for a URL-only edit. Review those settings separately before applying the row.
+
+| Existing monitor | Proposed internal URL | Expected unauthenticated GET | Rollback in the same monitor |
+| --- | --- | --- | --- |
+| Authelia | `http://authelia:9091/api/health` | 200 when the Authelia HTTP server accepts requests | Restore the saved `auth.kai.coach` URL |
+| Grafana | `http://grafana:3000/api/health` | 200 with `database: ok` | Restore the saved `grafana.kai.coach` URL |
+| Vaultwarden (Private) | `http://vaultwarden:80/alive` | 200 from Vaultwarden's liveness endpoint | Restore the saved `vault.kai.coach` URL |
+| Vikunja (Tasks) | `http://vikunja:3456/health` | 200 when healthy if optional health Basic Auth is unset | Restore the saved `vikunja.kai.coach` URL |
+| n8n (Automation) | `http://n8n:5678/healthz/readiness` | 200 when ready and its database is connected and migrated, 503 when unready | Restore the saved `n8n.kai.coach` URL |
+
+Check shared network membership and run the five unauthenticated probes from the existing Kuma container. Compare DNS answers with the matching service IPs on the shared network. A non-200 response, redirect or unexpected address requires review before migration. The n8n check needs no editor login, API key or webhook invocation. [Backend endpoint references](../docs/homelab-v2/net-02-ingress-matrix.md#homepage-backend-monitoring) · [n8n readiness handler](https://github.com/n8n-io/n8n/blob/master/packages/cli/src/abstract-server.ts)
+
+```bash
+docker inspect --format '{{.Name}}{{with index .NetworkSettings.Networks "proxy"}}{{printf " proxy=%s" .IPAddress}}{{end}}' \
+  uptime-kuma authelia grafana vaultwarden vikunja n8n
+docker exec -i uptime-kuma node --input-type=module - <<'JS'
+import { lookup } from "node:dns/promises";
+
+const endpoints = [
+  "http://authelia:9091/api/health",
+  "http://grafana:3000/api/health",
+  "http://vaultwarden:80/alive",
+  "http://vikunja:3456/health",
+  "http://n8n:5678/healthz/readiness",
+];
+for (const endpoint of endpoints) {
+  try {
+    const url = new URL(endpoint);
+    const answers = await lookup(url.hostname, { all: true });
+    const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10000) });
+    const databaseOk = url.hostname !== "grafana" ||
+      (response.status === 200 && (await response.json()).database === "ok");
+    console.log(endpoint, answers.map(({ address }) => address).join(","), response.status);
+    if (!response.bodyUsed) await response.body?.cancel();
+    if (response.status !== 200 || !databaseOk) process.exitCode = 1;
+  } catch (error) {
+    console.error(endpoint, error.cause?.code ?? error.message);
+    process.exitCode = 1;
+  }
+}
+JS
+```
+
+After approval, open each existing monitor in Kuma, select **Edit**, change only its URL, and save one at a time. Wait for its next scheduled heartbeat to show **Up** and check the response before moving to the next row. Confirm the same ID, pre-change history, notification associations, interval, retry configuration and status-page membership. Keep the two direct self-checks, public monitors and unrelated monitors as configured. Use the Kuma UI for both deployment and rollback. [Kuma monitor edit interface](https://github.com/louislam/uptime-kuma/blob/master/src/pages/EditMonitor.vue)
+
+If a row fails, edit that same monitor, paste its exact saved URL, save and check the next heartbeat. If Caddy's gate rejects the restored HTTPS route, record the monitoring issue and leave the gate in force. The owner can resolve the target separately. Document the URL cutover time because historical HTTPS and new backend results cover different paths.
+
+## 11. Retain end-to-end private HTTPS coverage
+
+Use step 3 from an existing approved LAN or Tailnet client with normal private DNS and CA trust to confirm the real HTTPS route. Run signed-out checks for the expected redirect or challenge and signed-in browser checks with an existing owner session. Keep the external negative probe separate to verify the WAN boundary.
+
+For recurring coverage, first identify an existing owner-managed runner that already operates from an allowed source. The OptiPlex can use its verified LAN source for host-originated checks if the normal DNS path preserves that peer. Verify the peer from the runner and DNS path actually used. Use the original HTTPS names, validate certificates, and record the expected status or redirect without following it into a login page. This covers ingress reachability and signed-out auth behavior. Authenticated access remains a separate check. If there is no suitable existing runner, keep the periodic owner checks documented as manual coverage. A Docker-gateway Kuma probe cannot provide a trusted ingress result under the merged gate.
