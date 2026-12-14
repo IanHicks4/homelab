@@ -6,7 +6,7 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 |---|---|---|
 | 0 | Complete. Reviewed requirements, architecture, findings and decisions | Planning baseline merged in PR #49 |
 | 1 | Accepted December 14, 2026 with documented residual risks. Recovery readiness: reconcile backups, verify coverage, correct runbooks, isolated restore tests, DNS and guest backups | Critical recovery points and rollback tested; unresolved recovery risks explicitly accepted or blocked |
-| 2 | [Network foundation planning](phase-2-network-planning.md): address plan, DHCP, ingress, router review and Tailnet flows | Approved access matrix, local recovery path, successful positive/negative access tests |
+| 2 | [Network foundation](phase-2-network-planning.md): NET-01 address allocation implemented. [NET-02 ingress discovery](net-02-ingress-matrix.md) is under review. | Approved access matrix, local recovery path, successful positive/negative access tests |
 | 3 | Infrastructure automation: Ansible baseline, inventory, safe secret references, drift checks and validation | Repeatable lab provisioning and human-controlled promotion |
 | 4 | DNS rebuild: Pi on spare media, secondary modernization, shared config, recursion and failover | Independent resolvers, boot recovery, matched intended filtering, preserved remote access |
 | 5 | Proxmox modernization: guest backups, package/daemon review, boot order, templates and archive decisions | Guest restore and provisioning tested; no unapproved removal |

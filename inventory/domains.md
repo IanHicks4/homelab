@@ -7,7 +7,7 @@
 
 ## On-demand
 
-- `mc.kai.coach` is configured in DDNS for Minecraft. The owner confirmed the service is idle and approved disabling its public forward. Preserve the DNS configuration for future use. [Minecraft reactivation runbook](../runbooks/minecraft-reactivation.md)
+- `mc.kai.coach` is configured in DDNS for Minecraft. The owner confirmed the service is idle and disabled its public forward. External reachability remains untested. Preserve the DNS configuration for future use. [Minecraft reactivation runbook](../runbooks/minecraft-reactivation.md)
 
 ## Restricted / Internal
 - `vault.kai.coach` → Vaultwarden

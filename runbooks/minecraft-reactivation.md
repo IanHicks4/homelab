@@ -1,6 +1,6 @@
 # Minecraft on-demand reactivation
 
-The owner confirmed on December 14, 2026 that Minecraft is idle and approved disabling its public forward. The router evidence from that date showed TCP 25565 forwarding to `192.168.1.251`. Record the actual disablement when the owner performs and verifies it. Preserve the Proxmox VM, world data, router reservation and existing `mc.kai.coach` DDNS configuration throughout. [Network discovery](../docs/homelab-v2/phase-2-network-planning.md#phase-21-network-discovery)
+The owner confirmed on December 14, 2026 that Minecraft is idle and disabled its public TCP 25565 forward to `192.168.1.251`. The owner confirmed the `Minecraft-Server` rule remained listed and disabled after applying the change. External reachability remains untested. Preserve the Proxmox VM, world data, router reservation and existing `mc.kai.coach` DDNS configuration throughout. [Network discovery](../docs/homelab-v2/phase-2-network-planning.md#phase-21-network-discovery)
 
 1. **Start the existing VM.** From the approved Proxmox management path, start the retained Minecraft VM and check its LAN address. It should obtain reserved `192.168.1.251`. Stop if the address differs or conflicts with another host.
 2. **Verify readiness on the LAN.** Start the existing Minecraft service if needed. Confirm it loads the expected world and accepts a connection from a LAN Minecraft client on TCP 25565. Resolve service or world issues before making it public. Follow the existing [world backup policy](../docs/homelab-v2/recovery-objectives.md) while active.
