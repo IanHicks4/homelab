@@ -16,7 +16,7 @@ PDU present, no UPS reported. Link speed is not measured end-to-end throughput. 
 
 ## Network and DNS
 
-Household and most virtualization workloads share the physical LAN. Tailscale is used for private access and remote administration. The existing router provides DHCP; address allocation requires reconciliation. Preserve current public service requirements and existing client access while reviewing policy.
+Household and most virtualization workloads share the physical LAN. Tailscale is used for private access and remote administration. The existing router provides DHCP; address allocation requires reconciliation. Preserve current public service requirements and existing client access while reviewing policy. Later owner-reported addressing, forwarding and resolver evidence is recorded in [Phase 2.1 network discovery](phase-2-network-planning.md#phase-21-network-discovery).
 
 Two Pi-hole instances operate on separate physical hosts, each configured to use a local Unbound. Primary is containerized; secondary is a native unprivileged LXC. Direct tests matched all 12 discovered local records; both subscribe to the same two enabled lists and passed the supplied DNSSEC checks. This does not prove full filtering parity or failover. Primary has a generated resolver configuration requiring runtime reconciliation. DNS records are maintained manually. Owner confirmed legacy OpenVPN is no longer needed. Router, power and switching remain shared failure domains.
 

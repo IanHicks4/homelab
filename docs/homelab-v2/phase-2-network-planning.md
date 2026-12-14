@@ -4,18 +4,29 @@ The owner accepted [Phase 1](acceptance-criteria.md#phase-1-owner-acceptance) on
 
 ## Existing architecture and known addresses
 
-The December 2 owner-supplied baseline describes a Verizon CR1000B providing the Fios edge, DHCP and Wi-Fi on a shared household LAN with an unmanaged switch. The OptiPlex runs production Compose workloads and Caddy. The P360 runs Proxmox and the secondary DNS LXC. The Raspberry Pi hosts primary Pi-hole and host-native Unbound. The secondary runs native Pi-hole and local Unbound. The Windows desktop provides SMB storage. The baseline observed matching local DNS answers and passing DNSSEC checks. Client failover remains unverified. Tailscale supplies private and administrative access paths. Current subnet routing, client DNS and enforcement remain unknown. [Current-state baseline](current-state.md) · [DNS recovery evidence](backup-production-validation.md#dns-configuration-captures)
+The December 2 owner-supplied baseline describes a Verizon CR1000B providing the Fios edge, DHCP and Wi-Fi on a shared household LAN with an unmanaged switch. The OptiPlex runs production Compose workloads and Caddy. The P360 runs Proxmox and the secondary DNS LXC. The Raspberry Pi hosts primary Pi-hole and host-native Unbound. The secondary runs native Pi-hole and local Unbound. The Windows desktop provides SMB storage. The baseline observed matching local DNS answers and passing DNSSEC checks. Client failover remains unverified. Tailscale supplies private and administrative access paths. Current subnet routing and access enforcement remain unknown. The December 14 owner evidence below identifies selected client DNS settings. [Current-state baseline](current-state.md) · [DNS recovery evidence](backup-production-validation.md#dns-configuration-captures)
 
-| Infrastructure | Address evidence already in Git |
+## Phase 2.1 network discovery
+
+The owner supplied the following observations on December 14, 2026. The [IP inventory](../../inventory/ips.md#main-lan) records the confirmed gateway, static addresses, reservations, dynamic leases and P360 Tailnet address. The P360 management name and effective Tailnet routes still require confirmation. Keep raw device identifiers and configuration exports in owner-controlled records.
+
+| Area | Owner-reported state |
 | --- | --- |
-| Verizon router | Homepage points to `192.168.1.1`. Confirm gateway address, subnet and DHCP scope. |
-| OptiPlex | `192.168.1.100` LAN and `100.77.136.106` Tailnet in inventory. Compose uses the Tailnet address for selected direct listeners. |
-| P360 | `192.168.1.101` LAN in hardware inventory. Homepage uses `p360:8006`. Name resolution and any Tailnet identity remain unverified. |
-| Primary DNS | `192.168.1.56` LAN and `100.111.36.105` Tailnet in inventory. |
-| Secondary DNS | `192.168.1.53` in Homepage and Prometheus configuration. The recovery record identifies the secondary as guest 200. Confirm its current address and allocation. |
-| Windows desktop | `192.168.1.154` LAN and `100.117.228.49` Tailnet in inventory. Existing SMB references use the LAN path. |
+| DHCP | Pool `192.168.1.2–192.168.1.254` with a 1,440-minute lease. The pool range overlaps documented static addresses. Existing exclusions or collision protection still need confirmation. |
+| Router security | IPv4 Normal Security and WAN firewall enabled. DMZ disabled. IPv6 disabled with no pinholes configured. |
+| Automatic mappings | UPnP and automatic cleanup enabled. Five observed automatic UDP mappings to destination port 41641 are likely Tailscale. Ownership remains unverified. |
+| Forwarding | TCP 80 and 443 to Caddy on the OptiPlex. TCP 25565 to Minecraft at `192.168.1.251`. The purpose of router loopback TCP rules 4567 and 4577 remains unconfirmed. |
+| DNS and legacy interface | Router upstream DNS uses both Pi-holes. Desktop Ethernet is manually configured for Pi-hole DNS. Desktop Wi-Fi has manually configured Google DNS and was disconnected. OptiPlex uses the primary Pi-hole and Cloudflare DNS. The Raspberry Pi retains legacy `tun0`. The role of `tun0` and failover behavior remain unverified. |
 
-This is a starting allocation register. DHCP reservations, static interface settings, pool exclusions and conflict-free use require owner evidence. Keep device identifiers and reservation exports in the owner's private records. [IP inventory](../../inventory/ips.md) · [Hardware](../../inventory/hardware.md) · [Ports](../../inventory/ports.md) · [Domains](../../inventory/domains.md)
+### Proposed allocation policy
+
+Preserve existing infrastructure addresses. Protect `192.168.1.1–192.168.1.149` and propose `192.168.1.150–192.168.1.254` for DHCP. Reserve the existing desktop and codex-lab addresses `192.168.1.154` and `192.168.1.243`. Keep the Raspberry Pi, Gitea and Minecraft reservations. These are proposed changes.
+
+Before changing the pool, confirm the router can retain the Raspberry Pi reservation at `192.168.1.56` outside the proposed pool and exclude in-pool reservations from dynamic assignment. Review active leases and existing exclusions. If the router cannot preserve those reservations or a conflict is found, keep the existing scope until the owner approves a compatible plan. [IP inventory](../../inventory/ips.md) · [Ports](../../inventory/ports.md) · [Domains](../../inventory/domains.md)
+
+### Minecraft disposition
+
+The owner confirmed Minecraft is unused and authorized disabling its public TCP 25565 forward. The December 14 observation still showed the forward. Owner execution and external verification remain pending. Preserve the VM, world data, `192.168.1.251` reservation and public DNS configuration for on-demand use. [Minecraft reactivation runbook](../../runbooks/minecraft-reactivation.md)
 
 ## Access and dependencies
 
@@ -36,7 +47,7 @@ This is a starting allocation register. DHCP reservations, static interface sett
 
 ## Conflicting or dated evidence
 
-- The domain inventory lists three public names. The service inventory also lists the address form, while DDNS Compose includes `mc`. Confirm current public DNS, forwarding and whether Minecraft is still intended. A configured DDNS name alone establishes neither a listener nor WAN reachability.
+- The domain inventory lists three public names. The service inventory also lists the address form, while DDNS Compose includes `mc`. The owner confirmed Minecraft is idle and authorized disabling its forward while retaining DNS. Verify live public name resolution and reachability during an approved window.
 - The port inventory lists Immich 2283 and Seerr 5055 as app ports. The current Compose files comment out the host mappings and Caddy targets container names. The August Tailnet audit and its books observations describe that review window. Confirm effective listeners and deployed overrides before classifying exposure.
 - The hardware and storage inventories reference legacy `Backups`. Later production evidence also records `HomelabBackups` and `ProxmoxBackups`. Confirm current mount roles and dependencies. The December 2 baseline predates B2 publication and records that a cloud photo copy had yet to be reported. Use the later offsite production record for its validated scope.
 - The target architecture proposes Pi subnet routing and a virtual lab firewall. It is a design proposal. Use the existing restricted lab procedure as the operational boundary and confirm any LAN routes or overlaps privately.
@@ -49,10 +60,10 @@ Request a dated, sanitized summary. Keep actual access grants, raw configuration
 
 | Finding | Information needed |
 | --- | --- |
-| NET-01 | Gateway and LAN prefix, DHCP start/end and lease options, reservations and static addresses for the six roles above, client resolver assignments, local-record ownership and reconciliation method, IPv6 addressing and DNS behavior, and any LAN/container/lab route overlap. |
-| NET-02 | Approved public names and paths, active WAN forwards for IPv4 and IPv6, and deployed Caddy/Compose/host listeners by bind address. Identify clients that use each private HTTPS route or direct port, internal CA trust needs, and the current source, destination and requirement for each monitoring and SMB flow. |
+| NET-01 | Router reservation behavior outside and inside the proposed pool, current exclusions and leases, remaining client resolver assignments, local-record ownership, DNS failover, and any LAN/container/lab route overlap. |
+| NET-02 | Approved public names and paths, external verification of the reported forwarding and the Minecraft disablement when performed, and deployed Caddy/Compose/host listeners by bind address. Identify clients that use each private HTTPS route or direct port, internal CA trust needs, and the current source, destination and requirement for each monitoring and SMB flow. |
 | NET-03 | Required human and service access by role, SSH mode, live Tailnet grants and tags at a summarized level, subnet advertisers and consumers, exit-node use, MagicDNS or split DNS behavior, and a local or console recovery path for each managed host. Confirm whether self-addressed service calls traverse policy. |
-| NET-04 | Current Wi-Fi security and guest/IoT dependencies, active automatic mappings and manual rules, remote router administration, hairpin behavior and DNS-rebind exceptions with their dependent clients. Identify where the owner can export or recover router settings privately. |
+| NET-04 | Current Wi-Fi security and guest/IoT dependencies, ownership of the observed UDP mappings and purpose of loopback TCP 4567 and 4577, remote router administration, hairpin behavior and DNS-rebind exceptions with their dependent clients. Identify where the owner can export or recover router settings privately. |
 
 ## Proposed sequence and acceptance criteria
 
