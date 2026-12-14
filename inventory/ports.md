@@ -4,6 +4,12 @@
 - `80/tcp` → Caddy HTTP
 - `443/tcp` → Caddy HTTPS
 
+## Owner-reported router forwarding (December 14, 2026)
+
+- TCP 80 and 443 forwarded to Caddy on the OptiPlex.
+- TCP 25565 forwarded to the Minecraft reservation at `192.168.1.251` when observed. The owner authorized disabling this forward while the VM is idle. [Minecraft reactivation runbook](../runbooks/minecraft-reactivation.md)
+- Five automatic UDP mappings to destination port 41641 likely serve Tailscale. Router loopback TCP rules 4567 and 4577 have unconfirmed purpose. [Router discovery](../docs/homelab-v2/phase-2-network-planning.md#phase-21-network-discovery)
+
 ## App Ports
 - `2283/tcp` → Immich
 - `3000/tcp` → Homepage
