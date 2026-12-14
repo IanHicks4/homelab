@@ -40,7 +40,7 @@ Additional `homelab_backup_*` series and their labels may be present. Inspect th
 
 The repository does not contain the producer or scheduler that writes `backup_status.prom`. The reconciled node-exporter setting proves collection intent, not metric freshness or writer health.
 
-Paperless uses V2 production monitoring. The owner observed all eight predicates at zero and accepted shared Discord delivery evidence from Vaultwarden and Immich. Paperless-specific firing and resolution remain open. [Paperless monitoring evidence](homelab-v2/backup-production-validation.md#paperless-monitoring-acceptance)
+Paperless uses V2 production monitoring. The owner observed all eight predicates at zero and accepted shared Discord delivery evidence from Vaultwarden and Immich. During the December compatibility incident, the freshness and non-retryable execution alerts fired. The owner verified both resolved in Grafana and Discord after the successful backup. [Paperless incident evidence](homelab-v2/backup-production-validation.md#december-14-paperless-compatibility-incident-resolution)
 
 ## Candidate backup status reporting
 

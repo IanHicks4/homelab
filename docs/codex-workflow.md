@@ -205,6 +205,17 @@ Examples of careful wording:
 - `Scheduled operationally; verify on host` when scheduling is outside Git.
 - `Needs verification` when neither repository evidence nor explicit human confirmation exists.
 
+## Owner-mediated workstation artifact transfer
+
+Direct SCP between the OptiPlex and codex-lab is unavailable. The owner transfers approved artifacts through their workstation using its existing authorized access to each host. This applies to reviewed Git bundles and verified checker packages. Keep artifacts and any restricted evidence outside Git in protected directories.
+
+1. On the source host, identify the exact approved artifact, its absolute path and SHA-256. For a Git bundle, also record the reviewed commit and ref. For a package, record its name, version and architecture.
+2. From the owner workstation, pull the artifact into a private staging directory with `scp user@source:/absolute/path/to/artifact .`, substituting the owner's existing source connection. Compare the local SHA-256 against the recorded source value with `sha256sum` or PowerShell `Get-FileHash -Algorithm SHA256`.
+3. From that same workstation, send the verified file with `scp ./artifact user@destination:/absolute/protected/staging/`, substituting the owner's existing destination connection. The owner verifies SHA-256 again on the destination before importing or installing anything. Stop on any mismatch.
+4. Before importing a bundle, run `git bundle verify` in the intended checkout and confirm the imported commit and ref. Before using a package, confirm its identity against the reviewed change record. Transfer and verification prepare the artifact for the separately approved rollout.
+
+The same workstation procedure applies in either direction. Apply the existing data-handling restrictions to production artifacts and keep checksums and sanitized transfer evidence with the change record.
+
 ## Evidence Requirements Before Accepting Completion
 
 A task is complete only when the evidence matches the claim.

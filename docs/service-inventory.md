@@ -789,7 +789,7 @@ Backup relevance:
 
 Monitoring/logging relevance:
 
-- Paperless uses the existing V2 collector, Prometheus rules and Grafana alerts. The owner removed its legacy critical selector entry. Paperless-specific Discord firing and resolution remain unverified. [Production evidence](homelab-v2/backup-production-validation.md#paperless-production-migration)
+- Paperless uses the existing V2 collector, Prometheus rules and Grafana alerts. The owner removed its legacy critical selector entry. The owner verified both compatibility incident alerts resolved in Grafana and Discord. [Production evidence](homelab-v2/backup-production-validation.md#paperless-production-migration)
 
 Security notes:
 
