@@ -59,7 +59,8 @@ On December 14, 2026, the owner formally accepted Phase 1 with the documented re
 
 ## Network and DNS
 
-- [ ] Address allocation policy avoids conflicts with static hosts, DHCP, VPN and container networks.
+- [x] Owner implemented the revised DHCP pool and verified retained reservations, sampled administrative and SMB connectivity, both resolvers independently and existing codex-lab access on December 14, 2026. [NET-01 evidence](phase-2-network-planning.md#net-01-allocation-implementation)
+- [ ] Review LAN, VPN, container and lab route overlaps and observe representative client lease renewals over time.
 - [ ] Required LAN, remote and public flows pass; unauthorized public/private/admin paths fail.
 - [ ] Router security changes validated without losing household connectivity; rollback tested.
 - [ ] Tailnet access and subnet routing reviewed; local administration remains available if remote access fails.
