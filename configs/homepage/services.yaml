@@ -67,7 +67,7 @@
           href: https://books.kai.coach
           description: Book Library
           icon: calibre-web.png
-          siteMonitor: https://books.kai.coach
+          siteMonitor: http://calibre-web-automated:8083/health
           widget:
             type: calibreweb
             url: http://calibre-web-automated:8083
@@ -80,13 +80,13 @@
           href: https://vault.kai.coach
           description: Password manager
           icon: vaultwarden.png
-          siteMonitor: https://vault.kai.coach
+          siteMonitor: http://vaultwarden:80/alive
 
       - Authelia:
           href: https://auth.kai.coach
           description: SSO/MFA
           icon: authelia.png
-          siteMonitor: https://auth.kai.coach
+          siteMonitor: http://authelia:9091/api/health
 
       - It-Tools:
           href: http://100.77.136.106:8085
@@ -144,19 +144,19 @@
           href: https://status.kai.coach
           description: Uptime and health checks
           icon: uptime-kuma.png
-          siteMonitor: https://status.kai.coach
+          siteMonitor: http://uptime-kuma:3001/api/entry-page
 
       - Grafana:
           href: https://grafana.kai.coach
           description: Centralized logging
           icon: grafana.png
-          siteMonitor: https://grafana.kai.coach
+          siteMonitor: http://grafana:3000/api/health
 
       - Vikunja:
           href: https://vikunja.kai.coach
           description: Task management and To-Do list
           icon: vikunja.png
-          siteMonitor: https://vikunja.kai.coach
+          siteMonitor: http://vikunja:3456/health
 
 - Arr Stack:
   - Discovery:
