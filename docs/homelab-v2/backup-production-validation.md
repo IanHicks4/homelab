@@ -338,3 +338,39 @@ The operational capacity concern is resolved with about 34 GiB above the existin
 ## Production recovery exercise deferral
 
 On December 14, 2026, the owner accepted the residual risk of deferring further functional recovery exercises using production backup artifacts. Vaultwarden, Immich and Paperless have existing isolated restoration evidence with synthetic data. Production evidence covers representative file or archive readback, including exact-snapshot Local Restic files, Immich media and SQL, Vaultwarden archive verification and the partial Mint recovery. Functional restoration of production applications and representative production RTO remain unverified. The existing RPOs and RTOs still apply. The exception is limited to exercises using production artifacts. Security, monitoring, backup reliability and infrastructure recovery findings retain their existing requirements. [Isolated recovery evidence](backup-runtime-validation.md#remaining-acceptance-gates) · [Partial Mint recovery](#partial-recovery-on-an-independent-mint-laptop) · [Acceptance criteria](acceptance-criteria.md)
+
+## Phase 1.7 infrastructure protection
+
+The owner reported the following production results for December 14, 2026. Proxmox VE 9.2.11 previously had zero scheduled guest backup jobs and one historical local Home Assistant archive. The owner approved recurring protection for guest 130 (`codex-lab`) and guest 200 (`pihole-lxc`). Preserve all other guests and historical artifacts. [Infrastructure backup policy](recovery-objectives.md#infrastructure-backup-policy)
+
+### Proxmox guest backups
+
+Proxmox storage `desktop-proxmox` uses the dedicated Windows SMB share `ProxmoxBackups` and a dedicated non-administrative identity. The owner verified restricted share and NTFS permissions. The server required SMB encryption and the connection negotiated SMB 3.1.1. Storage content is restricted to backup archives. Available capacity went from about 315 GiB to 306 GiB across initial publication. Guest archives lack independent at-rest encryption.
+
+| Guest | Archive bytes | Duration | Archive verification |
+|---|---:|---:|---|
+| 130 | 6,739,563,363 | 70 seconds | VM VMA verification passed |
+| 200 | 490,060,014 | 13 seconds | LXC Zstandard and tar verification passed |
+
+Both native `vzdump` snapshot backups succeeded and both guests remained running. The VM guest agent froze and thawed the filesystem. The LXC temporary snapshot was created and removed. The thin pool showed 44.43% data and 1.98% metadata utilization with 16 GiB of volume-group free space. Proxmox warned about overcommitment and disabled automatic extension. Storage reconfiguration remains outside the approval.
+
+The owner enabled `homelab-weekly` and confirmed that `pvescheduler` was active. The first expected unattended run was December 20, 2026 at noon EST. Unattended execution, native notification delivery and sustained backup reliability remain unverified. Desktop availability limits the schedule. [Recurring policy](recovery-objectives.md#infrastructure-backup-policy) · [Proxmox runbook](../../runbooks/proxmox-backup-recovery.md)
+
+### Hypervisor configuration capture
+
+The owner published the first manual configuration archive at 01:05 EST. The capture used Python’s SQLite online backup API for the Proxmox cluster configuration database and passed its integrity check. The archive includes Proxmox configuration, networking, host identity, fstab, APT configuration and package inventory. The AES-256 GPG archive was about 108 KiB and was published to independent desktop SMB storage. Remote ciphertext comparison and decrypted plaintext checksum comparison both passed. Full hypervisor recovery remains untested. [Capture and recovery procedure](../../runbooks/proxmox-backup-recovery.md)
+
+### DNS configuration captures
+
+| Resolver | Installed stack | Independently stored archive |
+|---|---|---|
+| Primary Raspberry Pi | Raspbian Bullseye, containerized Pi-hole Core 6.6, Web 6.6.1, FTL 6.9 and host-native Unbound | Approximately 44 KiB, sent to the Windows desktop over SCP |
+| Secondary LXC, guest 200 | Native Pi-hole Core 6.4.3, Web 6.6, FTL 6.7.1 and Unbound | Approximately 27 KiB, published directly to desktop storage |
+
+The primary capture includes a native Teleporter export, Compose configuration, Docker deployment metadata, dnsmasq and Unbound configuration, and selected host and network configuration. The first encryption attempt failed at non-interactive GPG pinentry. The corrected loopback procedure succeeded. Teleporter, archive, Unbound configuration and decrypted checksum checks passed, and the destination SHA-256 matched the source.
+
+The secondary capture includes its own native Teleporter export and Unbound configuration. FTL was active with TCP and UDP DNS listeners, and Unbound configuration validation passed. Teleporter and archive integrity, AES-256 encryption and remote decrypted checksum verification passed. The weekly LXC image provides supplementary protection. Functional DNS recovery and failover remain unverified. [DNS runbook](../../runbooks/dns-backup-recovery.md)
+
+### Owner-accepted guest recovery deferral
+
+On December 14, 2026, the owner accepted deferral of functional Proxmox guest recovery testing for guests 130 and 200. Archive verification passed. Actual restoration, boot and functional application behavior remain unverified. The exception preserves unattended backup verification, native notification delivery, independent credential retrieval, guest archive confidentiality and unrelated infrastructure and security requirements. **Proposed review:** annually or after a material change to the backup or virtualization architecture. [Acceptance criteria](acceptance-criteria.md)

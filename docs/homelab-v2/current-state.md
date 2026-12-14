@@ -35,7 +35,7 @@ The P360 inventory showed one running secondary DNS LXC and stopped guest worklo
 | Bulk drive mostly contains rebuildable entertainment content | Critical photo data still needs independent protection. |
 | Local application backup directory accounts for much of root filesystem usage | Inventory retention and staging before cleanup. |
 | Desktop SMB backups exist for many applications | Freshness, completeness, consistency, destination validation and restoration need evidence. |
-| Pi-hole and Proxmox recovery artifacts were observed | Coverage and currency require improvement; snapshots are not independent backups. |
+| Both Pi-hole configurations, the Proxmox host configuration and guests 130 and 200 have independently stored backup archives | The scoped weekly guest job is enabled. First unattended execution, notification delivery and functional recovery remain unverified. [Phase 1.7 production evidence](backup-production-validation.md#phase-17-infrastructure-protection) |
 
 Owner reports critical/noncritical stale-backup alert thresholds of three/seven days and infrequent alerts. This is not proof of successful restores. No independent cloud photo copy was reported. Exact private capacity and security evidence belongs in operator-controlled records.
 

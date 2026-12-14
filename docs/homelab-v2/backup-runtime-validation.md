@@ -284,6 +284,6 @@ Core isolated functional validation is complete for Local Restic, Vaultwarden, P
 - Paperless production execution, scheduling and monitoring are operationally accepted. Sustained RPO and Paperless-specific notification delivery remain open. [Paperless production evidence](backup-production-validation.md#paperless-production-migration)
 - The owner completed Local Restic production backup cutover, maintenance scheduler adoption and legacy script retirement. First unattended production dispatch of all three maintenance operations, sustained backup RPO performance and Restic-specific Discord delivery remain open. [Local Restic production evidence](backup-production-validation.md#local-restic-production-migration)
 - Functional production application recovery and representative production RTO remain unverified under the [owner-approved exercise deferral](backup-production-validation.md#production-recovery-exercise-deferral).
-- Complete DNS and Proxmox protection, replacement-hardware recovery and the broader recovery objectives.
+- Verify remaining DNS and Proxmox recovery and unattended backup requirements, replacement-hardware recovery and the broader recovery objectives. [Phase 1.7 production evidence](backup-production-validation.md#phase-17-infrastructure-protection)
 
 [Migration roadmap](migration-roadmap.md) · [Recovery objectives](recovery-objectives.md)
