@@ -76,7 +76,7 @@ Maintain a private backup catalog with scope, source, destination, last verified
 
 The owner selected encrypted Restic repositories in Backblaze B2 for Immich and Vaultwarden only. The offsite RPO for site-wide loss is 24 hours for both workloads. Existing application-specific objectives and local backup schedules remain in effect. The approved storage budget is $5–10 per month. Preserve all recovery points. Destructive retention and pruning require separate approval. [Production evidence](backup-production-validation.md#immich-and-vaultwarden-offsite-production-deployment)
 
-First unattended offsite replication, sustained RPO performance, independent credential retrieval, restore throughput and actual storage growth remain unverified. Broader independent protection remains open.
+The owner reported both workloads met the 24-hour site-loss RPO during the first two unattended runs and confirmed independent access to offsite recovery credentials was addressed. Sustained RPO performance, credential retrieval during an independent disaster-recovery exercise, restore throughput and actual storage growth remain unverified. Broader independent protection remains open. [First unattended runs](backup-production-validation.md#scheduling-and-monitoring)
 
 The December audit demonstrated no critical application restore. For scale, transferring approximately 267 GiB at an illustrative 90 MiB/s takes about 51 minutes before provisioning, verification, database import and application startup. Actual restore throughput, replacement hardware availability and dependency recovery can affect disaster recovery times. Validate intact-data recovery and full storage loss separately. [Backup reconciliation](../audits/backup-reconciliation-2026-12-02.md)
 

@@ -294,7 +294,7 @@ The owner reported successful deployment of [PR #80](https://github.com/IanHicks
 
 ### Provisioning and security
 
-The owner initialized two private B2 repositories with independent Restic encryption, retained Restic 0.16.4 and copied the local Immich repository's chunker parameters. Writer keys are bucket-scoped and omit `deleteFiles`. Credential files are root-owned with mode `0400` and the offsite configuration is root-owned with mode `0600`. The owner confirmed secure independent storage of the recovery passwords. Independent credential retrieval remains unverified. Live B2 authentication, publication, readback and normal lock cleanup succeeded. Writers can still hide or overwrite objects by name. Retained versions provide deletion resistance while the repository remains mutable. Full ransomware resistance remains unverified.
+The owner initialized two private B2 repositories with independent Restic encryption, retained Restic 0.16.4 and copied the local Immich repository's chunker parameters. Writer keys are bucket-scoped and omit `deleteFiles`. Credential files are root-owned with mode `0400` and the offsite configuration is root-owned with mode `0600`. The owner confirmed secure independent storage of the recovery passwords and reported on December 14 that independent access to offsite recovery credentials had been addressed. Credential retrieval during an independent disaster-recovery exercise remains unverified. Live B2 authentication, publication, readback and normal lock cleanup succeeded. Writers can still hide or overwrite objects by name. Retained versions provide deletion resistance while the repository remains mutable. Full ransomware resistance remains unverified.
 
 ### Initial replication and cost
 
@@ -307,13 +307,29 @@ The owner initialized two private B2 repositories with independent Restic encryp
 
 The service exited successfully with code 0. Vaultwarden publication took 12 seconds and the initial Immich replication took 3 hours and 50 seconds. The service used 2 hours, 36 minutes and 33.921 seconds of CPU time. Both protected captures met the 24-hour RPO at initial verification. Exact source and cloud SHA-256 comparisons passed for an original Immich media file and the database dump. The Vaultwarden cloud archive and metadata hashes verified. Both repositories had zero remaining locks after validation. Full cloud data-pack integrity verification and functional application recovery were outside this exercise.
 
-The source measurements were 258 GiB for the Immich repository, 40 KiB for its recovery records and 3.4 MiB for the Vaultwarden recovery root. Average measured internet upload was 612.85 Mbps. At $6.95 per TB-month, estimated initial storage is about $1.93 per month against the approved $5–10 budget. Actual billed capacity and long-term growth remain unverified.
+The source measurements were 258 GiB for the Immich repository, 40 KiB for its recovery records and 3.4 MiB for the Vaultwarden recovery root. Average measured internet upload was 612.85 Mbps. At $6.95 per TB-month, estimated initial storage is about $1.93 per month against the approved $5–10 budget. The owner reported configuring Backblaze Caps & Alerts with a `$0.30` Daily Storage Cap and a `$1.00` Daily Download Bandwidth Cap. Actual billed capacity and long-term growth remain unverified.
 
 ### Scheduling and monitoring
 
-The standalone `homelab-offsite-backup.service` was installed and validated. The owner enabled `homelab-offsite-backup.timer` with persistent catch-up and fixed UTC windows at 02:30, 08:30, 14:30 and 20:30. The initial next scheduled run was December 14, 2026 at 08:30 UTC. **First unattended offsite replication is pending owner evidence.** Sustained RPO performance remains unverified.
+The standalone `homelab-offsite-backup.service` was installed and validated. The owner confirmed `homelab-offsite-backup.timer` remained on the approved six-hour cadence with persistent catch-up and fixed UTC windows at 02:30, 08:30, 14:30 and 20:30.
 
-The owner validated and loaded the three Prometheus recording rules. Capture ages were approximately 39,642 seconds for Immich and 32,000 seconds for Vaultwarden. Both workloads returned zero for the warning and critical predicates.
+The owner reported that the first two unattended executions on December 14, 2026 succeeded. Immich and Vaultwarden both reported verified outcomes in each execution.
+
+| Execution | EST (UTC−05:00) | Result |
+|---|---|---|
+| First | 03:30:00–03:30:42 | Success, both workloads verified |
+| Second | 09:30:09–09:30:31 | Success, both workloads verified |
+
+The owner reported `Result=success`, `ExecMainStatus=0` and `ActiveState=inactive` for the service after execution. The second run reverified the existing Immich cloud snapshot and replicated a newer Vaultwarden recovery point.
+
+| Workload | Latest verified capture (Unix seconds) | Latest successful verification (Unix seconds) | Capture age at verification |
+|---|---:|---:|---:|
+| Immich | 1797228497 | 1797258631 | 8 h 22 min 14 s |
+| Vaultwarden | 1797257711 | 1797258622 | 15 min 11 s |
+
+Both workloads met the 24-hour site-loss RPO in the two observed runs. Sustained RPO performance and functional production restoration remain unverified.
+
+The owner validated and loaded the three Prometheus recording rules. During initial rule validation, capture ages were approximately 39,642 seconds for Immich and 32,000 seconds for Vaultwarden. Both workloads returned zero for the warning and critical predicates.
 
 | Grafana-managed alert | UID | Capture age threshold |
 |---|---|---:|
