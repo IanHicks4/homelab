@@ -307,7 +307,7 @@ The owner enabled `homelab-weekly` and confirmed that `pvescheduler` was active.
 
 ### Hypervisor configuration capture
 
-The owner published the first manual configuration archive at 01:05 EST. The capture used an online SQLite backup of the Proxmox cluster configuration database and passed its integrity check. The archive includes Proxmox configuration, networking, host identity, fstab, APT configuration and package inventory. The AES-256 GPG archive was about 108 KiB and was published to independent desktop SMB storage. Remote ciphertext comparison and decrypted plaintext checksum comparison both passed. Full hypervisor recovery remains untested. [Capture and recovery procedure](../../runbooks/proxmox-backup-recovery.md)
+The owner published the first manual configuration archive at 01:05 EST. The capture used Python’s SQLite online backup API for the Proxmox cluster configuration database and passed its integrity check. The archive includes Proxmox configuration, networking, host identity, fstab, APT configuration and package inventory. The AES-256 GPG archive was about 108 KiB and was published to independent desktop SMB storage. Remote ciphertext comparison and decrypted plaintext checksum comparison both passed. Full hypervisor recovery remains untested. [Capture and recovery procedure](../../runbooks/proxmox-backup-recovery.md)
 
 ### DNS configuration captures
 

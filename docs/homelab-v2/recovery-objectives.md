@@ -50,7 +50,6 @@ Start with a 30-minute controlled retry interval. Validate behavior when the des
 |---|---|
 | Critical application state and versioned Immich originals | 14 daily, 4 weekly, 6 monthly |
 | Important application and DNS configurations | 7 daily, 4 weekly, 3 monthly |
-
 | Minecraft worlds | 7 daily while active, 4 weekly |
 | Local Restic | Simulate the 7 daily, 4 weekly, 6 monthly baseline and the 14 daily, 4 weekly, 6 monthly comparison policy |
 
