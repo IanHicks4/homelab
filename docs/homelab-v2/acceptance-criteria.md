@@ -4,7 +4,7 @@ Record test date, scope, result, measured timing when available, evidence locati
 
 ## Phase 1 owner acceptance
 
-Phase 1 is ready for formal owner review. Record approval explicitly and carry the residual risks below into the operational and findings backlogs. This review leaves existing prerequisites for disruptive changes and overall V2 acceptance in place.
+On December 14, 2026, the owner formally accepted Phase 1 with the documented residual risks and outstanding operational follow-ups and approved proceeding to [Phase 2 planning](phase-2-network-planning.md). The acceptance preserves the risks below, existing validation requirements, previously accepted deferrals, prerequisites for disruptive changes and overall V2 acceptance criteria.
 
 | Disposition | Scope |
 |---|---|
