@@ -373,7 +373,7 @@ if mode == "topology":
     connection = app.connection_for_read()
     options = app.conf.broker_transport_options
     prefix = options.get("global_keyprefix", "")
-    if (celery.__version__ != "5.6.3" or kombu.__version__ != "5.6.2"
+    if (celery.__version__ != "5.7.0" or kombu.__version__ != "5.7.0"
         or connection.transport_cls != "redis" or connection.hostname != "broker"
         or connection.port != 6379 or connection.virtual_host not in (None, "/", "0", 0)
         or connection.userid or connection.password or set(options) - {"global_keyprefix"}
@@ -597,15 +597,17 @@ wait_ready() {
 check_broker() {
     local reply version
     version=$(broker_cli 5 INFO server) || return 64
-    [[ $version =~ (^|[[:space:]])valkey_version:9\.1\.2([[:space:]]|$) ]] || return 64
-    reply=$(broker_cli 5 CONFIG GET dir dbfilename save appendonly rdbchecksum) || return 64
+    [[ $version =~ (^|[[:space:]])valkey_version:9\.2\.2([[:space:]]|$) ]] || return 64
+    # Whole-file compression adds a wrapper outside the supported RDB header.
+    reply=$(broker_cli 5 CONFIG GET dir dbfilename save appendonly rdbchecksum rdbcompression) || return 64
     python3 -I -c '
 import sys
 lines = sys.argv[1].splitlines()
 config = dict(zip(lines[::2], lines[1::2]))
-sys.exit(len(lines) != 10 or set(config) != {"dir", "dbfilename", "save", "appendonly", "rdbchecksum"}
+sys.exit(len(lines) != 12 or set(config) != {"dir", "dbfilename", "save", "appendonly", "rdbchecksum", "rdbcompression"}
          or config["dir"] != "/data" or config["dbfilename"] != "dump.rdb"
-         or config["appendonly"] != "no" or config["rdbchecksum"] != "yes" or not config["save"].strip())
+         or config["appendonly"] != "no" or config["rdbchecksum"] != "yes" or not config["save"].strip()
+         or config["rdbcompression"] not in {"yes", "no", "lzf"})
 ' "$reply" 2>/dev/null || return 64
     [[ ! -e $PL_STORAGE_ROOT/valkey/appendonlydir && ! -L $PL_STORAGE_ROOT/valkey/appendonlydir &&
         ! -e $PL_STORAGE_ROOT/valkey/appendonly.aof && ! -L $PL_STORAGE_ROOT/valkey/appendonly.aof ]] || return 64
@@ -1012,7 +1014,7 @@ check_settings() {
         [[ ${!name-} =~ ^[1-9][0-9]{0,2}$ ]] && (( ${!name} <= 300 )) || return 64
     done
     [[ ( ${PL_EXECUTION-} == scheduled || ${PL_WRITERS_PAUSED-} == yes ) &&
-        ${PL_APP_IMAGE_DIGEST-} =~ ^ghcr\.io/paperless-ngx/paperless-ngx@sha256:[a-f0-9]{64}$ &&
+        ${PL_APP_IMAGE_DIGEST-} == 'ghcr.io/paperless-ngx/paperless-ngx@sha256:1b19c2776eac9188d3ce2dde9795ef97260c190ba8ad5abf77a3f8a74e2125d0' &&
         ${PL_SOURCE_FSTYPE-} =~ ^(ext4|xfs|btrfs|zfs)$ &&
         -n ${PL_SOURCE_DEVICE-} && ${PL_CIFS_SOURCE-} == //* && -S $PL_DOCKER_SOCKET &&
         $PL_STORAGE_ROOT == "${PL_SOURCE_MOUNT%/}/"* && $PL_COMPOSE_FILE == "$PL_STORAGE_ROOT/compose.yaml" &&
@@ -1028,7 +1030,7 @@ check_settings() {
     done
     rdb_checker=$(command -v valkey-check-rdb) || return 64
     [[ $rdb_checker == /* && -x $rdb_checker &&
-        $(sha256sum -- "$rdb_checker") == '11f76c2541c3a31c58babc062469da693e0dec7765c4138973bba3a71d469c44  '* ]] ||
+        $(sha256sum -- "$rdb_checker") == '052861caa2c7304b396b62f25b9996e5acd65c6ed913b97ca8dc8cfeec1b4f24  '* ]] ||
         return 64
     canonical "$PL_DOCKER_SOCKET" &&
         backup_require_mount source "$PL_SOURCE_MOUNT" "$PL_SOURCE_FSTYPE" "$PL_SOURCE_DEVICE" &&

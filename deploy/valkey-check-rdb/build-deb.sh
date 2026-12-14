@@ -11,10 +11,10 @@ fi
 archive=$1
 checksum=$2
 output=$3
-version=9.1.5
+version=9.2.2
 asset=valkey-$version-noble-x86_64
-archive_digest=3e1f0940a4f57172a325f095813dadd26a090f0a03168d44764a600c75396f1b
-binary_digest=11f76c2541c3a31c58babc062469da693e0dec7765c4138973bba3a71d469c44
+archive_digest=b9269f448de34920e3c3feba967d85cafc242af2d40ebb6f91c5cb697969f48a
+binary_digest=052861caa2c7304b396b62f25b9996e5acd65c6ed913b97ca8dc8cfeec1b4f24
 package=homelab-valkey-rdb-checker
 filename="$package"_${version}-1_amd64.deb
 
@@ -65,7 +65,7 @@ Maintainer: Homelab Owner
 Section: utils
 Priority: optional
 Depends: $dependencies
-Homepage: https://valkey.io/download/releases/v9-1-5/
+Homepage: https://valkey.io/download/releases/v9-2-2/
 Description: Valkey 9 RDB checker for Homelab backups
  Offline persistence validation using the upstream Noble amd64 release.
 EOF

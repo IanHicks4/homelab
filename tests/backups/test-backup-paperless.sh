@@ -43,7 +43,7 @@ export PL_STAGE_ROOT=$PL_SOURCE_MOUNT/stage PL_DOCKER_SOCKET=$PL_SOURCE_MOUNT/do
 export PL_LOCK_FILE=$PL_STAGE_ROOT/paperless.lock
 export PL_CIFS_MOUNT=$temp/share PL_CIFS_SOURCE=//synthetic/share PL_RECORD_ROOT=$temp/share/records
 export PL_DB_NAME=paperless PL_DB_USER=paperless PL_WRITERS_PAUSED=yes PL_STOPPED_BROKER_RDB_CONFIRMED=yes
-export PL_APP_IMAGE_DIGEST=ghcr.io/paperless-ngx/paperless-ngx@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+export PL_APP_IMAGE_DIGEST=ghcr.io/paperless-ngx/paperless-ngx@sha256:1b19c2776eac9188d3ce2dde9795ef97260c190ba8ad5abf77a3f8a74e2125d0
 export PL_COORDINATION_TIMEOUT=12 PL_APP_READY_DEADLINE=3
 export PL_CAPTURE_BUDGET=1048576 PL_DB_BUDGET=1048576 PL_DEST_RESERVE=1048576 PL_OP_TIMEOUT=60 PL_STOP_TIMEOUT=5
 export PL_BROKER_READY_DEADLINE=3 PL_DB_READY_DEADLINE=3 PL_READINESS_INTERVAL=1 PL_READINESS_PROBE_TIMEOUT=5
@@ -56,7 +56,7 @@ printf 'services: {}\n' > "$PL_COMPOSE_FILE"
 printf 'TEST_ONLY=synthetic-confidential-value\n' > "$PL_ENV_FILE"
 printf 'synthetic SQLite-free PostgreSQL storage\n' > "$PL_STORAGE_ROOT/postgres/raw"
 # A mock checker fixture only. This does not represent a loadable RDB.
-printf 'VALKEY080fixture RDB payload\n' > "$MOCK/accepted-rdb-fixture"
+printf 'VALKEY081fixture RDB payload\n' > "$MOCK/accepted-rdb-fixture"
 cp -- "$MOCK/accepted-rdb-fixture" "$PL_STORAGE_ROOT/valkey/dump.rdb"
 printf 'synthetic index\n' > "$PL_STORAGE_ROOT/data/index"
 printf 'synthetic document\n' > "$PL_STORAGE_ROOT/media/private-fixture.pdf"
@@ -178,7 +178,8 @@ if args[0] == "inspect":
     else:
         print((root / role).read_text(), end="")
 elif args[:2] == ["image", "inspect"]:
-    print("ghcr.io/paperless-ngx/paperless-ngx@sha256:" + ("c" if mode == "wrong_image" else "b") * 64)
+    print("ghcr.io/paperless-ngx/paperless-ngx@sha256:" + "c" * 64
+          if mode == "wrong_image" else os.environ["PL_APP_IMAGE_DIGEST"])
 elif args[0] == "logs":
     print("worker: Warm shutdown (MainProcess)")
     if mode == "worker_lost":
@@ -221,7 +222,7 @@ elif args[0] == "exec":
     if (root / role).read_text() != running:
         sys.exit(90)
     if args[2:4] == ["pg_dump", "--version"]:
-        print("pg_dump (PostgreSQL) 18.1")
+        print("pg_dump (PostgreSQL) 18.7")
     elif args[2:4] == ["/command/s6-rc-db", "list"]:
         print("s6rc-oneshot-runner\ns6rc-fdholder\nsvc-consumer\nsvc-flower\nsvc-scheduler\nsvc-webserver\nsvc-worker")
         if mode == "unknown_service":
@@ -297,12 +298,14 @@ elif args[0] == "exec":
     elif args[2:4] == ["valkey-cli", "--raw"]:
         cmd = args[4]
         if cmd == "INFO":
-            print("valkey_version:9.1.2")
+            print("valkey_version:9.2.3" if mode == "wrong_broker_version" else "valkey_version:9.2.2")
         elif cmd == "CONFIG":
             print("dir\n/data\ndbfilename\ndump.rdb\nsave\n3600 1\nappendonly")
             print("yes" if mode == "aof" else "no")
             print("rdbchecksum")
             print("no" if mode == "no_checksum" else "yes")
+            print("rdbcompression")
+            print("zstd" if mode == "wrapped_rdb" else "yes")
         elif args[4:7] == ["-n", "0", "EVAL_RO"]:
             print(1 if mode == "residual_delivery" and (root / "worker-down").exists() else 0)
         elif cmd == "SAVE":
@@ -341,7 +344,7 @@ elif args[0] == "exec":
                     sys.exit(1)
             print("1")
         else:
-            print("180001\nplpgsql=1.0")
+            print("180007\nplpgsql=1.0")
     elif "pg_dump" in args:
         event("database-export")
         if (root / "app").read_text() != exited or (root / "broker").read_text() != exited:
@@ -439,7 +442,7 @@ SH
 cat > "$temp/bin/sha256sum" <<'SH'
 #!/usr/bin/env bash
 if [[ $# == 2 && $1 == -- && $2 == */bin/valkey-check-rdb && $(<"$MOCK/mode") != wrong_checker ]]; then
-    printf '11f76c2541c3a31c58babc062469da693e0dec7765c4138973bba3a71d469c44  %s\n' "$2"
+    printf '052861caa2c7304b396b62f25b9996e5acd65c6ed913b97ca8dc8cfeec1b4f24  %s\n' "$2"
 else
     exec "$(<"$MOCK/real-sha256sum")" "$@"
 fi
@@ -528,6 +531,7 @@ complete_count() {
 
 for case_status in destination_offline:75 destination_missing:64 destination_wrong:64 destination_permission:74 \
     missing_source:64 nested_mount:64 wrong_bind:64 external_config:64 aof:64 no_checksum:64 \
+    wrong_broker_version:64 wrapped_rdb:64 \
     db_unavailable:64 low_capacity:74 wrong_checker:64 wrong_image:64 unknown_service:64 unknown_queue:64; do
     reset "${case_status%:*}"
     run_status "${case_status#*:}"
@@ -536,6 +540,9 @@ for case_status in destination_offline:75 destination_missing:64 destination_wro
     missing fence-producers
     missing database-export
 done
+reset ok
+run_status 64 PL_APP_IMAGE_DIGEST=ghcr.io/paperless-ngx/paperless-ngx@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+missing fence-producers
 reset ok 'paused true true false 0 false'
 run_status 64
 missing stop-app
@@ -631,7 +638,7 @@ python3 -I - "$set_dir/capture.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as file:
     capture = json.load(file)
-assert capture["postgres_server_version_num"] == 180001
+assert capture["postgres_server_version_num"] == 180007
 assert capture["capture_started_at_utc"] <= capture["database_captured_at_utc"] <= capture["capture_ended_at_utc"]
 assert set(capture["images"]) == {"app", "db", "broker"}
 assert all(image["repo_digest"] for image in capture["images"].values())
@@ -686,7 +693,7 @@ for test in empty_database corrupt_database missing_rdb capture_failed; do
     has start-app
     missing remote-transfer
     no_success
-    if [[ $test == missing_rdb ]]; then printf 'VALKEY080fixture RDB payload\n' > "$PL_STORAGE_ROOT/valkey/dump.rdb"; fi
+    if [[ $test == missing_rdb ]]; then printf 'VALKEY081fixture RDB payload\n' > "$PL_STORAGE_ROOT/valkey/dump.rdb"; fi
 done
 for test in broker_restart_failed broker_no_running_state; do
     reset "$test"
