@@ -2,6 +2,19 @@
 
 Record test date, scope, result, measured timing when available, evidence location, residual risk and owner approval. Mark a check passed only with evidence for its stated scope. Keep private evidence outside this public repository.
 
+## Phase 1 owner acceptance
+
+Phase 1 is ready for formal owner review. Record approval explicitly and carry the residual risks below into the operational and findings backlogs. This review leaves existing prerequisites for disruptive changes and overall V2 acceptance in place.
+
+| Disposition | Scope |
+|---|---|
+| Owner-confirmed | Independent access to recovery credentials has been addressed. Credential retrieval and use during independent disaster recovery remain unexercised. |
+| Historical permissions risk | The owner reports no known unauthorized disclosure of the historical Local Restic credential. Preserve the permissions evidence and the risk to repository confidentiality. |
+| Investigations deferred by owner | The owner declined further B2, legacy SMB and administrative recovery investigations at this stage. Effective controls and recoverability in the unexamined scope remain unverified. |
+| Previously accepted exercise deferrals | Functional restoration using production application artifacts and functional Proxmox guest recovery for guests 130 and 200 retain their original scope and limits. [Application deferral](backup-production-validation.md#production-recovery-exercise-deferral) · [Guest deferral](backup-production-validation.md#owner-accepted-guest-recovery-deferral) |
+| Operational follow-ups | First unattended Local Restic maintenance and Proxmox guest backup validation, sustained workload RPO, remaining notification checks and deferred monitoring and failure cases remain open in the checklist below. |
+| Findings backlog | Retain unresolved security and confidentiality work under SEC-01, broader independent protection under REC-03, infrastructure and administrative recovery under REC-04 and the recovery objectives, and remaining monitoring work under the monitoring findings. [Findings register](findings-register.md) · [Recovery objectives](recovery-objectives.md) |
+
 ## Recovery readiness (gate before disruptive changes)
 
 - [ ] Critical backup scope includes required data, configuration, database and independent recovery credentials.
@@ -26,7 +39,7 @@ Record test date, scope, result, measured timing when available, evidence locati
 - [ ] Verify first unattended production structural verification, retention dry-run and full-data verification, including durable results and preserved recovery points. [Expected dispatch windows](backup-production-validation.md#maintenance-scheduler-adoption)
 - [ ] Demonstrate sustained Local Restic production backup RPO performance and verify Restic-specific Discord firing and resolution. [Local Restic production evidence](backup-production-validation.md#local-restic-production-migration)
 - [x] Owner restored SSD headroom above the existing Restic floor with an age-limited dangling-image cleanup. Historical attribution remains uncertain. [Capacity evidence](backup-production-validation.md#ssd-capacity-remediation)
-- [ ] Resolve Local Restic historical credential and potential master-key exposure and verify independent credential retrieval. [Open findings](findings-register.md#phase-11-backup-reconciliation) · [SEC-01](findings-register.md#sec-01-production-permissions-and-backup-confidentiality)
+- [ ] Track the historical Local Restic permissions risk and verify credential retrieval during an independent recovery exercise. The owner reported no known unauthorized disclosure and confirmed independent credential access. [Open findings](findings-register.md#phase-11-backup-reconciliation) · [SEC-01](findings-register.md#sec-01-production-permissions-and-backup-confidentiality)
 - [x] Vaultwarden regular timer dispatch failed during an isolated Samba outage and automatically retried, published and registered an integrity-verified recovery point. [Scheduled retry evidence](backup-runtime-validation.md#scheduled-vaultwarden-destination-outage-retry)
 - [x] Automatic destination-outage retry verified for scheduled Immich in isolation. [Retry evidence](backup-runtime-validation.md#scheduled-immich-backup-and-destination-outage-retry)
 - [x] Genuine Vaultwarden forced termination, unresolved status and independent service recovery verified in isolation. [Recovery evidence](backup-runtime-validation.md#genuine-vaultwarden-forced-termination-and-recovery)
@@ -34,7 +47,8 @@ Record test date, scope, result, measured timing when available, evidence locati
 - [x] D.6 Vaultwarden scheduler migration and operational adoption accepted by the owner. The first regular backup registered durable recovery and the next tick did not dispatch a second backup. [D.6 production evidence](backup-production-validation.md#d6-vaultwarden-production-migration)
 - [x] Immich production scheduler and monitoring migration accepted by the owner. The first regular backup registered recovery with no duplicate dispatch in the observed window. Genuine Discord firing and resolution were observed during the initial backup lifecycle. [Immich production evidence](backup-production-validation.md#immich-production-migration)
 - [x] Paperless V2 production backup execution, scheduling and monitoring accepted by the owner. The first unattended point registered automatically and subsequent eligibility checks through 18:40 UTC found no duplicate dispatch. [Paperless production evidence](backup-production-validation.md#paperless-production-migration)
-- [ ] Functional Paperless production recovery remains unverified under the [owner-approved exercise deferral](backup-production-validation.md#production-recovery-exercise-deferral). Representative RTO, sustained 24-hour RPO and Paperless-specific Discord firing and resolution remain open. [Paperless production evidence](backup-production-validation.md#paperless-production-migration)
+- [ ] Functional Paperless production recovery remains unverified under the [owner-approved exercise deferral](backup-production-validation.md#production-recovery-exercise-deferral). Representative RTO and sustained 24-hour RPO remain open. [Paperless production evidence](backup-production-validation.md#paperless-production-migration)
+- [x] Owner verified the Paperless compatibility release, managed checker, successful supervised capture and service recovery, and resolution of both incident alerts in Grafana and Discord. [Paperless incident evidence](backup-production-validation.md#december-14-paperless-compatibility-incident-resolution)
 - [ ] Demonstrate sustained Immich production RPO performance beyond the first observed capture interval. [Scheduled backup evidence](backup-production-validation.md#first-scheduled-immich-backup)
 - [ ] Functional Vaultwarden production restore, including authentication and decryption, and representative recovery timing remain unverified under the [owner-approved exercise deferral](backup-production-validation.md#production-recovery-exercise-deferral). [Partial Mint recovery](backup-production-validation.md#partial-recovery-on-an-independent-mint-laptop)
 - [x] Live isolated exporter scraping, recording-rule evaluation, Grafana backup alert evaluation and local webhook firing and resolved delivery verified for MON-01 through MON-08. [Monitoring evidence](backup-monitoring-runtime-validation.md#notification-exercises)
