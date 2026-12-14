@@ -58,7 +58,7 @@ MON-F01 retains its accepted residual risk. Deferred monitoring scenarios, funct
 
 The owner had already accepted genuine Discord firing and resolution in D.4. The owner removed the temporary Grafana deployment service account and token, and removed only Vaultwarden from the legacy **Critical Backups Stale** PromQL allowlist. Vaultwarden now uses V2 alert coverage, with all other legacy monitoring retained. The selector change is owner-reported. Independent Grafana readback and evaluation of the remaining workloads were outside this verification. [Selectors and alert rollback](../alerting.md#vaultwarden-legacy-alert-rollback)
 
-Functional production restoration, production RTO, SEC-01, independent encrypted backup protection, MON-F01 residual risk, deferred monitoring scenarios and independent monitoring during primary-host loss remain open. [Acceptance criteria](acceptance-criteria.md)
+The subsequent reconciliation records [Vaultwarden offsite protection](backup-production-validation.md#immich-and-vaultwarden-offsite-production-deployment) and the [production exercise deferral](backup-production-validation.md#production-recovery-exercise-deferral). Representative production RTO, SEC-01, MON-F01 residual risk, deferred monitoring scenarios and independent monitoring during primary-host loss remain open. [Acceptance criteria](acceptance-criteria.md)
 
 ## Partial recovery on an independent Mint laptop
 
@@ -142,7 +142,7 @@ The supplied journal covered 2026-12-10 06:35 to 19:00 UTC and showed exactly on
 
 The owner inspected both legacy freshness selectors in Grafana, left **Critical Backups Stale** unchanged and removed only `immich-postgres` from **Standard Backups Stale**. The owner confirmed the edited rule was saved and evaluates normally. Before the edit, Prometheus contained the 13 remaining legacy workload series plus the historical Immich and Vaultwarden series. The legacy collector remains unchanged and historical series can remain. Independent API readback and post-change per-series evaluation evidence were not supplied. [Final selectors and alert rollback](../alerting.md#standard-backups-stale)
 
-The owner accepted the online database-first consistency risk for this migration. Full independent production restoration, representative production RTO, independent recovery credential and image retrieval, effective server-side share access and verification of additional external-library dependencies remain outstanding. SEC-01, independent encrypted/offsite protection, and deferred isolated failure and monitoring scenarios remain open. Legacy backup data retirement requires separate authorization. [Acceptance criteria](acceptance-criteria.md) · [Roadmap](migration-roadmap.md)
+The owner accepted the online database-first consistency risk for this migration. Full-library functional production restoration is unverified and further exercises using production artifacts are [deferred by the owner](backup-production-validation.md#production-recovery-exercise-deferral). Representative production RTO, independent recovery credential and image retrieval, effective server-side share access and verification of additional external-library dependencies remain outstanding. [Immich offsite protection](backup-production-validation.md#immich-and-vaultwarden-offsite-production-deployment) was subsequently established for the validated scope. SEC-01 and deferred isolated failure and monitoring scenarios remain open. Legacy backup data retirement requires separate authorization. [Acceptance criteria](acceptance-criteria.md) · [Roadmap](migration-roadmap.md)
 
 ## Paperless production migration
 
@@ -227,7 +227,7 @@ The owner accepted shared Vaultwarden and Immich Discord firing and resolution e
 
 ### Paperless outstanding work
 
-Complete a functional restore of a production set, measure representative disaster-recovery RTO and demonstrate sustained 24-hour RPO compliance. Verify independent retrieval of recovery credentials and images, independent encrypted/offsite protection and Paperless-specific Discord firing and resolution. SEC-01 and production-wide confidentiality remediation, retention policy and authorized cleanup, deferred runtime and monitoring scenarios, and the remaining Phase 1.4, Phase 1 and overall V2 gates remain open. [Paperless production rollback](backup-deployment-engineering.md#paperless-production-rollback) · [Findings register](findings-register.md) · [Acceptance criteria](acceptance-criteria.md)
+A functional restore of a production set remains unverified under the [owner-approved exercise deferral](backup-production-validation.md#production-recovery-exercise-deferral). Representative disaster-recovery RTO and sustained 24-hour RPO compliance remain unverified. Verify independent retrieval of recovery credentials and images, independent encrypted/offsite protection and Paperless-specific Discord firing and resolution. SEC-01 and production-wide confidentiality remediation, retention policy and authorized cleanup, deferred runtime and monitoring scenarios, and the remaining Phase 1.4, Phase 1 and overall V2 gates remain open. [Paperless production rollback](backup-deployment-engineering.md#paperless-production-rollback) · [Findings register](findings-register.md) · [Acceptance criteria](acceptance-criteria.md)
 
 ## Local Restic production migration
 
@@ -284,6 +284,57 @@ The owner confirmed preservation of repository identity, all 17 snapshots, the c
 
 ### Capacity and recovery limits
 
-Net repository growth was 213,032,960 bytes (approximately 203.16 MiB) on December 11, approximately 188.50 MiB on December 12 and approximately 247.23 MiB on December 13. Three observations are insufficient to establish a reliable growth rate. Approximately 83 GiB remained available after migration and retirement. The approximately 7.5 GiB decrease in filesystem availability between December 12 and 13 was unexplained by the net repository growth and remains open for investigation. No destructive retention or pruning was performed or approved.
+Net repository growth was 213,032,960 bytes (approximately 203.16 MiB) on December 11, approximately 188.50 MiB on December 12 and approximately 247.23 MiB on December 13. Three observations are insufficient to establish a reliable growth rate. The approximately 7.5 GiB decrease in filesystem availability between December 12 and 13 remains historically unattributed. [SSD capacity remediation](#ssd-capacity-remediation)
 
 Local Restic provides supplemental recovery from a live filesystem on the same SSD as its source. Copies can contain application and database files from different points in time, and SSD loss can remove both source and backup. The exact-snapshot file restores establish representative file recovery only. Application-level production recovery and representative RTO, independent encrypted/offsite protection and independent recovery credential retrieval remain open. Existing deferred failure and monitoring validation and SEC-01 work also remain open. [Findings register](findings-register.md) · [Recovery policy](recovery-objectives.md#local-restic-production-policy)
+
+## Immich and Vaultwarden offsite production deployment
+
+The owner reported successful deployment of [PR #80](https://github.com/IanHicks4/homelab/pull/80). Existing local backup jobs continued unchanged. The approved B2 scope covers Immich and Vaultwarden with a 24-hour site-loss RPO. [Offsite recovery policy](recovery-objectives.md#offsite-production-policy) · [Operational runbook](../../runbooks/offsite-backup.md)
+
+### Provisioning and security
+
+The owner initialized two private B2 repositories with independent Restic encryption, retained Restic 0.16.4 and copied the local Immich repository's chunker parameters. Writer keys are bucket-scoped and omit `deleteFiles`. Credential files are root-owned with mode `0400` and the offsite configuration is root-owned with mode `0600`. The owner confirmed secure independent storage of the recovery passwords. Independent credential retrieval remains unverified. Live B2 authentication, publication, readback and normal lock cleanup succeeded. Writers can still hide or overwrite objects by name. Retained versions provide deletion resistance while the repository remains mutable. Full ransomware resistance remains unverified.
+
+### Initial replication and cost
+
+| Event on December 13, 2026 | EST (UTC−05:00) |
+|---|---|
+| Service started | 18:05:54 |
+| Vaultwarden verified | 18:06:06 |
+| Immich verified | 21:06:44 |
+| Service completed | 21:06:44 |
+
+The service exited successfully with code 0. Vaultwarden publication took 12 seconds and the initial Immich replication took 3 hours and 50 seconds. The service used 2 hours, 36 minutes and 33.921 seconds of CPU time. Both protected captures met the 24-hour RPO at initial verification. Exact source and cloud SHA-256 comparisons passed for an original Immich media file and the database dump. The Vaultwarden cloud archive and metadata hashes verified. Both repositories had zero remaining locks after validation. Full cloud data-pack integrity verification and functional application recovery were outside this exercise.
+
+The source measurements were 258 GiB for the Immich repository, 40 KiB for its recovery records and 3.4 MiB for the Vaultwarden recovery root. Average measured internet upload was 612.85 Mbps. At $6.95 per TB-month, estimated initial storage is about $1.93 per month against the approved $5–10 budget. Actual billed capacity and long-term growth remain unverified.
+
+### Scheduling and monitoring
+
+The standalone `homelab-offsite-backup.service` was installed and validated. The owner enabled `homelab-offsite-backup.timer` with persistent catch-up and fixed UTC windows at 02:30, 08:30, 14:30 and 20:30. The initial next scheduled run was December 14, 2026 at 08:30 UTC. **First unattended offsite replication is pending owner evidence.** Sustained RPO performance remains unverified.
+
+The owner validated and loaded the three Prometheus recording rules. Capture ages were approximately 39,642 seconds for Immich and 32,000 seconds for Vaultwarden. Both workloads returned zero for the warning and critical predicates.
+
+| Grafana-managed alert | UID | Capture age threshold |
+|---|---|---:|
+| Offsite backup approaching RPO | `hl-offsite-warning` | 18 hours |
+| Offsite backup RPO exceeded | `hl-offsite-critical` | 24 hours |
+
+The owner created the rules through the local provisioning API in the existing Homelab V2 backup folder and evaluation group. Both evaluate every minute with no pending period and use `condition=offsite_recovery_age`. Both evaluated normally. The existing Discord V2 policy allowlists were extended for the two rules and their generated datasource error and No Data alerts. Policy readback matched the proposed configuration, all previous rules were preserved and Grafana required no restart. Offsite-specific Discord firing and resolution remain unverified. [Alerting](../alerting.md#offsite-production-monitoring)
+
+## SSD capacity remediation
+
+The owner reclaimed SSD space by pruning only dangling Docker images older than an age cutoff. No volumes were pruned. All 38 containers remained running and all configured health checks remained healthy.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Docker images | 79 | 43 |
+| Reported image storage | 43.78 GB | 23.29 GB |
+| Active containers | 38 | 38 |
+| Available SSD capacity | Approximately 83 GiB | 104 GiB |
+
+The operational capacity concern is resolved with about 34 GiB above the existing 70 GiB Restic free-space floor. The historical cause of the 7.5 GiB decrease remains uncertain. Automated image pruning, additional storage changes and destructive backup retention remain outside the approval.
+
+## Production recovery exercise deferral
+
+On December 14, 2026, the owner accepted the residual risk of deferring further functional recovery exercises using production backup artifacts. Vaultwarden, Immich and Paperless have existing isolated restoration evidence with synthetic data. Production evidence covers representative file or archive readback, including exact-snapshot Local Restic files, Immich media and SQL, Vaultwarden archive verification and the partial Mint recovery. Functional restoration of production applications and representative production RTO remain unverified. The existing RPOs and RTOs still apply. The exception is limited to exercises using production artifacts. Security, monitoring, backup reliability and infrastructure recovery findings retain their existing requirements. [Isolated recovery evidence](backup-runtime-validation.md#remaining-acceptance-gates) · [Partial Mint recovery](#partial-recovery-on-an-independent-mint-laptop) · [Acceptance criteria](acceptance-criteria.md)

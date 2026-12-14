@@ -27,7 +27,7 @@ The owner approved recovery times by failure scenario. Other workload-specific R
 
 - Retain existing desktop power habits and introduce controlled backup retries. Retries can recover from temporary unavailability. They cannot guarantee an off-host RPO while the desktop remains unavailable. This is an unresolved architectural constraint.
 - Retain and improve the existing local Restic repository initially. Its production SSD placement limits recovery to scenarios where that SSD remains usable. Validate integrity, scope, access and recovery during engineering.
-- Evaluate encrypted cloud and offline/offsite physical storage before selecting independent disaster protection.
+- Use Backblaze B2 for independent encrypted Immich and Vaultwarden protection under the offsite production policy below.
 
 ## Proposed implementation defaults
 
@@ -70,17 +70,14 @@ Local Restic shares the production SSD and captures a live filesystem. Exact-sna
 - Report backup and service restart failures accurately. Validate unavailable storage, partial writes, overlapping attempts and restart failures in an isolated lab before promotion.
 - Protect recovery credentials and verify that encryption keys and recovery instructions can be recovered independently of the systems they protect.
 - Monitor the last successful complete recovery point, failed attempts, restart failures and stale or missing collector output. Include Restic in the coverage. Align future alert thresholds with applicable RPOs and test delivery. Keep existing alerts until replacements are validated. The December audit records current 72-hour critical and 168-hour noncritical thresholds. [Backup reconciliation](../audits/backup-reconciliation-2026-12-02.md)
-- Perform quarterly isolated critical application restore exercises. Verify representative data, authentication and dependencies with production routes, identity reuse and notifications disabled. Time recovery from scenario onset to verified service capability and record the age of the newest usable recovery point. Back up both DNS configurations and needed Proxmox guest and host settings off-host, and test single-resolver failover and guest recovery. Preserve original Pi boot media and existing infrastructure artifacts. [Acceptance criteria](acceptance-criteria.md)
+- Perform quarterly isolated critical application restore exercises within the approved test scope. The owner [deferred further exercises using production backup artifacts](backup-production-validation.md#production-recovery-exercise-deferral) on December 14, 2026. Verify representative data, authentication and dependencies with production routes, identity reuse and notifications disabled. Time recovery from scenario onset to verified service capability and record the age of the newest usable recovery point. Back up both DNS configurations and needed Proxmox guest and host settings off-host, and test single-resolver failover and guest recovery. Preserve original Pi boot media and existing infrastructure artifacts. [Acceptance criteria](acceptance-criteria.md)
 
 Maintain a private backup catalog with scope, source, destination, last verified success, retention, restore procedure, encryption key ownership, test timing and unresolved risks. Keep backup contents and credentials outside Git.
 
-## Independent disaster protection and feasibility
+## Offsite production policy
 
-| Candidate | Evaluation rationale |
-|---|---|
-| Restic with encrypted Backblaze B2 object storage | Lead candidate for automated independent backups with low upfront costs. Evaluate recurring costs, restore throughput and recovery from an independent environment. |
-| Restic with encrypted offline/offsite external HDD | Offers offline isolation and requires manual connection, rotation and offsite storage. Evaluate how rotation affects recovery-point currency and drive availability. |
+The owner selected encrypted Restic repositories in Backblaze B2 for Immich and Vaultwarden only. The offsite RPO for site-wide loss is 24 hours for both workloads. Existing application-specific objectives and local backup schedules remain in effect. The approved storage budget is $5–10 per month. Preserve all recovery points. Destructive retention and pruning require separate approval. [Production evidence](backup-production-validation.md#immich-and-vaultwarden-offsite-production-deployment)
 
-Final destination selection is pending. Purchase and subscription approval are separate decisions. Compare measured backup and restore performance, capacity, availability and independent key recovery before selecting a destination.
+First unattended offsite replication, sustained RPO performance, independent credential retrieval, restore throughput and actual storage growth remain unverified. Broader independent protection remains open.
 
 The December audit demonstrated no critical application restore. For scale, transferring approximately 267 GiB at an illustrative 90 MiB/s takes about 51 minutes before provisioning, verification, database import and application startup. Actual restore throughput, replacement hardware availability and dependency recovery can affect disaster recovery times. Validate intact-data recovery and full storage loss separately. [Backup reconciliation](../audits/backup-reconciliation-2026-12-02.md)

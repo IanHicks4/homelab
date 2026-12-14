@@ -62,6 +62,10 @@ Phase 1.4h verified the isolated Node Exporter and Prometheus scrape path, all 3
 
 The owner verified Prometheus ingestion and Grafana evaluation during Local Restic production migration, including all five maintenance rules and their expected evaluation states. The owner accepted shared Discord firing and resolution evidence. Restic-specific Discord delivery and first unattended maintenance results remain open. The legacy collector was preserved during script retirement. [Production evidence](homelab-v2/backup-production-validation.md#local-restic-production-migration) · [Deferred monitoring cases](homelab-v2/backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation)
 
+### Offsite production monitoring
+
+The owner verified the two Grafana offsite capture-age rules and the extended Discord V2 routing policy. They use the existing node-exporter and Prometheus path. Offsite-specific Discord firing and resolution remain unverified. [Production rules, thresholds and routing evidence](homelab-v2/backup-production-validation.md#scheduling-and-monitoring)
+
 ### Candidate backup notification semantics
 
 A firing notification reports that the predicate evaluated as firing. A resolved notification reports that the instance stopped firing. Verify telemetry and condition-specific evidence before closing a workload incident, and verify the affected monitoring coverage before closing a monitoring incident. During sustained telemetry loss the numeric workload predicates can still fall to zero and stop firing. Resume the workload investigation when the feed returns, including when the original predicate fires again. `MissingSeries` on a resolved instance means Grafana lost the series supporting that instance.

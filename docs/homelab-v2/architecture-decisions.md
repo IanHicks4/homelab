@@ -26,7 +26,7 @@ Date: 2026-12-02. This register distinguishes owner-confirmed requirements from 
 | ADR-020 | Prioritize backup storage and power resilience over performance hardware if funding is allocated. | Proposed |
 | ADR-021 | Adopt scenario-specific RTOs and critical application RPOs of 6 hours for Vaultwarden and 24 hours each for Immich and Paperless. Validate against usable recovery points and timed restores. | Owner-approved policy in Phase 1.2 |
 | ADR-022 | Retain existing desktop power habits, add controlled retries and retain and improve local Restic initially. Desktop availability still limits off-host recovery-point currency. | Owner-approved policy in Phase 1.2 |
-| ADR-023 | Evaluate encrypted Restic backups to Backblaze B2 and to an offline/offsite external HDD. B2 leads on automation and low upfront cost. Offline drives offer isolation and require manual rotation. | Owner-approved evaluation in Phase 1.2. Destination and spending pending |
+| ADR-023 | Evaluate encrypted Restic backups to Backblaze B2 and to an offline/offsite external HDD. B2 leads on automation and low upfront cost. Offline drives offer isolation and require manual rotation. | Owner selected B2 for Immich and Vaultwarden at $5–10 per month. Broader selection remains open. [Offsite recovery policy](recovery-objectives.md#offsite-production-policy) |
 | ADR-024 | Evaluate backup cadences, an initial 30-minute retry interval, candidate retention and an online Vaultwarden database backup. Validate safety, capacity and recovery before deployment or pruning. | Proposed implementation |
 
 These consolidated IDs supersede informal conversation numbering; no old operational ADR files are changed.
