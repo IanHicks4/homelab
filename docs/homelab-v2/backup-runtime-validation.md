@@ -275,7 +275,7 @@ The 06:30:02 UTC tick arrived before eligibility. The next tick selected the aut
 
 ## Remaining acceptance gates
 
-Core isolated functional validation is complete for Local Restic, Vaultwarden, Paperless and Immich. Remaining Phase 1.4 checks carry forward as operational follow-ups. Formal Phase 1 owner acceptance and overall production acceptance remain pending. [Phase 1 acceptance record](acceptance-criteria.md#phase-1-owner-acceptance)
+Core isolated functional validation is complete for Local Restic, Vaultwarden, Paperless and Immich. Remaining Phase 1.4 checks carry forward as operational follow-ups. The owner accepted Phase 1 on December 14, 2026 with the remaining follow-ups. Overall production acceptance remains pending. [Phase 1 acceptance record](acceptance-criteria.md#phase-1-owner-acceptance)
 
 - Scheduled Restic retention dry-run, scheduled Immich and Vaultwarden outage retries, and genuine Vaultwarden forced termination and recovery are complete in isolation. Other scheduled Restic maintenance modes, additional workload-specific cancellation and CIFS interruption cases, and forced recovery for other workloads remain unexercised.
 - The owner verified D.4 production monitoring and genuine Vaultwarden firing and resolution under the revised template. Independent Grafana No Data, controlled partial-series disappearance, invalid recovery artifacts, explicit `DatasourceError` resolved delivery and independent monitoring during primary-host loss remain open. [D.4 production evidence](backup-production-validation.md#d4-production-monitoring-integration) · [Monitoring evidence and limits](backup-monitoring-runtime-validation.md#phase-14i2-focused-notification-validation)

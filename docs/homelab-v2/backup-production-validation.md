@@ -1,6 +1,6 @@
 # Production backup deployment and monitoring evidence
 
-The owner supplied the production observations below. The isolated synthetic exercises are recorded separately. Phase 1.4, Phase 1 and overall production acceptance remain open. [Isolated validation](backup-runtime-validation.md)
+The owner supplied the production observations below. The isolated synthetic exercises are recorded separately. Phase 1 was accepted on December 14, 2026 with outstanding Phase 1.4 follow-ups. Overall production acceptance remains open. [Isolated validation](backup-runtime-validation.md)
 
 ## Shared runtime and first Vaultwarden backup
 
@@ -235,11 +235,11 @@ The owner manually pinned all three production Compose images to the reviewed di
 
 ### Paperless outstanding work
 
-A functional restore of a production set remains unverified under the [owner-approved exercise deferral](backup-production-validation.md#production-recovery-exercise-deferral). Representative disaster-recovery RTO and sustained 24-hour RPO compliance remain unverified. Independent recovery credential access is owner-confirmed. Credential and image retrieval during disaster recovery and independent encrypted/offsite Paperless protection remain unverified. SEC-01 and production-wide confidentiality remediation, retention policy and authorized cleanup, deferred runtime and monitoring scenarios, and the remaining Phase 1.4, Phase 1 and overall V2 gates remain open. [Paperless production rollback](backup-deployment-engineering.md#paperless-production-rollback) · [Findings register](findings-register.md) · [Acceptance criteria](acceptance-criteria.md)
+A functional restore of a production set remains unverified under the [owner-approved exercise deferral](backup-production-validation.md#production-recovery-exercise-deferral). Representative disaster-recovery RTO and sustained 24-hour RPO compliance remain unverified. Independent recovery credential access is owner-confirmed. Credential and image retrieval during disaster recovery and independent encrypted/offsite Paperless protection remain unverified. SEC-01 and production-wide confidentiality remediation, retention policy and authorized cleanup, deferred runtime and monitoring scenarios, and the remaining Phase 1.4 validation and overall V2 gates remain open. [Paperless production rollback](backup-deployment-engineering.md#paperless-production-rollback) · [Findings register](findings-register.md) · [Acceptance criteria](acceptance-criteria.md)
 
 ## Local Restic production migration
 
-**The owner completed the Local Restic backup migration, adopted the maintenance schedules and retired the legacy script on December 11–13, 2026.** The owner supplied the production evidence in this section and identified `643d4bc45d90529671fc6c9ea050e0ca9d5d25f3` as the active runtime release. Phase 1.4, Phase 1 and overall production acceptance remain open. [Acceptance criteria](acceptance-criteria.md)
+**The owner completed the Local Restic backup migration, adopted the maintenance schedules and retired the legacy script on December 11–13, 2026.** The owner supplied the production evidence in this section and identified `643d4bc45d90529671fc6c9ea050e0ca9d5d25f3` as the active runtime release. Phase 1 was accepted on December 14, 2026 with outstanding Phase 1.4 follow-ups. Overall production acceptance remains open. [Acceptance criteria](acceptance-criteria.md)
 
 ### Repository hardening and supervised backup
 

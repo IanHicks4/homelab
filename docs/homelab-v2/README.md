@@ -1,6 +1,6 @@
 # Homelab 2.0
 
-**Status:** Phase 0 through Phase 1.2 complete. Phase 1.3 engineering merged. Phase 1.4 isolated validation is in progress.
+**Status:** Phase 1 accepted December 14, 2026 with residual risks and operational follow-ups. Phase 2 network planning is underway.
 **Discovery baseline:** 2026-12-02
 **Change class:** Repository engineering and isolated synthetic validation
 
@@ -28,6 +28,7 @@ The first implementation milestone is recovery readiness. No production configur
 | [Consolidated lab validation](backup-deployment-lab-validation.md) | Disposable validation and individually approved rollout gates |
 | [Phase 1.4 runtime validation](backup-runtime-validation.md) | Isolated Local Restic, CIFS, Vaultwarden, Paperless and Immich results |
 | [Phase 1.4 monitoring and scheduler validation](backup-monitoring-runtime-validation.md) | Regular Local Restic dispatch, isolated alert delivery and focused MON-F01 mitigation |
+| [Phase 2 network planning](phase-2-network-planning.md) | Repository evidence, owner information needs and proposed network validation |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
@@ -41,4 +42,4 @@ The first implementation milestone is recovery readiness. No production configur
 
 ## Progress
 
-The architecture baseline merged in PR #49, followed by the reconciliation audit, recovery policy and Phase 1.3 backup engineering in PRs #50–#58. Phase 1.4 verified core isolated backup and recovery across all four workloads, regular Local Restic scheduling and retention dry-run, scheduled Vaultwarden and Immich outage retries, and genuine Vaultwarden forced recovery. The owner accepted Vaultwarden production scheduler and monitoring migration in D.6 following a verified regular backup. Functional production Vaultwarden recovery remains open. Phase 1.4h verified isolated alert delivery to a local webhook. Phase 1.4i.2 completed focused notification validation and recorded MON-F01 as mitigated with accepted residual risk. Phase 1.4, Phase 1 and production acceptance remain open. [Production evidence](backup-production-validation.md) · [Runtime evidence](backup-runtime-validation.md) · [Migration roadmap](migration-roadmap.md)
+The architecture baseline merged in PR #49, followed by the reconciliation audit, recovery policy and Phase 1.3 backup engineering in PRs #50–#58. Phase 1.4 verified core isolated backup and recovery across all four workloads, regular Local Restic scheduling and retention dry-run, scheduled Vaultwarden and Immich outage retries, and genuine Vaultwarden forced recovery. The owner accepted Vaultwarden production scheduler and monitoring migration in D.6 following a verified regular backup. Functional production Vaultwarden recovery remains open. Phase 1.4h verified isolated alert delivery to a local webhook. Phase 1.4i.2 completed focused notification validation and recorded MON-F01 as mitigated with accepted residual risk. The owner accepted Phase 1 on December 14, 2026. Remaining Phase 1.4 validation and overall production acceptance remain open. [Production evidence](backup-production-validation.md) · [Runtime evidence](backup-runtime-validation.md) · [Migration roadmap](migration-roadmap.md)
