@@ -4,7 +4,7 @@ This is a repository configuration review against the owner's December 14, 2026 
 
 ## Caddy routes
 
-Compose publishes Caddy on host TCP 80 and 443 without specifying a host IP. The owner reported WAN forwards for both. Public and private virtual hosts share those listeners. Private DNS and Caddy internal TLS establish naming and certificate trust. For private hosts, verify externally whether the shared listener serves the private hostname, using an owner-approved test that distinguishes certificate trust, HTTP routing and authentication. Where Caddy imports `auth`, it calls Authelia on port 9091. Active Authelia policies and application authentication require runtime confirmation. [Caddyfile](../../compose/caddy/Caddyfile) · [Caddy Compose](../../compose/caddy/compose.yaml) · [DDNS Compose](../../compose/ddns/compose.yaml)
+Compose publishes Caddy on host TCP 80 and 443 without specifying a host IP. The owner reported WAN forwards for both. Public and private virtual hosts share those listeners. Private DNS and Caddy internal TLS establish naming and certificate trust. The owner confirmed WAN requests reached every configured virtual host before remediation. The repository change adds a source gate to all private HTTPS routes. Production promotion and acceptance are pending. [Caddyfile](../../compose/caddy/Caddyfile) · [Caddy Compose](../../compose/caddy/compose.yaml) · [DDNS Compose](../../compose/ddns/compose.yaml) · [Owner promotion and rollback](../../runbooks/net-02-caddy-ingress.md)
 
 In both tables, host ports are TCP unless stated otherwise. **Tailnet bind** means the configured OptiPlex address `100.77.136.106`. **None published** means the reviewed service's Compose definition has no active host port mapping. It can still have a container listener or a deployed override. Backend addresses in the proxy column describe container endpoints unless specified.
 
@@ -27,6 +27,51 @@ In both tables, host ports are TCP unless stated otherwise. **Tailnet bind** mea
 | Shelfmark · `shelf.kai.coach` | Private | `shelfmark:8084`, internal TLS | Tailnet bind 8084 | App access controls unverified; no Caddy forward auth | Shared books workflow and storage | Direct 8084 bypasses Caddy. Confirm client need and effective permissions. |
 | Paperless · `paperless.kai.coach` | Private | `paperless-ngx:8000`, internal TLS | None published | App authentication; no Caddy forward auth | PostgreSQL and Valkey on the app network | Confirm internal DNS, app login and WAN exclusion, including effective host listeners. |
 
+## Owner-reported production exposure
+
+Before remediation, the owner sent HTTPS requests to the WAN address from an external connection with Tailscale stopped, overriding DNS while preserving the hostname for TLS and HTTP. The owner confirmed the deployed Caddyfile checksum matched their local repository copy. These are HTTP responses, including upstream failures, and establish reachability of the named virtual hosts. No unauthorized data access or compromise has been established.
+
+| Intended access | HTTP | Owner-observed virtual hosts |
+| --- | --- | --- |
+| Public | 200 | Immich |
+| Public | 302 | Jellyfin |
+| Public | 307 | Seerr |
+| Public | 502 | Wedding address form |
+| Private | 200 | Vaultwarden, n8n, Authelia, Vikunja, Shelfmark |
+| Private | 302 | Paperless, Homepage, Uptime Kuma, Grafana, Books |
+| Private | 502 | IT Tools |
+
+## Private HTTPS source policy
+
+The shared `private_ingress` snippet evaluates Caddy's TCP peer with `remote_ip`. Each private host imports it first inside a `route` block. A peer outside the allowlist gets HTTP 403 with body `Private ingress denied` before Authelia or an application can receive the request. Requests admitted by the source gate continue through the existing application authentication. Homepage, Uptime Kuma and Grafana still run Caddy forward auth. Private certificates still use the internal CA, and automatic HTTP-to-HTTPS redirects can precede the HTTPS check. [Caddy IP matchers](https://caddyserver.com/docs/caddyfile/matchers#remote-ip) · [Caddy route ordering](https://caddyserver.com/docs/caddyfile/directives/route)
+
+| Candidate source | Decision |
+| --- | --- |
+| Household IPv4 `192.168.1.0/24` | Allow when Caddy sees that source. The LAN DHCP allocation uses this subnet. |
+| Household IPv6 | Deny by default. The owner reported router IPv6 disabled and supplied no trusted household IPv6 prefix. |
+| Tailscale IPv4 `100.64.0.0/10` and IPv6 `fd7a:115c:a1e0::/48` | Allow when Caddy sees that source. These ranges identify address classes. Require independently verified ingress provenance and the existing Tailnet access policy. ISP shared address space can overlap the IPv4 range. |
+| Loopback, Docker bridge gateways and peers, other LANs or arbitrary private address blocks | Deny by default. A host request using an allowed LAN or Tailnet source is admitted under the same rule as any other connection. |
+| Forwarded HTTP headers | Have no effect on source admission. The configuration uses no trusted forwarding proxy or PROXY protocol listener. |
+
+The gate classifies the final peer after routing. Source-preserving destination NAT keeps a LAN, Tailnet or WAN address visible to Caddy. Source NAT, hairpin routing and a TCP proxy can change it. A bridge address stays denied even for a legitimate client. A non-Tailnet path delivering a peer in an allowed prefix would be admitted, so the owner must verify the WAN and other untrusted ingress paths before accepting the rollout. An IPv6 host listener can proxy to an IPv4-only container and present a bridge IPv4 source. [Household network evidence](phase-2-network-planning.md#net-01-allocation-implementation) · [Tailscale address ranges](https://tailscale.com/docs/concepts/ip-and-dns-addresses) · [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
+
+The four public hosts keep their existing routes. Only the existing exact `/api/wedding-address` handler selects n8n on the public address host and rewrites the path to `/webhook/wedding-address`. The n8n editor host uses the private gate. Workflow behavior and the two existing 502 responses require separate owner disposition.
+
+## Isolated validation results
+
+On December 14, 2026 UTC, the local isolated lab used Caddy `2.11.9`, a private Docker Engine `29.10.2`, a Docker-created dual-stack bridge, disposable network namespaces, synthetic clients and counted synthetic HTTP backends. The exact repository Caddyfile passed `caddy adapt --adapter caddyfile` and `caddy validate --adapter caddyfile`. Both revisions produced the existing Caddyfile formatting warning. The adapted JSON confirmed the source gate comes first on all 11 private hosts and that TLS policies, public routes and subsequent private handlers retained their prior behavior. Runtime fixtures mapped upstream names to synthetic listeners, enabled access logs and used synthetic internal certificates on the four public sites to run offline.
+
+| Check | Observed result |
+| --- | --- |
+| Baseline and private source denial | The previous config reached a synthetic application on all 11 private hosts from the untrusted IPv4 client. The candidate denied all 11 on each of 10 paths. Paths covered IPv4 and IPv6 untrusted DNAT, another RFC1918 network, another IPv6 ULA, IPv4 and IPv6 bridge peers, the host bridge gateway, host loopback through Docker's proxy, IPv6-to-IPv4 through Docker's proxy, and WAN source NAT to the Docker gateway. |
+| Header spoofing and handler order | All 110 untrusted requests without spoofed headers and all 110 with spoofed `X-Forwarded-For`, `Forwarded` and `X-Real-IP` returned the same Caddy 403. Backend counters recorded zero auth or application requests during these checks. All 11 private HTTP requests redirected to HTTPS with zero backend hits. |
+| Allowed peers and Authelia | All 11 private hosts reached their expected synthetic backend from each of four paths with a trusted peer. Paths were LAN IPv4, Tailscale-range IPv4 and IPv6 via source-preserving DNAT, and a host connection bound to its LAN source. Homepage, Kuma and Grafana passed the synthetic identity header after forward auth. The corresponding 12 signed-out requests stopped at the synthetic auth redirect. |
+| Docker peer rewriting | Docker's actual userspace proxy hid the loopback and Tailscale-range IPv6 sources behind the Docker gateway. Caddy denied both. The synthetic WAN SNAT case also showed the gateway peer and denied access. An unchanged Tailscale-range IPv6 peer passed. |
+| Public routing and n8n scope | All four public hosts reached the expected backend. Both synthetic POSTs to the exact address API path, including one with a query string, reached the fixed webhook endpoint. Eight requests for editor, API and alternate webhook paths on the address host reached the form backend. Four corresponding requests to the private n8n host got the gate's 403. |
+| Rollback | Restored the previous fixture bytes through the same bind mount and reloaded Caddy. The 11 private and four public hosts reproduced their previous synthetic responses. |
+
+The managed lab denied the OCI runtime's cgroup creation. Caddy and the bridge client ran in standalone network namespaces attached to the Docker bridge. The lab used explicit DNAT and SNAT rules and the installed `docker-proxy`, so the daemon's automatic Compose port publication and the OptiPlex's effective routing were outside the test. Lab Tailnet-range clients used synthetic IPs. Live Tailscale, household or ISP source provenance, public certificate issuance, app sessions, current workflow behavior, container monitoring dependencies, and the production Caddy image and Docker settings still require owner verification. The [owner runbook](../../runbooks/net-02-caddy-ingress.md) defines the rollout checks.
+
 ## Direct and administrative paths
 
 | Service and domain | Intended access | Configured proxy route | Direct host binding or destination | Authentication or boundary | Machine dependencies | Alternative path and runtime check |
@@ -45,6 +90,6 @@ In both tables, host ports are TCP unless stated otherwise. **Tailnet bind** mea
 
 ## Discrepancies and verification priorities
 
-1. **Shared WAN listener and private names.** Prioritize n8n, Vaultwarden and other private hosts without an Authelia import. Confirm expected public endpoints, the intended address-form submission and denial of private routes from an authorized external vantage point. Public DNS includes an intended address-form route missing from the three-entry domain inventory. DDNS still includes Minecraft by design while its forward is disabled.
+1. **Shared WAN listener and private names.** The owner baseline established exposure on all 11 private virtual hosts. Production acceptance requires the owner to verify the new denials, observed connection peers, expected public endpoints and existing machine clients. Public DNS includes an intended address-form route missing from the three-entry domain inventory. DDNS still includes Minecraft by design while its forward is disabled.
 2. **Direct listeners and auth bypass.** Reconcile the live listeners with Compose, allowing for host networking and overrides. The inventory's Immich 2283, Seerr 5055 and Kuma 3001 entries do not establish host publication. Validate direct Homepage 3000 separately from the Authelia-protected virtual host. Check the allowed LAN and Tailnet clients and machine integrations before proposing removal of any direct bind.
 3. **Owner review of active controls.** Obtain sanitized summaries of deployed listener addresses, source restrictions, reverse proxy and app authentication policy, and allowed machine clients. Keep raw config and test details private. Record positive checks from approved WAN, LAN and Tailnet sources and negative checks from disallowed sources. Preserve local management, monitoring and backup flows. NET-02 remains open pending that evidence. [Findings](findings-register.md) · [Change control](../change-control.md)
