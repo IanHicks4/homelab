@@ -8,7 +8,9 @@ Record test date, scope, result, measured timing when available, evidence locati
 - [ ] Current backup scripts match reviewed desired state or have documented exceptions.
 - [ ] Actual remote filesystem and required source mounts verified; failed mount, partial artifact, concurrency and restart failure tests pass.
 - [ ] Versioned critical backups resist accidental deletion propagation; independent offline/offsite copy and key recovery demonstrated or owner-approved blocking exception documented.
-- [ ] Current DNS exports and off-host guest backups exist and a recovery sample succeeds.
+- [x] Owner verified independent DNS configuration exports, the encrypted Proxmox host configuration archive and initial guest archives for 130 and 200. [Phase 1.7 evidence](backup-production-validation.md#phase-17-infrastructure-protection)
+- [ ] Verify first unattended Proxmox backup and native notification delivery, sustained reliability and independent credential retrieval. [Phase 1.7 evidence](backup-production-validation.md#phase-17-infrastructure-protection)
+- [ ] Functional guest restoration, boot and service checks remain unverified under the [owner-approved guest recovery deferral](backup-production-validation.md#owner-accepted-guest-recovery-deferral). Full hypervisor recovery and functional DNS recovery remain unverified.
 - [x] Vaultwarden and Paperless restored on isolated synthetic stacks with representative data and login verified. [Operator runtime evidence](backup-runtime-validation.md)
 - [x] Immich historical database, original and derived media, and application access verified on an isolated synthetic stack. [Phase 1.4g evidence](backup-runtime-validation.md#immich)
 - [x] Immich production persistence reviewed for the identified capture scope. The owner accepted the cache and Redis persistence exclusions and the online database-first consistency risk. [Immich production evidence](backup-production-validation.md#immich-production-migration)
