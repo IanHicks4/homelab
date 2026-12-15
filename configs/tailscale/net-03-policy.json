@@ -1,0 +1,313 @@
+{
+  "hosts": {
+    "desktop-v4": "100.117.228.49",
+    "desktop-v6": "fd7a:115c:a1e0::d701:e4b5",
+    "mint-v4": "100.116.182.99",
+    "mint-v6": "fd7a:115c:a1e0::5439:b663",
+    "iphone-v4": "100.120.6.27",
+    "iphone-v6": "fd7a:115c:a1e0::f401:61f",
+    "codex-lab-v4": "100.84.204.79",
+    "codex-lab-v6": "fd7a:115c:a1e0::b739:cc50",
+    "apple-tv-v4": "100.106.55.51",
+    "apple-tv-v6": "fd7a:115c:a1e0::152b:3734",
+    "osint-lab-v4": "100.112.255.91",
+    "osint-lab-v6": "fd7a:115c:a1e0::9e2b:ff5c",
+    "optiplex-v4": "100.77.136.106",
+    "optiplex-v6": "fd7a:115c:a1e0::af39:886a",
+    "p360-v4": "100.91.173.7",
+    "p360-v6": "fd7a:115c:a1e0::c239:ad07",
+    "pi-v4": "100.111.36.105",
+    "pi-v6": "fd7a:115c:a1e0::aa01:2498",
+    "optiplex-lan": "192.168.1.100",
+    "p360-lan": "192.168.1.101",
+    "secondary-dns": "192.168.1.53",
+    "household-lan": "192.168.1.0/24"
+  },
+  "tagOwners": {
+    "tag:prod-server": ["autogroup:owner"],
+    "tag:hypervisor": ["autogroup:owner"],
+    "tag:infra-dns": ["autogroup:owner"]
+  },
+  "grants": [
+    {
+      "src": ["desktop-v4", "desktop-v6", "mint-v4", "mint-v6"],
+      "dst": ["tag:prod-server", "tag:hypervisor", "tag:infra-dns", "codex-lab-v4", "codex-lab-v6"],
+      "ip": ["tcp:22"]
+    },
+    {
+      "src": ["desktop-v4", "mint-v4"],
+      "dst": ["household-lan"],
+      "ip": ["*"]
+    },
+    {
+      "src": ["desktop-v4", "desktop-v6", "mint-v4", "mint-v6", "iphone-v4", "iphone-v6"],
+      "dst": ["tag:prod-server"],
+      "ip": ["tcp:80", "tcp:443", "tcp:8096"]
+    },
+    {
+      "src": ["desktop-v4", "mint-v4", "iphone-v4"],
+      "dst": ["optiplex-v4"],
+      "ip": [
+        "tcp:3000", "tcp:6767", "tcp:7878", "tcp:8080", "tcp:8082", "tcp:8083", "tcp:8084", "tcp:8085",
+        "tcp:8989", "tcp:9696", "tcp:61208"
+      ]
+    },
+    {
+      "src": ["desktop-v4", "desktop-v6", "mint-v4", "mint-v6", "iphone-v4", "iphone-v6"],
+      "dst": ["tag:hypervisor"],
+      "ip": ["tcp:8006"]
+    },
+    {
+      "src": ["desktop-v4", "mint-v4", "iphone-v4"],
+      "dst": ["pi-v4"],
+      "ip": ["tcp:80", "tcp:443"]
+    },
+    {
+      "src": ["desktop-v4", "mint-v4", "iphone-v4", "codex-lab-v4", "tag:prod-server", "tag:hypervisor"],
+      "dst": ["pi-v4"],
+      "ip": ["tcp:53", "udp:53"]
+    },
+    {
+      "src": ["iphone-v4", "codex-lab-v4"],
+      "dst": ["secondary-dns"],
+      "ip": ["tcp:53", "udp:53"]
+    },
+    {
+      "src": ["iphone-v4"],
+      "dst": ["optiplex-lan"],
+      "ip": ["tcp:80", "tcp:443", "tcp:8096"]
+    },
+    {
+      "src": ["iphone-v4"],
+      "dst": ["p360-lan"],
+      "ip": ["tcp:8006"]
+    },
+    {
+      "src": ["iphone-v4"],
+      "dst": ["secondary-dns"],
+      "ip": ["tcp:80", "tcp:443"]
+    },
+    {
+      "src": ["tag:prod-server"],
+      "dst": ["pi-v4"],
+      "ip": ["tcp:80"]
+    },
+    {
+      "src": ["iphone-v4"],
+      "dst": ["192.168.1.1"],
+      "ip": ["tcp:80"]
+    }
+  ],
+  "ssh": [
+    {
+      "action": "check",
+      "src": ["autogroup:member"],
+      "dst": ["autogroup:self"],
+      "users": ["autogroup:nonroot", "root"]
+    }
+  ],
+  "tests": [
+    {
+      "src": "desktop-v4",
+      "proto": "tcp",
+      "accept": [
+        "optiplex-v4:22", "p360-v4:22", "pi-v4:22", "codex-lab-v4:22", "optiplex-v4:443",
+        "optiplex-v4:80", "optiplex-v4:8096", "p360-v4:8006", "optiplex-v4:3000", "optiplex-v4:6767",
+        "optiplex-v4:7878", "optiplex-v4:8080", "optiplex-v4:8082", "optiplex-v4:8083",
+        "optiplex-v4:8084", "optiplex-v4:8085", "optiplex-v4:8989", "optiplex-v4:9696",
+        "optiplex-v4:61208", "pi-v4:80", "pi-v4:443", "pi-v4:53", "192.168.1.53:53",
+        "192.168.1.100:443", "192.168.1.100:80", "192.168.1.100:8096", "192.168.1.101:8006",
+        "192.168.1.53:80", "192.168.1.53:443", "192.168.1.100:22", "192.168.1.101:22",
+        "192.168.1.56:22", "192.168.1.1:80", "192.168.1.154:445"
+      ],
+      "deny": ["optiplex-v4:9100", "apple-tv-v4:22", "osint-lab-v4:22"]
+    },
+    {
+      "src": "desktop-v4",
+      "proto": "udp",
+      "accept": ["pi-v4:53", "192.168.1.53:53"]
+    },
+    {
+      "src": "desktop-v6",
+      "proto": "tcp",
+      "accept": [
+        "optiplex-v6:22", "p360-v6:22", "pi-v6:22", "codex-lab-v6:22", "optiplex-v6:80",
+        "optiplex-v6:443", "optiplex-v6:8096", "p360-v6:8006"
+      ],
+      "deny": ["optiplex-v6:9100", "apple-tv-v6:22", "osint-lab-v6:22"]
+    },
+    {
+      "src": "mint-v4",
+      "proto": "tcp",
+      "accept": [
+        "optiplex-v4:22", "p360-v4:22", "pi-v4:22", "codex-lab-v4:22", "optiplex-v4:443",
+        "optiplex-v4:80", "optiplex-v4:8096", "p360-v4:8006", "optiplex-v4:3000", "optiplex-v4:6767",
+        "optiplex-v4:7878", "optiplex-v4:8080", "optiplex-v4:8082", "optiplex-v4:8083",
+        "optiplex-v4:8084", "optiplex-v4:8085", "optiplex-v4:8989", "optiplex-v4:9696",
+        "optiplex-v4:61208", "pi-v4:80", "pi-v4:443", "pi-v4:53", "192.168.1.53:53",
+        "192.168.1.100:443", "192.168.1.100:80", "192.168.1.100:8096", "192.168.1.101:8006",
+        "192.168.1.53:80", "192.168.1.53:443", "192.168.1.100:22", "192.168.1.101:22",
+        "192.168.1.56:22", "192.168.1.1:80", "192.168.1.154:445"
+      ],
+      "deny": ["optiplex-v4:9100", "apple-tv-v4:22", "osint-lab-v4:22"]
+    },
+    {
+      "src": "mint-v4",
+      "proto": "udp",
+      "accept": ["pi-v4:53", "192.168.1.53:53"]
+    },
+    {
+      "src": "mint-v6",
+      "proto": "tcp",
+      "accept": [
+        "optiplex-v6:22", "p360-v6:22", "pi-v6:22", "codex-lab-v6:22", "optiplex-v6:80",
+        "optiplex-v6:443", "optiplex-v6:8096", "p360-v6:8006"
+      ],
+      "deny": ["optiplex-v6:9100", "apple-tv-v6:22", "osint-lab-v6:22"]
+    },
+    {
+      "src": "iphone-v4",
+      "proto": "tcp",
+      "accept": [
+        "optiplex-v4:443", "optiplex-v4:80", "optiplex-v4:8096", "p360-v4:8006", "optiplex-v4:3000",
+        "optiplex-v4:6767", "optiplex-v4:7878", "optiplex-v4:8080", "optiplex-v4:8082",
+        "optiplex-v4:8083", "optiplex-v4:8084", "optiplex-v4:8085", "optiplex-v4:8989",
+        "optiplex-v4:9696", "optiplex-v4:61208", "pi-v4:80", "pi-v4:443", "pi-v4:53",
+        "192.168.1.53:53", "192.168.1.100:443", "192.168.1.100:80", "192.168.1.100:8096",
+        "192.168.1.101:8006", "192.168.1.53:80", "192.168.1.53:443", "192.168.1.1:80"
+      ],
+      "deny": [
+        "optiplex-v4:22", "p360-v4:22", "pi-v4:22", "192.168.1.100:22", "192.168.1.101:22",
+        "192.168.1.56:22", "codex-lab-v4:22", "192.168.1.154:445", "192.168.1.100:9100",
+        "192.168.1.53:9100", "optiplex-v4:9100", "192.168.1.1:22", "192.168.1.1:443",
+        "192.168.1.53:22", "pi-v4:8006"
+      ]
+    },
+    {
+      "src": "iphone-v4",
+      "proto": "udp",
+      "accept": ["pi-v4:53", "192.168.1.53:53"],
+      "deny": ["optiplex-v4:3000", "192.168.1.101:8006"]
+    },
+    {
+      "src": "iphone-v6",
+      "proto": "tcp",
+      "accept": ["optiplex-v6:80", "optiplex-v6:443", "optiplex-v6:8096", "p360-v6:8006"],
+      "deny": ["optiplex-v6:22", "p360-v6:22", "pi-v6:22", "codex-lab-v6:22", "optiplex-v6:9100"]
+    },
+    {
+      "src": "codex-lab-v4",
+      "proto": "tcp",
+      "accept": ["pi-v4:53", "192.168.1.53:53"],
+      "deny": [
+        "optiplex-v4:22", "p360-v4:22", "pi-v4:22", "optiplex-v4:443", "optiplex-v4:8096",
+        "p360-v4:8006", "pi-v4:80", "optiplex-v4:3000", "192.168.1.100:22", "192.168.1.101:22",
+        "192.168.1.56:22", "192.168.1.100:443", "192.168.1.100:8096", "192.168.1.101:8006",
+        "192.168.1.53:80", "192.168.1.154:445", "192.168.1.53:9100", "optiplex-v4:80",
+        "optiplex-v4:8083", "optiplex-v4:8084", "pi-v4:443", "192.168.1.100:80", "192.168.1.53:443",
+        "192.168.1.1:80"
+      ]
+    },
+    {
+      "src": "codex-lab-v4",
+      "proto": "udp",
+      "accept": ["pi-v4:53", "192.168.1.53:53"],
+      "deny": ["192.168.1.154:445"]
+    },
+    {
+      "src": "codex-lab-v6",
+      "proto": "tcp",
+      "deny": [
+        "optiplex-v6:22", "p360-v6:22", "pi-v6:22", "optiplex-v6:443", "optiplex-v6:8096",
+        "p360-v6:8006", "optiplex-v6:80"
+      ]
+    },
+    {
+      "src": "apple-tv-v4",
+      "proto": "tcp",
+      "deny": [
+        "optiplex-v4:22", "p360-v4:22", "pi-v4:22", "optiplex-v4:443", "optiplex-v4:8096",
+        "p360-v4:8006", "pi-v4:80", "optiplex-v4:3000", "codex-lab-v4:22", "pi-v4:53",
+        "192.168.1.53:53", "192.168.1.100:443", "192.168.1.100:8096", "192.168.1.101:8006",
+        "192.168.1.53:80", "optiplex-v4:80", "optiplex-v4:8083", "optiplex-v4:8084", "pi-v4:443",
+        "192.168.1.100:80", "192.168.1.53:443", "192.168.1.1:80"
+      ]
+    },
+    {
+      "src": "apple-tv-v4",
+      "proto": "udp",
+      "deny": ["pi-v4:53", "192.168.1.53:53"]
+    },
+    {
+      "src": "apple-tv-v6",
+      "proto": "tcp",
+      "deny": [
+        "optiplex-v6:22", "p360-v6:22", "pi-v6:22", "optiplex-v6:443", "optiplex-v6:8096",
+        "p360-v6:8006", "codex-lab-v6:22", "optiplex-v6:80"
+      ]
+    },
+    {
+      "src": "osint-lab-v4",
+      "proto": "tcp",
+      "deny": [
+        "optiplex-v4:22", "p360-v4:22", "pi-v4:22", "optiplex-v4:443", "optiplex-v4:8096",
+        "p360-v4:8006", "pi-v4:80", "optiplex-v4:3000", "codex-lab-v4:22", "pi-v4:53",
+        "192.168.1.53:53", "192.168.1.100:443", "192.168.1.100:8096", "192.168.1.101:8006",
+        "192.168.1.53:80", "optiplex-v4:80", "optiplex-v4:8083", "optiplex-v4:8084", "pi-v4:443",
+        "192.168.1.100:80", "192.168.1.53:443", "192.168.1.1:80"
+      ]
+    },
+    {
+      "src": "osint-lab-v4",
+      "proto": "udp",
+      "deny": ["pi-v4:53", "192.168.1.53:53"]
+    },
+    {
+      "src": "osint-lab-v6",
+      "proto": "tcp",
+      "deny": [
+        "optiplex-v6:22", "p360-v6:22", "pi-v6:22", "optiplex-v6:443", "optiplex-v6:8096",
+        "p360-v6:8006", "codex-lab-v6:22", "optiplex-v6:80"
+      ]
+    },
+    {
+      "src": "tag:prod-server",
+      "proto": "tcp",
+      "accept": ["pi-v4:53", "pi-v4:80"],
+      "deny": ["p360-v4:22", "192.168.1.154:445", "pi-v4:443"]
+    },
+    {
+      "src": "tag:prod-server",
+      "proto": "udp",
+      "accept": ["pi-v4:53"]
+    },
+    {
+      "src": "tag:hypervisor",
+      "proto": "tcp",
+      "accept": ["pi-v4:53"],
+      "deny": ["pi-v4:80", "optiplex-v4:22"]
+    },
+    {
+      "src": "tag:hypervisor",
+      "proto": "udp",
+      "accept": ["pi-v4:53"]
+    },
+    {
+      "src": "tag:infra-dns",
+      "proto": "tcp",
+      "deny": ["optiplex-v4:22", "p360-v4:8006"]
+    }
+  ],
+  "sshTests": [
+    {
+      "src": "desktop-v4",
+      "dst": ["tag:prod-server", "tag:hypervisor", "tag:infra-dns"],
+      "deny": ["autogroup:nonroot", "root"]
+    },
+    {
+      "src": "mint-v4",
+      "dst": ["tag:prod-server", "tag:hypervisor", "tag:infra-dns"],
+      "deny": ["autogroup:nonroot", "root"]
+    }
+  ]
+}
