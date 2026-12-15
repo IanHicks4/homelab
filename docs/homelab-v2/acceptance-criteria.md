@@ -64,7 +64,8 @@ On December 14, 2026, the owner formally accepted Phase 1 with the documented re
 - [ ] Review LAN, VPN, container and lab route overlaps and observe representative client lease renewals over time.
 - [ ] Required LAN, remote and public flows pass; unauthorized public/private/admin paths fail.
 - [ ] Router security changes validated without losing household connectivity; rollback tested.
-- [ ] Tailnet access and subnet routing reviewed; local administration remains available if remote access fails.
+- [ ] NET-03 candidate reviewed and authoritatively validated, including network and SSH assertions and reconciliation of the original SSH assertion. [Access matrix](net-03-access-matrix.md) · [Owner runbook](../../runbooks/net-03-tailnet-policy.md)
+- [ ] Owner-approved NET-03 promotion and runtime acceptance verify required access and denials over the Tailnet, both approved subnet routes, DNS, monitoring, backups and independent local administration and rollback readiness.
 - [ ] Both DNS hosts run supported minimal systems, validate DNSSEC and resolve independently; intended records, lists and client filtering consistent.
 - [ ] Client resolution survives each single-resolver outage and both services recover on boot; monitor detects failed resolver.
 - [ ] DNS configuration changes are repeatable and independently recoverable.
