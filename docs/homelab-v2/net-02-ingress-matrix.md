@@ -4,7 +4,7 @@ This is a repository configuration review against the owner's December 14, 2026 
 
 ## Caddy routes
 
-Compose publishes Caddy on host TCP 80 and 443 without specifying a host IP. The owner reported WAN forwards for both. Public and private virtual hosts share those listeners. Private DNS and Caddy internal TLS establish naming and certificate trust. The owner confirmed WAN requests reached every configured virtual host before remediation. The owner deployed the private source gate, wedding-address retirement and monitoring changes from PRs #88 and #89. Trusted-client and monitoring acceptance passed. NET-02 closure awaits owner review of the reconciliation PR. [Caddyfile](../../compose/caddy/Caddyfile) · [Caddy Compose](../../compose/caddy/compose.yaml) · [DDNS Compose](../../compose/ddns/compose.yaml) · [Owner promotion and rollback](../../runbooks/net-02-caddy-ingress.md)
+Compose publishes Caddy on host TCP 80 and 443 without specifying a host IP. The owner reported WAN forwards for both. Public and private virtual hosts share those listeners. Private DNS and Caddy internal TLS establish naming and certificate trust. The owner confirmed WAN requests reached every configured virtual host before remediation. The owner deployed the private source gate, wedding-address retirement and monitoring changes from PRs #88 and #89. Trusted-client and monitoring acceptance passed. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. [Caddyfile](../../compose/caddy/Caddyfile) · [Caddy Compose](../../compose/caddy/compose.yaml) · [DDNS Compose](../../compose/ddns/compose.yaml) · [Owner promotion and rollback](../../runbooks/net-02-caddy-ingress.md)
 
 In both tables, host ports are TCP unless stated otherwise. **Tailnet bind** means the configured OptiPlex address `100.77.136.106`. **None published** means the reviewed service's Compose definition has no active host port mapping. It can still have a container listener or a deployed override. Backend addresses in the proxy column describe container endpoints unless specified.
 
@@ -111,7 +111,6 @@ The owner observed the HTTPS statuses below through Caddy before source-gate pro
 | Uptime Kuma | 401 | `http://uptime-kuma:3001/api/entry-page` | 200 with entry-page JSON. This checks an application route. Status history and alert delivery require separate checks. [Uptime Kuma internal API](https://github.com/louislam/uptime-kuma/wiki/Internal-API#entry-page-endpoint) |
 | Grafana | 401 | `http://grafana:3000/api/health` | 200 with database status `ok` when healthy. [Grafana health API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/examples/curl-examples/#check-instance-health) |
 | Vikunja | 200 | `http://vikunja:3456/health` | 200 when the health check passes and optional health Basic Auth is unset, as in the recorded Compose settings. [Vikunja health configuration](https://vikunja.io/docs/config-options/#health) |
-
 | Paperless | Added during production reconciliation | `http://paperless-ngx:8000/accounts/login/` | 200 from the login route after the Docker service hostname was allowed. |
 
 ### Paperless monitor compatibility
@@ -120,7 +119,7 @@ The owner reported HTTP 400 for internal requests using the Docker service hostn
 
 The owner also confirmed the Library rename, Glances v5 and Jellyfin v2 widgets, and the Proxmox tile configuration. The Proxmox widget has a pre-existing functional issue.
 
-Homepage tries HEAD first and can fall back to GET. The seven indicators now measure backend availability over an existing Docker network. Browser links and widgets still use their existing destinations. Verify DNS, TLS, the Caddy source gate, Authelia and application sign-in separately from approved LAN and Tailnet clients. [Homepage site monitor documentation](https://gethomepage.dev/configs/services/#site-monitor)
+Homepage tries HEAD first and can fall back to GET. The seven indicators now measure backend availability over an existing Docker network. Browser-facing links were preserved. Existing widget destinations were retained except for Paperless, whose widget uses the direct backend URL `http://paperless-ngx:8000`. Verify DNS, TLS, the Caddy source gate, Authelia and application sign-in separately from approved LAN and Tailnet clients. [Homepage site monitor documentation](https://gethomepage.dev/configs/services/#site-monitor)
 
 ### Isolated monitoring validation
 
@@ -161,4 +160,4 @@ The checked-in Prometheus scrapes target node exporter, cAdvisor and Pi-hole LXC
 - The owner accepted the deferral of independent WAN denial and forwarding-header tests. Preserve the isolated security results and the earlier production IPv4 peer observations as distinct evidence. Effective production IPv6, hairpin and other unsampled source paths remain unverified.
 - Independent authoritative verification of the retired DNS name and the first scheduled Paperless backup after the allowed-host change remain open.
 - Direct host-port exposure, Caddy or Authelia bypass via direct binds, and remaining network access controls belong to subsequent Phase 2 work. Tailnet policy and consumer access are tracked under NET-03. Router forwarding, Wi-Fi and mapping review belong to NET-04. Indirect monitoring dependencies remain unverified.
-- Production implementation and owner-reported trusted-client and monitoring acceptance are complete. Formal NET-02 closure awaits owner review of this reconciliation PR. [Findings](findings-register.md) · [Change control](../change-control.md)
+- Production implementation and owner-reported trusted-client and monitoring acceptance are complete. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. [Findings](findings-register.md) · [Change control](../change-control.md)

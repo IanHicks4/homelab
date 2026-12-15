@@ -60,7 +60,7 @@ On December 14, 2026, the owner formally accepted Phase 1 with the documented re
 ## Network and DNS
 
 - [x] Owner implemented the revised DHCP pool and verified retained reservations, sampled administrative and SMB connectivity, both resolvers independently and existing codex-lab access on December 14, 2026. [NET-01 evidence](phase-2-network-planning.md#net-01-allocation-implementation)
-- [x] NET-02 production implementation completed with owner-confirmed trusted-client and monitoring acceptance. The owner accepted the deferral of independent post-deployment WAN checks. Formal NET-02 closure awaits owner PR review. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
+- [x] NET-02 production implementation completed with owner-confirmed trusted-client and monitoring acceptance. The owner accepted the deferral of independent post-deployment WAN checks. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
 - [ ] Review LAN, VPN, container and lab route overlaps and observe representative client lease renewals over time.
 - [ ] Required LAN, remote and public flows pass; unauthorized public/private/admin paths fail.
 - [ ] Router security changes validated without losing household connectivity; rollback tested.
