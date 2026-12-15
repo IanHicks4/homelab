@@ -2,6 +2,8 @@
 
 The owner runs this procedure after review and production approval. Complete the [Homepage monitoring preflight and deployment](#7-preflight-homepage-and-monitoring-dependencies) before promoting the source gate in steps 1–4. If the gate is already active, run only steps 7–9 for the Homepage change. Steps 5–6 cover the separately approved wedding-address retirement and its rollback. Keep a working management session and access to a LAN client, a Tailnet client and an independent WAN client. Preserve the pre-change observations in the change record. [Ingress evidence and isolated results](../docs/homelab-v2/net-02-ingress-matrix.md)
 
+The owner completed the original production rollout. The stage-specific commands below use the original rollout baselines. Refer to the [production evidence and retained rollback directories](../docs/homelab-v2/net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance) when reviewing the deployed state.
+
 ## 1. Record the baseline and verify peer provenance
 
 On the OptiPlex, start a Bash shell after accepting the six direct Homepage probes and reviewing other monitors in steps 7–8. Use the account with access to Docker and the deployed stack files. Save the printed directory for rollback. The comparison with the PR #87 Caddy baseline must pass. If it fails, reconcile the drift and review the candidate against the actual deployed version before continuing.

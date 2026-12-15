@@ -36,6 +36,7 @@ services:
 
       PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
       PAPERLESS_URL: https://paperless.kai.coach
+      PAPERLESS_ALLOWED_HOSTS: "paperless-ngx"
       PAPERLESS_TIME_ZONE: America/New_York
       PAPERLESS_OCR_LANGUAGE: eng
 

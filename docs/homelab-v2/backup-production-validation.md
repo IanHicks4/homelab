@@ -233,6 +233,8 @@ On December 14, the owner successfully promoted corrected release `4def668204602
 
 The owner manually pinned all three production Compose images to the reviewed digests. The repository mirrors those pins. [Paperless Compose](../../compose/paperless/compose.yaml) · [Managed checker and container update policy](paperless-backup-engineering.md#managed-checker)
 
+After the NET-02 allowed-host change, the owner confirmed that the Paperless backup timer was active. The first scheduled run after the change remains unverified. [NET-02 Paperless evidence](net-02-ingress-matrix.md#paperless-monitor-compatibility)
+
 ### Paperless outstanding work
 
 A functional restore of a production set remains unverified under the [owner-approved exercise deferral](backup-production-validation.md#production-recovery-exercise-deferral). Representative disaster-recovery RTO and sustained 24-hour RPO compliance remain unverified. Independent recovery credential access is owner-confirmed. Credential and image retrieval during disaster recovery and independent encrypted/offsite Paperless protection remain unverified. SEC-01 and production-wide confidentiality remediation, retention policy and authorized cleanup, deferred runtime and monitoring scenarios, and the remaining Phase 1.4 validation and overall V2 gates remain open. [Paperless production rollback](backup-deployment-engineering.md#paperless-production-rollback) · [Findings register](findings-register.md) · [Acceptance criteria](acceptance-criteria.md)
