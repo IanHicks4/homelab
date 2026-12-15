@@ -20,6 +20,8 @@ Household and most virtualization workloads share the physical LAN. Tailscale is
 
 Two Pi-hole instances operate on separate physical hosts, each configured to use a local Unbound. Primary is containerized; secondary is a native unprivileged LXC. Direct tests matched all 12 discovered local records; both subscribe to the same two enabled lists and passed the supplied DNSSEC checks. This does not prove full filtering parity or failover. Primary has a generated resolver configuration requiring runtime reconciliation. DNS records are maintained manually. Owner confirmed legacy OpenVPN is no longer needed. Router, power and switching remain shared failure domains.
 
+The owner deployed the NET-02 Caddy source gate, wedding-address retirement and monitoring changes on December 14–15. Trusted-client and monitoring checks passed. The owner accepted the risk of deferring independent post-deployment WAN validation. Direct-port and broader access-control review remain in Phase 2. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
+
 ## Production applications
 
 The OptiPlex runs Compose-managed media, photos, password management, document management, books, authentication, ingress, workflow automation, dashboards and observability. Major stateful workloads use persistent data paths, and many application stacks have repository backup scripts. Public and private access intent is documented; actual enforcement requires authorized tests. Immich is the largest memory workload in the supplied point-in-time sample.

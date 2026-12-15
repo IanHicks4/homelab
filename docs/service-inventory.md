@@ -40,13 +40,13 @@ The repo shows these main architectural pieces:
 | `jellyfin` | Jellyfin | Media streaming | Host network; Caddy route | Confirmed by `inventory/domains.md` | Config, `/mnt/media` | Backup script and restore runbook exist |
 | `logging` | Loki, Grafana, Alloy | Log collection and dashboards | Localhost ports; Grafana Caddy route | Grafana internal/private via Pi-hole DNS | Loki data, Grafana data | Backup script and restore runbook exist |
 | `monitoring` | Prometheus, node-exporter, cAdvisor | Metrics collection | Localhost ports; proxy network for Prometheus | No public route found | Prometheus data | Backup script and restore runbook exist |
-| `n8n` | n8n | Workflow automation and webhooks | `n8n.kai.coach` internal route | Private via Pi-hole DNS; NET-02 public webhook retirement pending production acceptance | `/srv/docker/n8n` | Backup script and restore runbook exist |
+| `n8n` | n8n | Workflow automation and webhooks | `n8n.kai.coach` internal route | Private via Pi-hole DNS; owner confirmed NET-02 public webhook retirement | `/srv/docker/n8n` | Backup script and restore runbook exist |
 | `paperless` | Paperless-ngx, PostgreSQL, Valkey | Document management for scanned paper records and personal/project records, including OCR, search, metadata, and tagging | Internal Caddy route `paperless.kai.coach`; proxy network; no direct host port | Internal/private; no public exposure claimed | `data`, `media`, `export`, `consume`, `postgres`, and `valkey` under `/srv/docker/paperless` | Production V2 execution, timer and monitoring accepted. Legacy cron paused. Functional production restore remains open |
 | `speedtest-tracker` | Speedtest Tracker | Network speed history | `100.77.136.106:8082`; proxy network | Needs verification | `./config` | Backup script and restore runbook exist |
 | `vaultwarden` | Vaultwarden | Password manager | `vault.kai.coach` Caddy route | Internal/private via Pi-hole DNS | `./data` | V2 three-hour fixed-UTC backup schedule and alerts accepted in D.6 |
 | `vikunja` | Vikunja, PostgreSQL | Internal task and project management | `vikunja.kai.coach`; `tls internal`; proxy to `vikunja:3456` | Internal/private; no public exposure claimed | `/srv/docker/vikunja/files`, `/srv/docker/vikunja/db`, `.env` | Backup script and restore runbook exist |
 | `vpn` | Gluetun, qBittorrent | VPN-bound torrent client | `100.77.136.106:8080` | No | VPN config, qBittorrent config, `/mnt/media` | Backup script and restore runbook exist |
-| `wedding-address-form` | nginx static site | Former address form frontend | Public Caddy route removed in the NET-02 candidate | Production retirement pending owner acceptance | Static `./html` and n8n state retained | Needs verification |
+| `wedding-address-form` | nginx static site | Former address form frontend | Public Caddy route removed in production | Owner confirmed retirement | Static `./html` and n8n state retained | Needs verification |
 
 ## Stack Details
 
@@ -708,7 +708,7 @@ Access classification:
 - Internal DNS points `n8n.kai.coach` to `100.77.136.106`.
 - The public Porkbun DNS record for `n8n.kai.coach` was removed; current public DNS no longer resolves.
 - The n8n container is not directly host-published.
-- The NET-02 candidate removes the former public webhook proxy. Production retirement requires owner execution and verification. [NET-02 retirement](../runbooks/net-02-caddy-ingress.md#5-retire-the-public-wedding-address-endpoint)
+- The owner confirmed removal of the former public webhook proxy in production. [NET-02 production evidence](homelab-v2/net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
 
 Persistent volumes/bind mounts:
 
@@ -1021,7 +1021,7 @@ Ports and routes:
 
 Access classification:
 
-- The NET-02 candidate removes the Caddy virtual host and the DDNS target. Existing DNS records can still resolve. Production retirement remains pending. [NET-02 retirement](../runbooks/net-02-caddy-ingress.md#5-retire-the-public-wedding-address-endpoint)
+- The owner retired the Caddy virtual host and DDNS target and confirmed deletion of the Porkbun record. Independent authoritative DNS verification remains open. [NET-02 production evidence](homelab-v2/net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
 
 Persistent volumes/bind mounts:
 
@@ -1050,7 +1050,7 @@ Confirmed by `inventory/domains.md` or current DNS/access decision:
 | Seerr | `seerr.kai.coach` | Listed under public domains and configured in Caddy |
 | Immich | `immich.kai.coach` | Listed under public domains and configured in Caddy |
 
-The owner observed that the former wedding-address host responded on the WAN before remediation. Confirm its retirement separately from the three retained public services. [NET-02 baseline](homelab-v2/net-02-ingress-matrix.md#owner-reported-production-exposure)
+The owner observed that the former wedding-address host responded on the WAN before remediation. The owner subsequently confirmed retirement. [NET-02 baseline](homelab-v2/net-02-ingress-matrix.md#owner-reported-production-exposure)
 
 ## Configured Routes With Exposure Notes
 
@@ -1247,7 +1247,7 @@ All Docker-socket-backed services must remain internal/private and should not be
 | Item | Reason |
 |---|---|
 | n8n UI exposure | `n8n.kai.coach` is internal/private only; UI/admin access should not be publicly reachable |
-| Former address-form webhook | Confirm the retired hostname and submit path reach neither the form nor n8n after owner rollout |
+| Former address-form webhook | Owner confirmed the active route was removed and LAN HTTPS failed during TLS. Independent WAN verification is deferred |
 | Caddy routes without Authelia import | Review intended app authentication for `vault.kai.coach` and `tools.kai.coach` |
 | Internal DNS routes | `auth.kai.coach`, `vault.kai.coach`, `tools.kai.coach`, `n8n.kai.coach`, `home.kai.coach`, `status.kai.coach`, and `grafana.kai.coach` are intentionally internal/private through Pi-hole DNS; Caddy routes remain valid for internal access |
 | Non-DDNS Caddy routes | `vault.kai.coach`, `auth.kai.coach`, `tools.kai.coach`, `n8n.kai.coach`, `home.kai.coach`, `status.kai.coach`, and `grafana.kai.coach` are configured in Caddy but are not managed by the Porkbun DDNS container |

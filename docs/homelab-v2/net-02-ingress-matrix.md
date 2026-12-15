@@ -1,10 +1,10 @@
-# NET-02 ingress discovery matrix
+# NET-02 ingress matrix and production acceptance
 
 This is a repository configuration review against the owner's December 14, 2026 router and addressing evidence. Access classes describe intended use. A configured route, bind address, DNS record or certificate does not establish current reachability or authorization. Effective listeners, access policies and client behavior require separately approved validation. [Network plan](phase-2-network-planning.md) · [Service inventory](../service-inventory.md#configured-routes-with-exposure-notes) · [Historical Tailnet audit](../../homelab-audits/tailscale-access-requirements/tailscale-access-requirements.md)
 
 ## Caddy routes
 
-Compose publishes Caddy on host TCP 80 and 443 without specifying a host IP. The owner reported WAN forwards for both. Public and private virtual hosts share those listeners. Private DNS and Caddy internal TLS establish naming and certificate trust. The owner confirmed WAN requests reached every configured virtual host before remediation. Merged PR #88 supplies the private source gate and retires public wedding-address ingress in Git. The monitoring change prepares production promotion, which remains subject to owner acceptance. [Caddyfile](../../compose/caddy/Caddyfile) · [Caddy Compose](../../compose/caddy/compose.yaml) · [DDNS Compose](../../compose/ddns/compose.yaml) · [Owner promotion and rollback](../../runbooks/net-02-caddy-ingress.md)
+Compose publishes Caddy on host TCP 80 and 443 without specifying a host IP. The owner reported WAN forwards for both. Public and private virtual hosts share those listeners. Private DNS and Caddy internal TLS establish naming and certificate trust. The owner confirmed WAN requests reached every configured virtual host before remediation. The owner deployed the private source gate, wedding-address retirement and monitoring changes from PRs #88 and #89. Trusted-client and monitoring acceptance passed. NET-02 closure awaits owner review of the reconciliation PR. [Caddyfile](../../compose/caddy/Caddyfile) · [Caddy Compose](../../compose/caddy/compose.yaml) · [DDNS Compose](../../compose/ddns/compose.yaml) · [Owner promotion and rollback](../../runbooks/net-02-caddy-ingress.md)
 
 In both tables, host ports are TCP unless stated otherwise. **Tailnet bind** means the configured OptiPlex address `100.77.136.106`. **None published** means the reviewed service's Compose definition has no active host port mapping. It can still have a container listener or a deployed override. Backend addresses in the proxy column describe container endpoints unless specified.
 
@@ -25,9 +25,21 @@ In both tables, host ports are TCP unless stated otherwise. **Tailnet bind** mea
 | Shelfmark · `shelf.kai.coach` | Private | `shelfmark:8084`, internal TLS | Tailnet bind 8084 | App access controls unverified; no Caddy forward auth | Shared books workflow and storage | Direct 8084 bypasses Caddy. Confirm client need and effective permissions. |
 | Paperless · `paperless.kai.coach` | Private | `paperless-ngx:8000`, internal TLS | None published | App authentication; no Caddy forward auth | PostgreSQL and Valkey on the app network | Confirm internal DNS, app login and WAN exclusion, including effective host listeners. |
 
-### Retired public endpoint in the candidate
+## Owner-reported production implementation and acceptance
 
-The owner confirmed that the wedding address form is no longer required. The candidate removes the entire `address.kai.coach` virtual host, including its default proxy to `wedding-address-form:80` and its public `/api/wedding-address` rewrite to the n8n webhook. DDNS drops only `address`. An existing provider record can still resolve independently of the updater list. Keep the frontend files, container definitions, workflow state and collected data. The owner verifies retirement against the WAN address directly using the original hostname, independent of DNS. [Owner retirement and rollback](../../runbooks/net-02-caddy-ingress.md#5-retire-the-public-wedding-address-endpoint)
+The owner implemented NET-02 on December 14–15, 2026 and confirmed trusted-client functional acceptance. The production evidence below is owner-supplied. The independent post-deployment WAN tests were explicitly deferred with the owner's acceptance of the residual risk. Production WAN denial and spoofed forwarding-header resistance remain empirically unverified after deployment. The WAN exposure baseline, pre-deployment peer observations and isolated security tests are recorded separately below.
+
+| Caddy stage | Revision and Caddyfile SHA-256 | Owner-observed outcome |
+| --- | --- | --- |
+| Original | PR #87 baseline · `4d8c7d3a5507e21a02658028167bd457666c7f1aff675b8aaa821e0b129bf217` | Deployed file matched the baseline. |
+| Private source gate | `6d3d5f86bd73f2bcc41b4f7b17f015bf7f4294c6` · `21bd5f0075c7728688db095c9aa0ac68bc6c856d34bbce5ce05891ffbfb8c5d5` | On December 14, Caddy 2.11.9 validated the candidate. The mounted bytes matched, reload succeeded and trusted-client functional checks passed. |
+| Wedding-address retirement | `0d3f963111a5b30bd76faf76c36f2d6996cb4acc` · `c00ed27266d755a4e5455a557984c69c920ca0ad77b921782e735f902ac8fba8` | Validation and reload passed. The active configuration contained neither the former hostname nor its wedding-address routes. |
+
+The owner tested HTTPS GET against the former hostname with explicit LAN targeting at `/`, `/api/wedding-address`, `/signin` and `/rest/settings`. All four failed during TLS negotiation with HTTP `000` and zero response bytes. No live POST was issued. The owner retained the wedding frontend files, application container, n8n workflow state and collected submissions.
+
+The owner recreated DDNS using the same local image. Its effective `SUBDOMAINS` was `jellyfin,seerr,immich,mc`, and it reported all four retained A records current at approximately 00:41 UTC on December 15. The owner confirmed deletion of the obsolete Porkbun record. Independent authoritative DNS verification remains open.
+
+The source-gate rollback copy is in `/home/server/net-02-caddy.s92OaklB`. Restoring it reverts the private gate and would restore the original WAN exposure. The independent retirement rollback copy is in `/home/server/net-02-retirement.qPyHNuLe`. It restores the gated, pre-retirement Caddyfile. Reopening the retired route or resuming DDNS management for it requires separate owner approval. [Rollback procedures](../../runbooks/net-02-caddy-ingress.md)
 
 ## Owner-reported production exposure
 
@@ -45,7 +57,7 @@ Before remediation, the owner sent HTTPS requests to the WAN address from an ext
 
 ### Owner-observed production connection peers
 
-These observations are from the owner's production tests. The last column applies the merged policy to each observed peer independently of the observed HTTP response.
+These observations are from the owner's pre-deployment production tests. The last column applies the merged policy to each observed peer independently of the observed HTTP response.
 
 | Probe origin | TCP peer seen by Caddy | Merged source-gate decision |
 | --- | --- | --- |
@@ -85,11 +97,11 @@ On December 14, 2026 UTC, the local isolated lab used Caddy `2.11.9`, a private 
 | DDNS candidate | Docker Compose `config --quiet` passed with synthetic environment values. Rendered pre-change and candidate configurations differed only by removal of `address` from `SUBDOMAINS`. No updater process or provider API was used. |
 | Rollback | Restored the gated pre-retirement fixture bytes through the same bind mount and verified the former form and fixed webhook handler returned while all 11 private WAN denials remained in force. Reapplying retirement removed the webhook again. Restoring the PR #87 baseline separately reproduced all 15 pre-remediation synthetic responses. |
 
-The managed lab denied the OCI runtime's cgroup creation. Caddy and the bridge client ran in standalone network namespaces attached to the Docker bridge. The lab used explicit DNAT and SNAT rules and the installed `docker-proxy`, so automatic Compose port publication was outside that test. Lab Tailnet-range clients used synthetic IPs. The owner's observations above establish peer behavior for the sampled production IPv4 paths. Other address families and source paths, production certificate and retired hostname behavior, app sessions, retained workflow dependencies and DDNS provider behavior still require owner verification. The [owner runbook](../../runbooks/net-02-caddy-ingress.md) defines the rollout checks.
+The managed lab denied the OCI runtime's cgroup creation. Caddy and the bridge client ran in standalone network namespaces attached to the Docker bridge. The lab used explicit DNAT and SNAT rules and the installed `docker-proxy`, so automatic Compose port publication was outside that test. Lab Tailnet-range clients used synthetic IPs. The owner's observations above establish peer behavior for the sampled production IPv4 paths. Other address families, source paths and indirect dependencies remain outside the sampled checks. The [owner runbook](../../runbooks/net-02-caddy-ingress.md) defines the rollout checks.
 
 ## Homepage backend monitoring
 
-The owner observed the HTTPS statuses below through Caddy before source-gate promotion. The `302` and `401` responses describe the old request path. The six new `siteMonitor` URLs point to the existing Caddy upstream names and container ports. Checked-in Compose attaches Homepage and all six services to the external Docker `proxy` network. Homepage and Kuma also share their stack's default network. The listed responses are expected from the upstream endpoint contracts. Check them against the running images and actual service-name resolution during owner preflight.
+The owner observed the HTTPS statuses below through Caddy before source-gate promotion. The `302` and `401` responses describe the old request path. The seven deployed `siteMonitor` URLs point to the existing Caddy upstream names and container ports. Checked-in Compose attaches Homepage and all seven services to the external Docker `proxy` network. Homepage and Kuma also share their stack's default network. The listed responses are expected from the upstream endpoint contracts. The owner confirmed functional monitoring acceptance and reported Homepage healthy after restart.
 
 | Homepage tile | Owner-observed old HTTPS status | Candidate direct URL | Expected unauthenticated GET |
 | --- | --- | --- | --- |
@@ -100,7 +112,15 @@ The owner observed the HTTPS statuses below through Caddy before source-gate pro
 | Grafana | 401 | `http://grafana:3000/api/health` | 200 with database status `ok` when healthy. [Grafana health API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/examples/curl-examples/#check-instance-health) |
 | Vikunja | 200 | `http://vikunja:3456/health` | 200 when the health check passes and optional health Basic Auth is unset, as in the recorded Compose settings. [Vikunja health configuration](https://vikunja.io/docs/config-options/#health) |
 
-Homepage tries HEAD first and can fall back to GET. The six indicators now measure backend availability over an existing Docker network. Browser links and widgets still use their existing destinations. Verify DNS, TLS, the Caddy source gate, Authelia and application sign-in separately from approved LAN and Tailnet clients. [Homepage site monitor documentation](https://gethomepage.dev/configs/services/#site-monitor)
+| Paperless | Added during production reconciliation | `http://paperless-ngx:8000/accounts/login/` | 200 from the login route after the Docker service hostname was allowed. |
+
+### Paperless monitor compatibility
+
+The owner reported HTTP 400 for internal requests using the Docker service hostname and HTTP 200 using the canonical hostname before the change. After adding `PAPERLESS_ALLOWED_HOSTS: "paperless-ngx"` and recreating only the application container, all four HEAD/GET probes returned 200 and the application reported healthy. PostgreSQL and Valkey were not recreated. The backup timer was restored and confirmed active. The scheduled backup immediately before the change exited 0, verified the destination and took 69 seconds. The first scheduled backup after the allowed-host change remains unverified. [Paperless Compose](../../compose/paperless/compose.yaml)
+
+The owner also confirmed the Library rename, Glances v5 and Jellyfin v2 widgets, and the Proxmox tile configuration. The Proxmox widget has a pre-existing functional issue.
+
+Homepage tries HEAD first and can fall back to GET. The seven indicators now measure backend availability over an existing Docker network. Browser links and widgets still use their existing destinations. Verify DNS, TLS, the Caddy source gate, Authelia and application sign-in separately from approved LAN and Tailnet clients. [Homepage site monitor documentation](https://gethomepage.dev/configs/services/#site-monitor)
 
 ### Isolated monitoring validation
 
@@ -112,13 +132,13 @@ All 11 private WAN probes through Caddy returned the gate's 403 even with a forw
 
 The owner used a read-only production SQLite query and found five active Kuma monitors on private Caddy domains. Authelia, Grafana, Vaultwarden (Private), Vikunja (Tasks) and n8n (Automation) target `auth.kai.coach`, `grafana.kai.coach`, `vault.kai.coach`, `vikunja.kai.coach` and `n8n.kai.coach` respectively. Homepage and Kuma already have direct container-based self-checks. The query establishes configured targets. Kuma's effective connection peer and any per-monitor proxy, auth or response assertions still require owner verification. [Proposed Kuma URLs and in-place rollback](../../runbooks/net-02-caddy-ingress.md#10-review-and-migrate-the-five-uptime-kuma-monitors)
 
-Compose attaches Kuma and all five backends to the existing `proxy` network. The first four proposed health paths match those used by Homepage. For n8n, `/healthz/readiness` adds a database and startup check. It returns 200 when ready and 503 when unready on the documented main server, with no application session required. The production image and overrides still need preflight checks. [n8n Compose](../../compose/n8n/compose.yaml) · [n8n health documentation](https://docs.n8n.io/deploy/host-n8n/keep-n8n-running/monitor-n8n/)
+Compose attaches Kuma and all five backends to the existing `proxy` network. The first four health paths match those used by Homepage. For n8n, `/healthz/readiness` adds a database and startup check. It returns 200 when ready and 503 when unready on the documented main server, with no application session required. The owner accepted the monitoring function after migration. [n8n Compose](../../compose/n8n/compose.yaml) · [n8n health documentation](https://docs.n8n.io/deploy/host-n8n/keep-n8n-running/monitor-n8n/)
 
-The runbook's exact GET probe script returned 200 for all five synthetic endpoints from the isolated bridge client. The n8n fixture returned 503 when unready and 200 after recovery. This exercised the probe commands and synthetic endpoints. Production endpoint responses and the behavior of Kuma's monitor editor and stored assertions remain owner checks.
+The runbook's exact GET probe script returned 200 for all five synthetic endpoints from the isolated bridge client. The n8n fixture returned 503 when unready and 200 after recovery. This exercised the probe commands and synthetic endpoints. The synthetic results are distinct from the owner's production acceptance.
 
-The proposed URL changes convert five Kuma results to backend availability checks. Keep separate end-to-end tests from an approved LAN or Tailnet client using the private DNS names, the trusted Caddy CA and the expected sign-in behavior. The owner's LAN-bound OptiPlex test also provides an existing source for periodic ingress checks if the owner separately approves using an existing runner there. Periodic unauthenticated probes can cover DNS, TLS, Caddy and the expected challenge or response. A trusted browser session still verifies authenticated application behavior. [Owner end-to-end coverage options](../../runbooks/net-02-caddy-ingress.md#11-retain-end-to-end-private-https-coverage)
+The owner migrated these five existing monitors in place and confirmed functional monitoring acceptance. The deployed URLs are the five listed in the [runbook table](../../runbooks/net-02-caddy-ingress.md#10-review-and-migrate-the-five-uptime-kuma-monitors). Those monitors now report backend availability. Keep separate end-to-end tests from an approved LAN or Tailnet client using the private DNS names, the trusted Caddy CA and the expected sign-in behavior. The owner's LAN-bound OptiPlex test also provides an existing source for periodic ingress checks if the owner separately approves using an existing runner there. Periodic unauthenticated probes can cover DNS, TLS, Caddy and the expected challenge or response. A trusted browser session still verifies authenticated application behavior. [Owner end-to-end coverage options](../../runbooks/net-02-caddy-ingress.md#11-retain-end-to-end-private-https-coverage)
 
-The checked-in Prometheus scrapes target node exporter, cAdvisor and Pi-hole LXC directly. The reviewed targets contain no private Caddy HTTPS names. Inspect deployed overrides, UI-managed Grafana checks and any host jobs or external monitors with private HTTPS targets. The Homepage changes cover only its six checked-in site monitors. [Prometheus configuration](../../compose/monitoring/prometheus.yml) · [Homepage configuration](../../configs/homepage/services.yaml)
+The checked-in Prometheus scrapes target node exporter, cAdvisor and Pi-hole LXC directly. The reviewed targets contain no private Caddy HTTPS names. An owner-run read-only query of Grafana alert definitions found zero direct references to the eleven private HTTPS hostnames. Indirect data-source dependencies, deployed overrides and external or host-run monitors remain outside that query. [Prometheus configuration](../../compose/monitoring/prometheus.yml) · [Homepage configuration](../../configs/homepage/services.yaml)
 
 ## Direct and administrative paths
 
@@ -136,8 +156,9 @@ The checked-in Prometheus scrapes target node exporter, cAdvisor and Pi-hole LXC
 
 [Homepage dependencies](../../configs/homepage/services.yaml) · [Prometheus scrape targets](../../compose/monitoring/prometheus.yml) · [Port inventory](../../inventory/ports.md) · [Domain inventory](../../inventory/domains.md)
 
-## Discrepancies and verification priorities
+## Residual risks and closure
 
-1. **Shared WAN listener and private names.** The owner baseline established exposure on all 11 private virtual hosts. Production acceptance requires the owner to verify the new denials, observed connection peers, three retained public routes, address-form retirement and existing machine clients. DDNS still includes Minecraft by design while its forward is disabled.
-2. **Direct listeners and auth bypass.** Reconcile the live listeners with Compose, allowing for host networking and overrides. The inventory's Immich 2283, Seerr 5055 and Kuma 3001 entries do not establish host publication. Validate direct Homepage 3000 separately from the Authelia-protected virtual host. Check the allowed LAN and Tailnet clients and machine integrations before proposing removal of any direct bind.
-3. **Owner review of active controls.** Obtain sanitized summaries of deployed listener addresses, source restrictions, reverse proxy and app authentication policy, and allowed machine clients. Keep raw config and test details private. Record positive checks from approved WAN, LAN and Tailnet sources and negative checks from disallowed sources. Preserve local management, monitoring and backup flows. NET-02 remains open pending that evidence. [Findings](findings-register.md) · [Change control](../change-control.md)
+- The owner accepted the deferral of independent WAN denial and forwarding-header tests. Preserve the isolated security results and the earlier production IPv4 peer observations as distinct evidence. Effective production IPv6, hairpin and other unsampled source paths remain unverified.
+- Independent authoritative verification of the retired DNS name and the first scheduled Paperless backup after the allowed-host change remain open.
+- Direct host-port exposure, Caddy or Authelia bypass via direct binds, and remaining network access controls belong to subsequent Phase 2 work. Tailnet policy and consumer access are tracked under NET-03. Router forwarding, Wi-Fi and mapping review belong to NET-04. Indirect monitoring dependencies remain unverified.
+- Production implementation and owner-reported trusted-client and monitoring acceptance are complete. Formal NET-02 closure awaits owner review of this reconciliation PR. [Findings](findings-register.md) · [Change control](../change-control.md)

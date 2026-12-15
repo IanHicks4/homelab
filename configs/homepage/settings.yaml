@@ -36,7 +36,7 @@ layout:
     style: row
     columns: 4
 
-    Media:
+    Library:
       style: column
       rows: 2
 
