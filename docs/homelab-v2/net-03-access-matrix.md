@@ -8,15 +8,17 @@ The owner approved this access model for repository engineering on December 15, 
 | --- | --- | --- | --- | --- |
 | 1 | Desktop, Mint | `tag:prod-server`, `tag:hypervisor`, `tag:infra-dns`, codex-lab | TCP 22 for administration | Both source and destination families for each device. iPhone, codex-lab, Apple TV and osint-lab denial samples. |
 | 2 | Desktop, Mint | Routed `192.168.1.0/24` | Owner-approved full subnet administration using `ip: ["*"]`. Includes LAN management, router bookmark and secondary Pi-hole DNS. | Both devices to infrastructure LAN SSH, Proxmox, Caddy, Jellyfin, secondary Pi-hole web and TCP/UDP DNS, router HTTP and desktop SMB. |
-| 3 | Desktop, Mint, iPhone | `tag:prod-server` | TCP 443 for Caddy HTTPS and TCP 8096 for direct Jellyfin | Both address families for each client. codex-lab, Apple TV and osint-lab denied on both. |
-| 4 | Desktop, Mint, iPhone | OptiPlex Tailnet IPv4 | TCP 3000 Homepage, 6767 Bazarr, 7878 Radarr, 8080 qBittorrent, 8082 Speedtest Tracker, 8085 IT Tools, 8989 Sonarr, 9696 Prowlarr and 61208 Glances | Each of the nine published ports for all three clients. Representative negative checks for nonclients and UDP. |
+| 3 | Desktop, Mint, iPhone | `tag:prod-server` | TCP 80 and 443 for Caddy HTTP and HTTPS, and TCP 8096 for direct Jellyfin | Both address families for each client. codex-lab, Apple TV and osint-lab denied on all three ports. |
+| 4 | Desktop, Mint, iPhone | OptiPlex Tailnet IPv4 | TCP 3000 Homepage, 6767 Bazarr, 7878 Radarr, 8080 qBittorrent, 8082 Speedtest Tracker, 8083 Calibre Web Automated, 8084 Shelfmark, 8085 IT Tools, 8989 Sonarr, 9696 Prowlarr and 61208 Glances | Each of the eleven published ports for all three clients. Representative negative checks for nonclients and UDP. |
 | 5 | Desktop, Mint, iPhone | `tag:hypervisor` | TCP 8006 for Proxmox web and API on the node | Both families for each client. codex-lab, Apple TV and osint-lab denied. |
-| 6 | Desktop, Mint, iPhone and `tag:prod-server` | Pi Tailnet IPv4 `100.111.36.105` | TCP 80 for the primary Pi-hole UI and OptiPlex Homepage widget | All four sources allowed. codex-lab, P360, Apple TV and osint-lab denied. |
+| 6 | Desktop, Mint, iPhone | Pi Tailnet IPv4 `100.111.36.105` | TCP 80 and 443 for the primary Pi-hole UI | Both ports allowed for all three clients. The OptiPlex widget has its own TCP 80 grant. |
 | 7 | Desktop, Mint, iPhone, codex-lab, `tag:prod-server`, `tag:hypervisor` | Pi Tailnet IPv4 `100.111.36.105` | TCP and UDP 53 to the configured primary resolver | Both protocols independently asserted for every listed source. Apple TV and osint-lab denied on both. |
 | 8 | iPhone, codex-lab | Routed secondary resolver `192.168.1.53` | TCP and UDP 53 to the configured secondary resolver | Both protocols independently asserted. codex-lab denied secondary web and exporter access. |
-| 9 | iPhone | Routed OptiPlex `192.168.1.100` | TCP 443 for names resolving to LAN and TCP 8096 for direct Jellyfin | Both ports allowed. TCP 22 and 9100 denied. |
+| 9 | iPhone | Routed OptiPlex `192.168.1.100` | TCP 80 and 443 for Caddy on the LAN address, and TCP 8096 for direct Jellyfin | All three ports allowed. TCP 22 and 9100 denied. |
 | 10 | iPhone | Routed P360 `192.168.1.101` | TCP 8006 when the Proxmox name resolves to LAN | TCP 8006 allowed and TCP 22 denied. |
-| 11 | iPhone | Routed secondary Pi-hole `192.168.1.53` | TCP 80 for its Homepage link | TCP 80 allowed and TCP 9100 denied. |
+| 11 | iPhone | Routed secondary Pi-hole `192.168.1.53` | TCP 80 and 443 for the secondary Pi-hole UI | Both ports allowed. TCP 22 and 9100 denied. |
+| 12 | `tag:prod-server` | Pi Tailnet IPv4 `100.111.36.105` | TCP 80 for the OptiPlex Homepage widget | TCP 80 allowed and TCP 443 denied. |
+| 13 | iPhone | Routed router `192.168.1.1` | TCP 80 for the Homepage router bookmark | TCP 80 allowed. TCP 22 and 443 denied. |
 
 The IPv4-only publications and IPv4 subnet use IPv4 packet sources. Dual-stack direct grants use both observed source addresses and the infrastructure tags or both codex-lab destination addresses. codex-lab's IPv6 identity appears in the inbound SSH grant and denial assertions. Both configured resolver addresses are IPv4. The Pi reaches its own DNS locally and the infrastructure nodes use the physical LAN for the secondary resolver, subject to the OptiPlex route check. Apple TV and osint-lab have no grant in either direction. A host alias declaration alone confers no access. Tailscale can allow ICMP between IPs that already have permitted traffic. Treat these as port-specific application restrictions. [Grants syntax](https://tailscale.com/docs/reference/syntax/grants) · [Selectors](https://tailscale.com/docs/reference/targets-and-selectors) · [Policy syntax and tests](https://tailscale.com/docs/reference/syntax/policy-file)
 
@@ -25,17 +27,17 @@ The IPv4-only publications and IPv4 subnet use IPv4 packet sources. Dual-stack d
 | Application or link | Required client path |
 | --- | --- |
 | Homepage | `home.kai.coach` over Caddy HTTPS and the explicit OptiPlex Tailnet IPv4 port 3000. Validate allowed hosts and authentication on each path. |
-| Books, Paperless, Vaultwarden, Authelia, Uptime Kuma, Grafana, Vikunja | Homepage HTTPS links via Caddy. Shelfmark remains reachable at its private Caddy hostname. Calibre's direct 8083 and Shelfmark's direct 8084 lack a checked-in browser link or confirmed requirement. |
+| Books, Paperless, Vaultwarden, Authelia, Uptime Kuma, Grafana, Vikunja | Homepage HTTPS links via Caddy. Shelfmark remains reachable at its private Caddy hostname. Calibre's direct 8083 and Shelfmark's direct 8084 are retained for the initial rollout pending the direct-publication review. |
 | Immich, Seerr, Jellyfin | HTTPS via the established Caddy routes, including public access where already configured. Jellyfin also uses direct TCP 8096. |
 | IT Tools, Speedtest Tracker, Glances, Bazarr, Radarr, qBittorrent, Sonarr, Prowlarr | Direct IPv4 publications in grant 4. IT Tools has an existing reverse-proxy baseline issue. |
 | Proxmox and both Pi-hole UIs | `p360:8006` on the verified LAN or Tailnet address and the two explicit Pi-hole URLs. Proxmox browser shell access remains subject to Proxmox permissions. |
-| Homepage Quick Links | The router admin bookmark is covered by Desktop and Mint's LAN grant. Router administration from iPhone requires a separate owner decision. Tailscale and GitHub administration bookmarks use their public services and existing sign-in. |
+| Homepage Quick Links | The router admin bookmark is covered by Desktop and Mint's LAN grant. iPhone can reach the router bookmark at `http://192.168.1.1`. Verify whether it redirects to HTTPS before promotion. A required HTTPS target needs a separately reviewed grant and assertion. Tailscale and GitHub administration bookmarks use their public services and existing sign-in. |
 
 [Homepage services](../../configs/homepage/services.yaml) · [Homepage bookmarks](../../configs/homepage/bookmarks.yaml) · [NET-02 ingress and baseline exceptions](net-02-ingress-matrix.md)
 
 ## Denials and assertion boundaries
 
-- iPhone has TCP 22 denials to each infrastructure node on both direct address families, to the three infrastructure LAN addresses, and to both codex-lab addresses. Routed router HTTP, desktop SMB and exporter checks guard against accidental use of the administrative subnet grant.
+- iPhone has TCP 22 denials to each infrastructure node on both direct address families, to the three infrastructure LAN addresses, and to both codex-lab addresses. Routed router SSH and HTTPS, desktop SMB and exporter checks guard against accidental use of the administrative subnet grant.
 - codex-lab has inbound SSH only from Desktop and Mint. Its outbound Tailnet grants cover the two DNS endpoints. Management, application and routed LAN denial samples guard against standing production connectivity. The existing relay uses an independent path.
 - Apple TV and osint-lab have IPv4 and IPv6 production management and application denial samples and separate TCP/UDP DNS denial checks. Their ordinary LAN or public connectivity is outside this policy.
 - The two `sshTests` check that the retained Tailscale SSH rule confers no login on tagged infrastructure from Desktop and Mint. The pre-existing self-access assertion requires owner reconciliation. The network tests use concrete LAN destinations and evaluate the union of grants. They sample policy decisions. Router selection, actual bindings, authentication and the rest of the subnet require separate review and runtime checks. [Grant interactions](https://tailscale.com/docs/features/access-control/grants/grants-explained)
