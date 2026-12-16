@@ -1,6 +1,6 @@
 # NET-03 approved access matrix
 
-The owner approved this access model for repository engineering on December 15, 2026. The [candidate policy](../../configs/tailscale/net-03-policy.json) uses additive grants with default-deny for unmatched traffic. Rows follow the order of the policy's `grants` array. TCP is explicit for web, application and SSH access. [Discovery and open gates](net-03-findings.md) · [Owner runbook](../../runbooks/net-03-tailnet-policy.md)
+The owner deployed and accepted these 14 network grants on December 15, 2026. The private promotion copy retained the grants, SSH rule and assertions from the [reviewed repository candidate](../../configs/tailscale/net-03-policy.json). The owner appended the original identity-specific SSH assertion privately. Rows follow the order of the additive grants, with unmatched traffic denied by default. The last column describes policy assertions. The production record identifies which paths the owner exercised. [Production acceptance and runtime evidence](net-03-findings.md#production-implementation-and-acceptance) · [Owner runbook](../../runbooks/net-03-tailnet-policy.md)
 
 ## Granted paths
 
@@ -32,7 +32,7 @@ The IPv4-only publications and IPv4 subnet use IPv4 packet sources. Dual-stack d
 | Immich, Seerr, Jellyfin | HTTPS via the established Caddy routes, including public access where already configured. Jellyfin also uses direct TCP 8096. |
 | IT Tools, Speedtest Tracker, Glances, Bazarr, Radarr, qBittorrent, Sonarr, Prowlarr | Direct IPv4 publications in grant 4. IT Tools has an existing reverse-proxy baseline issue. |
 | Proxmox and both Pi-hole UIs | `p360:8006` on the verified LAN or Tailnet address and the two explicit Pi-hole URLs. Proxmox browser shell access remains subject to Proxmox permissions. |
-| Homepage Quick Links | The router admin bookmark is covered by Desktop and Mint's LAN grant. The owner confirmed that `http://192.168.1.1` redirects with HTTP 301 to `https://192.168.1.1/` and that the bookmark works on iPhone over cellular with Tailscale enabled. Validate the complete redirect after promotion. Tailscale and GitHub administration bookmarks use their public services and existing sign-in. |
+| Homepage Quick Links | The router admin bookmark is covered by Desktop and Mint's LAN grant. The owner confirmed that `http://192.168.1.1` redirects with HTTP 301 to `https://192.168.1.1/` and that the bookmark works on iPhone over cellular with Tailscale enabled. The owner verified the redirect again after deployment. Tailscale and GitHub administration bookmarks use their public services and existing sign-in. |
 
 [Homepage services](../../configs/homepage/services.yaml) · [Homepage bookmarks](../../configs/homepage/bookmarks.yaml) · [NET-02 ingress and baseline exceptions](net-02-ingress-matrix.md)
 
@@ -41,7 +41,7 @@ The IPv4-only publications and IPv4 subnet use IPv4 packet sources. Dual-stack d
 - iPhone has TCP 22 denials to each infrastructure node on both direct address families, to the three infrastructure LAN addresses, and to both codex-lab addresses. Routed router SSH, desktop SMB and exporter checks guard against accidental use of the administrative subnet grant.
 - codex-lab has inbound SSH only from Desktop and Mint. Its outbound Tailnet grants cover the two DNS endpoints. Management, application and routed LAN denial samples guard against standing production connectivity. The existing relay uses an independent path.
 - Apple TV and osint-lab have IPv4 and IPv6 production management and application denial samples and separate TCP/UDP DNS denial checks. Their ordinary LAN or public connectivity is outside this policy.
-- The two `sshTests` check that the retained Tailscale SSH rule confers no login on tagged infrastructure from Desktop and Mint. The pre-existing self-access assertion requires owner reconciliation. The network tests use concrete LAN destinations and evaluate the union of grants. They sample policy decisions. Router selection, actual bindings, authentication and the rest of the subnet require separate review and runtime checks. [Grant interactions](https://tailscale.com/docs/features/access-control/grants/grants-explained)
+- The two repository `sshTests` check that the retained Tailscale SSH rule confers no login on tagged infrastructure from Desktop and Mint. The deployed copy also includes the original private self-access assertion. The network tests use concrete LAN destinations and evaluate the union of grants. They sample policy decisions. Router selection, actual bindings, authentication and the rest of the subnet require separate review and runtime checks. [Grant interactions](https://tailscale.com/docs/features/access-control/grants/grants-explained)
 
 ## Selector maintenance
 
