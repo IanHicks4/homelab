@@ -64,8 +64,9 @@ On December 14, 2026, the owner formally accepted Phase 1 with the documented re
 - [ ] Review LAN, VPN, container and lab route overlaps and observe representative client lease renewals over time.
 - [ ] Required LAN, remote and public flows pass; unauthorized public/private/admin paths fail.
 - [ ] Router security changes validated without losing household connectivity; rollback tested.
-- [ ] NET-03 candidate reviewed and authoritatively validated, including network and SSH assertions and reconciliation of the original SSH assertion. [Access matrix](net-03-access-matrix.md) · [Owner runbook](../../runbooks/net-03-tailnet-policy.md)
-- [ ] Owner-approved NET-03 promotion and runtime acceptance verify required access and denials over the Tailnet, both approved subnet routes, DNS, monitoring, backups and independent local administration and rollback readiness.
+- [x] NET-03 deployed and formally accepted by the owner with residual risks on December 15, 2026. Tailscale accepted the reviewed policy with the original SSH assertion appended privately. The owner reported 54/54 automated checks passed, including remote Mint subnet connectivity, DNS and sampled Tailnet restrictions. [Production record](net-03-findings.md#production-implementation-and-acceptance) · [Access matrix](net-03-access-matrix.md) · [Owner runbook](../../runbooks/net-03-tailnet-policy.md)
+  - The owner accepted assertion-only coverage for iPhone SSH denials and offline Apple TV and osint-lab restrictions. The pre-deployment iPhone application baseline, controlled router failover and independent off-Tailnet public service checks were outside the completed checks. Independent local codex-lab authentication remains unavailable.
+  - Operational follow-ups continue with the next normal backup cycle, relay verification during the next approved exercise and remote Desktop subnet observation during normal use. [Accepted limitations and follow-ups](net-03-findings.md#accepted-residual-risks-and-operational-follow-ups)
 - [ ] Both DNS hosts run supported minimal systems, validate DNSSEC and resolve independently; intended records, lists and client filtering consistent.
 - [ ] Client resolution survives each single-resolver outage and both services recover on boot; monitor detects failed resolver.
 - [ ] DNS configuration changes are repeatable and independently recoverable.

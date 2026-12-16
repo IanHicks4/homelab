@@ -4,11 +4,11 @@ The owner accepted [Phase 1](acceptance-criteria.md#phase-1-owner-acceptance) on
 
 ## Existing architecture and known addresses
 
-The December 2 owner-supplied baseline describes a Verizon CR1000B providing the Fios edge, DHCP and Wi-Fi on a shared household LAN with an unmanaged switch. The OptiPlex runs production Compose workloads and Caddy. The P360 runs Proxmox and the secondary DNS LXC. The Raspberry Pi hosts primary Pi-hole and host-native Unbound. The secondary runs native Pi-hole and local Unbound. The Windows desktop provides SMB storage. The baseline observed matching local DNS answers and passing DNSSEC checks. Client failover remains unverified. Tailscale supplies private and administrative access paths. The December 15 owner discovery confirmed the advertised routes and current unrestricted access policy. [NET-03 findings](net-03-findings.md) The December 14 owner evidence below identifies selected client DNS settings. [Current-state baseline](current-state.md) · [DNS recovery evidence](backup-production-validation.md#dns-configuration-captures)
+The December 2 owner-supplied baseline describes a Verizon CR1000B providing the Fios edge, DHCP and Wi-Fi on a shared household LAN with an unmanaged switch. The OptiPlex runs production Compose workloads and Caddy. The P360 runs Proxmox and the secondary DNS LXC. The Raspberry Pi hosts primary Pi-hole and host-native Unbound. The secondary runs native Pi-hole and local Unbound. The Windows desktop provides SMB storage. The baseline observed matching local DNS answers and passing DNSSEC checks. Client failover remains unverified. Tailscale supplies private and administrative access paths. On December 15 the owner replaced the unrestricted Tailnet grant with the reviewed least-privilege policy and reconfirmed both approved subnet routes. [NET-03 production evidence](net-03-findings.md#production-implementation-and-acceptance) The December 14 owner evidence below identifies selected client DNS settings. [Current-state baseline](current-state.md) · [DNS recovery evidence](backup-production-validation.md#dns-configuration-captures)
 
 ## Phase 2.1 network discovery
 
-The owner supplied the following observations on December 14, 2026. The [IP inventory](../../inventory/ips.md#main-lan) records the confirmed gateway, static addresses, reservations, dynamic leases and P360 Tailnet address. The P360 management name and effective Tailnet routes still require confirmation. Keep raw device identifiers and configuration exports in owner-controlled records.
+The owner supplied the following observations on December 14, 2026. The [IP inventory](../../inventory/ips.md#main-lan) records the confirmed gateway, static addresses, reservations, dynamic leases and P360 Tailnet address. The later NET-03 evidence covers the deployed P360 widget endpoint and Mint's remote subnet route. The P360 management name still requires confirmation. Keep raw device identifiers and configuration exports in owner-controlled records.
 
 | Area | Owner-reported state |
 | --- | --- |
@@ -60,24 +60,24 @@ Use the [NET-02 ingress matrix](net-02-ingress-matrix.md) for configured routes,
 
 [DDNS](../../compose/ddns/compose.yaml) · [Immich](../../compose/immich/compose.yaml) · [Seerr](../../compose/arr/compose.yaml) · [Offsite production evidence](backup-production-validation.md#immich-and-vaultwarden-offsite-production-deployment) · [Target architecture](target-architecture.md)
 
-## Owner information needed before implementation
+## Implementation status and remaining owner information
 
-Request a dated, sanitized summary. Keep actual access grants, raw configurations and device identifiers private.
+Keep raw configurations, identity-specific policy material and runtime evidence in protected owner records.
 
-| Finding | Information needed |
+| Finding | Owner evidence and remaining work |
 | --- | --- |
 | NET-01 | Sustained lease observations beyond the checked hosts, remaining client resolver assignments, local-record ownership, DNS failover and modernization, and LAN/container/lab route overlap. |
 | NET-02 | Implementation and trusted-client acceptance complete. Independent post-deployment WAN testing deferred with explicit owner risk acceptance. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. Track remaining direct listeners and network access controls in NET-03 and NET-04 as applicable. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance) |
-| NET-03 | The owner provided the access requirements, Tailnet identities, policy, routes and DNS baseline. The repo-only candidate is ready for review. Exact SSH assertion reconciliation, local authentication, effective machine traffic paths and authoritative policy validation are promotion gates. [Access matrix](net-03-access-matrix.md) · [Findings](net-03-findings.md) |
+| NET-03 | Deployed and formally accepted with residual risks on December 15, 2026. All 54 owner-reported automated checks passed. Verify the next scheduled backup cycle, check the relay during the next approved exercise and observe remote Desktop access during normal use. [Access matrix](net-03-access-matrix.md) · [Accepted risks and follow-ups](net-03-findings.md#accepted-residual-risks-and-operational-follow-ups) |
 | NET-04 | Current Wi-Fi security and guest/IoT dependencies, ownership of the observed UDP mappings and purpose of loopback TCP 4567 and 4577, remote router administration, hairpin behavior and DNS-rebind exceptions with their dependent clients. Identify where the owner can export or recover router settings privately. |
 
 ## Proposed sequence and acceptance criteria
 
-NET-01 allocation implementation is complete. The remaining review and validation criteria below are pending. Preserve the [existing prerequisites for disruptive changes](acceptance-criteria.md#recovery-readiness-gate-before-disruptive-changes), operational follow-ups and accepted recovery deferrals.
+Phase 2 remains open. **NET-04 is the next work item.** Preserve the [existing prerequisites for disruptive changes](acceptance-criteria.md#recovery-readiness-gate-before-disruptive-changes), operational follow-ups and accepted recovery deferrals.
 
 1. **Reconcile allocations and DNS responsibilities (NET-01).** The owner implemented the retained allocations and verified both resolvers independently. Observe representative leases over time, reconcile DNS responsibilities and review route overlaps before declaring broader network readiness.
 2. **Review ingress and dependencies (NET-02).** Owner implemented the Caddy source gate, address retirement and monitoring changes. Trusted-client and monitoring acceptance passed. Independent WAN validation was deferred by the owner. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
-3. **Review Tailnet policy and recovery (NET-03).** Review the [candidate](../../configs/tailscale/net-03-policy.json) and pass the [owner promotion and rollback gates](../../runbooks/net-03-tailnet-policy.md). Production promotion and functional acceptance remain pending. Preserve local recovery, both approved subnet routes, required DNS, lab isolation and the owner-mediated transfer path.
+3. **Review Tailnet policy and recovery (NET-03).** The owner accepted the deployed policy, including the documented codex-lab local login limitation and untested router failover. Retain the [owner runbook](../../runbooks/net-03-tailnet-policy.md) for future approved changes.
 4. **Review the router and stage any approved changes (NET-04).** Inventory and approve each Wi-Fi, automatic mapping, legacy rule or rebind disposition. Retain a recoverable pre-change configuration privately. Test one separately approved change at a time, including household connectivity, intended public access, and DNS with either resolver unavailable. Stop and restore the prior setting if household connectivity, administrative recovery, workload access or required dependencies regress.
 
 Record the reviewed inventory, approved access matrix, evidence for positive and negative cases, and rollback outcome before proposing closure of NET-01 through NET-04. [Findings register](findings-register.md) · [Change control](../change-control.md)

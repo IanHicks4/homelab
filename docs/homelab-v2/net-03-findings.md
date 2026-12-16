@@ -1,44 +1,91 @@
-# NET-03 discovery findings and residual risks
+# NET-03 production acceptance and findings
 
-NET-03 is repo-only configuration and security-sensitive engineering. The owner supplied runtime observations from December 15, 2026 UTC. Git establishes configured targets and dependencies. Keep the live policy export, device records, resolved widget settings and runtime evidence in protected owner-controlled storage. [Access matrix](net-03-access-matrix.md) · [Owner runbook](../../runbooks/net-03-tailnet-policy.md)
+The owner deployed the least-privilege Tailnet policy and formally accepted NET-03 with residual risks on December 15, 2026. All production observations, validation results and private artifact checksums below come from the owner. Acceptance closes dedicated NET-03 testing. Scheduled operational follow-ups continue. [Access matrix](net-03-access-matrix.md) · [Owner runbook](../../runbooks/net-03-tailnet-policy.md)
+
+## Production implementation and acceptance
+
+[PR #91](https://github.com/IanHicks4/homelab/pull/91) established the reviewed policy. [PR #92](https://github.com/IanHicks4/homelab/pull/92) reconciled the Homepage Proxmox API and router HTTPS dependencies. The reviewed candidate was commit `04024f29805c3feebf9e1f3d8c913679643d7cbf`, merged at `1a978624c507b0a104d85f86c84c477505257ce4`.
+
+The owner retained the reviewed grants, SSH rule and assertions and appended the original identity-specific SSH assertion privately. The promotion copy parsed successfully. Tailscale accepted Save without errors, validating the policy and its assertions and replacing the unrestricted grant. The runtime checks below cover the paths the owner exercised.
+
+| Artifact | Contents and custody | SHA-256 |
+| --- | --- | --- |
+| [Reviewed repository candidate](../../configs/tailscale/net-03-policy.json) | 14 grants, 23 network test objects with 275 assertion destinations, one SSH rule and two SSH test objects | `03cb5921eda6500a4a127c98a29acb676b0c04bac1b5bcc9351b7a23689451bc` |
+| Owner's production promotion copy | 14 grants, 23 network test objects with 275 assertion destinations, one SSH rule and three SSH test objects. Held privately. | `493c438124237e02d52f6d2adfb72555153860ef5fdcfaabe7a5faf0eebe7bee` |
+| Verified pre-NET-03 rollback policy | `tailnet-policy.verified.hujson` in protected owner-controlled workstation storage | `a6f62672963881d668284b8b52f2db13f7359e9141c69d2ab72f153e50f140de` |
+
+The first rollback capture contained PowerShell commands. The owner superseded it, verified the corrected policy contents and recorded the checksum above. **Only the verified file is valid for rollback of the December 15 rollout.** Disregard the earlier file and checksum. Restoring the verified policy would temporarily restore unrestricted Tailnet access. Keep both private policies and raw evidence outside Git.
+
+### Owner-reported runtime results
+
+All **54 of 54 automated checks passed**. The owner also reported authentication, recovery, application and monitoring observations below.
+
+| Automated group | Passed |
+| --- | ---: |
+| Desktop administrative connectivity | 6/6 |
+| Mint administrative connectivity | 6/6 |
+| codex-lab restrictions | 7/7 |
+| Homepage machine-to-machine connectivity | 15/15 |
+| Post-deployment DNS queries | 12/12 |
+| Mint remote subnet connectivity | 8/8 |
+
+- **Authentication and recovery.** LAN SSH authentication passed on OptiPlex, P360 and Raspberry Pi, as did local Proxmox management authentication. The owner reached Tailscale administration independently from iPhone over cellular with Tailscale disconnected. After deployment, Desktop opened a fresh SSH session to codex-lab and Mint authenticated using Tailscale SSH. The owner confirmed Tailscale SSH is enabled on codex-lab. Existing keys, credentials and authentication settings sufficed.
+- **codex-lab restrictions.** Direct Tailnet TCP connections to OptiPlex SSH and HTTPS, P360 SSH and web management, Raspberry Pi SSH and OptiPlex IPv6 SSH were blocked. Primary Pi-hole TCP DNS remained accessible.
+- **Homepage and monitoring.** Homepage reached P360 TCP 8006, both Pi-hole interfaces, Glances, Sonarr, Radarr, Bazarr, Prowlarr, qBittorrent, Speedtest Tracker, IT Tools, Jellyfin, Immich and Seerr over TCP. OptiPlex-to-P360 SSH was blocked. Prometheus reported cAdvisor, OptiPlex node exporter and secondary Pi-hole node exporter up. Authenticated widget functionality remains outside the TCP evidence.
+- **DNS.** Both configured resolvers returned consistent private and public answers matching baseline with default transport and explicit TCP. Default transport leaves UDP-only connectivity unconfirmed. Desktop reached the secondary resolver over the physical LAN. Mint separately reached its TCP DNS port remotely.
+- **iPhone applications.** Over cellular with Tailscale enabled, the owner reached Homepage and linked applications, private HTTPS services, Proxmox web management and both Pi-hole consoles. The router bookmark followed its HTTP-to-HTTPS redirect. Both direct and proxied Jellyfin worked. The owner explicitly deferred the pre-deployment application baseline.
+- **Remote subnet.** Mint was physically remote. Its route for `192.168.1.0/24` used `tailscale0`. Representative lookups selected table 52 with Mint's Tailnet source address. The eight successes covered OptiPlex, P360 and Raspberry Pi LAN SSH, Proxmox web management, secondary Pi-hole web administration and TCP DNS, router HTTPS and desktop SMB. The owner reconfirmed both P360 and Raspberry Pi route approvals.
+
+### Accepted residual risks and operational follow-ups
+
+| Area | Owner-accepted limitation and disposition |
+| --- | --- |
+| Restricted clients | Authoritative assertions covered iPhone direct and routed SSH denials. The owner did not exercise those SSH denials at runtime. Apple TV and osint-lab were offline, so their restrictions have assertion coverage only. |
+| Routing resilience | Controlled subnet-router failover remains untested. Observe Desktop remote subnet access during normal use. Mint supplied the remote routing evidence. |
+| Backups and relay | A fresh backup baseline and post-deployment scheduled backup results remain unverified. Verify the next normal backup cycle. Check the independent backup-lab relay during the next separately approved exercise. [Lab procedure](../codex-workflow.md#isolated-backup-lab-execution) |
+| codex-lab recovery | The Proxmox console is accessible, but independent local guest authentication is unavailable. The owner retains authenticated hypervisor access and control-plane rollback. Carry the guest login limitation forward in recovery planning. |
+| Exposure | Tailnet restrictions leave physical LAN connectivity outside their scope. Direct application ports can bypass reverse-proxy and authentication controls. A shared HTTPS grant covers multiple virtual hosts. NET-03 did not include independent off-Tailnet public service acceptance. |
+| Application exceptions | The existing Proxmox widget and IT Tools reverse-proxy issues remain baseline exceptions. The owner observed no new TCP connectivity regression. [NET-02 record](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance) |
 
 ## Owner-reported baseline
 
-- The existing policy grants every source access to every destination and port. It has the default Tailscale SSH self-access rule in check mode and an associated assertion. There were no active tag owners, posture checks or general network assertions.
-- The OptiPlex peer inventory supplied the candidate's paired Tailnet addresses. OptiPlex, P360 and Pi respectively use `tag:prod-server`, `tag:hypervisor` and `tag:infra-dns`. Desktop and iPhone names are normalized. Reconfirm each address, device owner and tag before promotion, including the two registered devices outside the grants.
+These observations describe the state before the December 15 policy change.
+
+- The previous policy granted every source access to every destination and port. It had the default Tailscale SSH self-access rule in check mode and an associated assertion. There were no active tag owners, posture checks or general network assertions.
+- The OptiPlex peer inventory supplied the candidate's paired Tailnet addresses. OptiPlex, P360 and Pi respectively use `tag:prod-server`, `tag:hypervisor` and `tag:infra-dns`. Desktop and iPhone names are normalized. Reconfirm each address, device owner and tag before future changes, including the two registered devices outside the grants.
 - P360 and Raspberry Pi both advertise the approved IPv4 route `192.168.1.0/24` and use subnet SNAT. Both have IPv4 and IPv6 forwarding enabled, decline other advertised routes and lack exit-node authorization. P360 was observed as primary from the OptiPlex. The candidate grants access to specific destinations through existing routes. It adds no route approvals, router pinning or exit-node access. [Tailscale route injection](https://tailscale.com/docs/reference/route-injection)
 - The OptiPlex reported MagicDNS, split DNS for `ts.net`, acceptance of Tailnet DNS and global resolvers `100.111.36.105` and `192.168.1.53`. Test each resolver independently on TCP and UDP. The order in the DNS configuration does not establish actual client selection or failover. [Tailscale DNS](https://tailscale.com/docs/reference/dns-in-tailscale)
-- The Desktop's Ethernet path from `192.168.1.154` reached OptiPlex SSH at `192.168.1.100`, P360 SSH and 8006 at `192.168.1.101`, and Pi SSH at `192.168.1.56`. Successful LAN authentication and an accessible local or console recovery path are still required.
+- The Desktop's Ethernet path from `192.168.1.154` reached OptiPlex SSH at `192.168.1.100`, P360 SSH and 8006 at `192.168.1.101`, and Pi SSH at `192.168.1.56`. The owner subsequently confirmed LAN authentication as recorded above.
 - The owner reported OptiPlex all-interface TCP 22, 80, 443, 8096 and 9100, the Tailnet IPv4 direct publications reviewed in the matrix, and loopback TCP 12345, 8081, 9090, 3002 and 3100. The candidate adds no permissions for discovery UDP, transport listeners, loopback applications or direct exporter access.
 - UFW is active with broad LAN and tailscale0 allowances. Observed Tailscale input acceptance precedes UFW input, and matching Docker publications are accepted before UFW forwarding. No custom DOCKER-USER filtering was observed. IPv6 forwarding defaults to ACCEPT. These controls do not establish a least-privilege Tailnet boundary. A physical LAN path can still reach services that the candidate denies through Tailscale.
 
 ## Owner-reported dependency checks
 
-On December 15, 2026 at 17:57 UTC, the owner confirmed the following under the existing unrestricted production policy. PR #91 merged the repository candidate. Production still uses its original policy.
+The owner collected these observations on December 15, 2026 at 17:57 UTC under the previous unrestricted policy. They informed PR #92.
 
 - The deployed Homepage Proxmox endpoint is `https://100.91.173.7:8006`. OptiPlex routes the destination through `tailscale0`, and Homepage established TCP connectivity. Authenticated widget behavior remains a separate check.
 - Router HTTP at `192.168.1.1` returned HTTP 301 to `https://192.168.1.1/`. The owner confirmed the bookmark worked on iPhone over cellular with Tailscale enabled.
 - OptiPlex used its physical LAN interface for the secondary Pi-hole and desktop SMB destinations. Both expected SMB mounts were present, and all three Prometheus targets reported up.
 - OptiPlex's own Tailnet address used a local host route. Existing Homepage widget connectivity checks passed.
 
-## Machine dependencies and escalation gates
+## Machine dependencies
 
-| Flow | Candidate treatment and evidence to confirm |
+| Flow | Deployed access and evidence limits |
 | --- | --- |
-| OptiPlex Homepage to primary Pi-hole | Grant 12 follows the configured Tailnet IPv4 TCP 80 target. Verify widget output and the source used by the Homepage container. Grant 7 covers configured primary DNS for OptiPlex and P360 where the Tailnet IP is used. Pi-hole recursion uses each instance's local Unbound. |
-| Homepage and Prometheus to secondary Pi-hole | Configured targets are `192.168.1.53:80` and `192.168.1.53:9100`. The secondary DNS endpoint also serves infrastructure on the physical LAN. The owner observed that this destination uses OptiPlex's physical LAN. Reconfirm the route at promotion and verify the widget, scrape and DNS behavior from their actual source contexts. [Overlapping LAN routes](https://tailscale.com/docs/reference/troubleshooting/network-configuration/lan-traffic-overlapping-subnets) |
-| Homepage to Proxmox widget API | The browser link uses `https://p360:8006`. The deployed widget value comes from `HOMEPAGE_VAR_PROXMOX_URL`. Grant 14 follows the owner-confirmed widget path to `p360-v4` on TCP 8006. Verify connectivity from Homepage after promotion and compare its authenticated API response and displayed widget behavior with the pre-change baseline. |
-| OptiPlex self-addressed widgets and monitors | Homepage targets its own host's Tailnet IPv4 address for Glances, Sonarr, Radarr, qBittorrent, Speedtest Tracker, IT Tools, Bazarr and Prowlarr. The owner confirmed the local host route and passing widget connectivity checks. Recheck these widgets and monitors after promotion. The policy has no OptiPlex-to-self grant. |
+| OptiPlex Homepage to primary Pi-hole | Grant 12 follows the configured Tailnet IPv4 TCP 80 target. The owner confirmed TCP connectivity from Homepage. Grant 7 covers configured primary DNS for OptiPlex and P360 where the Tailnet IP is used. Pi-hole recursion uses each instance's local Unbound. |
+| Homepage and Prometheus to secondary Pi-hole | Configured targets are `192.168.1.53:80` and `192.168.1.53:9100`. The secondary DNS endpoint also serves infrastructure on the physical LAN. The owner observed that this destination uses OptiPlex's physical LAN. After deployment, Homepage retained TCP connectivity and the scrape target stayed up. [Overlapping LAN routes](https://tailscale.com/docs/reference/troubleshooting/network-configuration/lan-traffic-overlapping-subnets) |
+| Homepage to Proxmox widget API | The browser link uses `https://p360:8006`. The deployed widget value comes from `HOMEPAGE_VAR_PROXMOX_URL`. Grant 14 follows the owner-confirmed widget path to `p360-v4` on TCP 8006. Homepage retained TCP connectivity. The existing widget issue remains a baseline exception. |
+| OptiPlex self-addressed widgets and monitors | Homepage targets its own host's Tailnet IPv4 address for Glances, Sonarr, Radarr, qBittorrent, Speedtest Tracker, IT Tools, Bazarr and Prowlarr. The owner confirmed the local host route and passing widget connectivity checks. The policy has no OptiPlex-to-self grant. |
 | Private upstreams, public-name monitors and local telemetry | The Caddy upstreams, Authelia, migrated Kuma and Homepage backend checks, node exporter via host gateway, cAdvisor, Prometheus, Grafana, Loki and Alloy use existing container, host or loopback paths. Jellyfin, Immich and Seerr widgets use HTTPS names that may resolve to different addresses inside the container. Check effective DNS and path for those names. Escalate any flow that actually needs additional Tailnet access. |
-| Local SMB backup, Proxmox protection, monitoring and external traffic | Preserve OptiPlex/P360 access to desktop SMB on `192.168.1.154:445`, scheduled guest and DNS backups, local telemetry and outbound offsite, notification and DDNS paths. They have no new Tailnet grants. Recheck the observed OptiPlex LAN route and SMB mount health. Verify normal scheduled backup and monitoring outcomes after promotion. |
+| Local SMB backup, Proxmox protection, monitoring and external traffic | Preserve OptiPlex/P360 access to desktop SMB on `192.168.1.154:445`, scheduled guest and DNS backups, local telemetry and outbound offsite, notification and DDNS paths. They have no new Tailnet grants. The two mounts observed before deployment establish mount presence only. Verify the next scheduled backup cycle. |
 | codex-lab relay and owner artifact transfer | The owner confirms the restricted relay to backup-validation-01 and backup-target-01 is independent of Tailscale. Its underlying transport has not been inspected in this task. Preserve that relay and the owner-mediated transfer path. Further relay validation needs the existing separate approval. [Isolated lab procedure](../codex-workflow.md#isolated-backup-lab-execution) · [Artifact transfer](../codex-workflow.md#owner-mediated-workstation-artifact-transfer) |
 
 [Homepage config](../../configs/homepage/services.yaml) · [Homepage Compose](../../compose/homepage-stack/compose.yaml) · [Prometheus targets](../../compose/monitoring/prometheus.yml) · [Caddyfile](../../compose/caddy/Caddyfile) · [Backup production evidence](backup-production-validation.md) · [Historical access audit](../../homelab-audits/tailscale-access-requirements/tailscale-access-requirements.md)
 
 ## SSH and remaining exposure
 
-- The candidate retains the documented default Tailscale SSH check rule for a member's own devices, with root and non-root eligibility. Tailscale SSH also requires a network grant to TCP 22 and a destination that has enabled Tailscale SSH. Tagged hosts fall outside the self rule. Desktop and Mint's network grants support conventional OpenSSH, subject to host authentication. If Tailscale SSH intercepts port 22 on a tagged host, the retained SSH rule will deny login there. Verify mode and successful login for each approved path. Verify codex-lab ownership if it uses Tailscale SSH, since the self rule requires shared ownership with the client. [Tailscale SSH](https://tailscale.com/docs/features/tailscale-ssh) · [Grant and SSH interaction](https://tailscale.com/docs/features/access-control/grants/grants-explained#tailscale-ssh-rules)
-- The exact live SSH assertion and any private identity literals were outside the supplied evidence. Owner review must compare the preserved live `ssh` and `sshTests` with the candidate, retain the original assertion alongside the candidate tests when compatible, and escalate any mismatch or conflict before promotion. An identity-dependent assertion belongs only in the protected, reviewed promotion copy and needs its own recorded checksum. The candidate's SSH tests cover denial on tagged infrastructure, while network assertions cover TCP 22 reachability.
+- The candidate retains the documented default Tailscale SSH check rule for a member's own devices, with root and non-root eligibility. Tailscale SSH also requires a network grant to TCP 22 and a destination that has enabled Tailscale SSH. Tagged hosts fall outside the self rule. Desktop and Mint's network grants support conventional OpenSSH, subject to host authentication. If Tailscale SSH intercepts port 22 on a tagged host, the retained SSH rule will deny login there. Mint authenticated to codex-lab using Tailscale SSH under the deployed policy. [Tailscale SSH](https://tailscale.com/docs/features/tailscale-ssh) · [Grant and SSH interaction](https://tailscale.com/docs/features/access-control/grants/grants-explained#tailscale-ssh-rules)
+- The repository SSH tests cover denial on tagged infrastructure. Network assertions cover TCP 22 reachability. The owner retained the original identity-specific self-access assertion in the private promotion copy.
 - Desktop and Mint retain intentionally broad access to the routed IPv4 LAN. Caddy HTTPS shares public and private virtual hosts, and Tailnet port grants cannot distinguish hostnames. Direct web publications can bypass Caddy or Authelia. Validate application authentication, the internal CA on clients, private names that resolve to LAN and the actual Caddy peer address on direct and SNAT paths. Docker or IPv6 proxying can present a different peer than expected.
-- The initial rollout retains Caddy HTTP and HTTPS, both Pi-hole management ports, and direct books ports 8083/8084 for the three approved human clients. Review possible removal of the direct books ports during the later direct-publication review. The iPhone router bookmark grant covers TCP 80 and 443 to `192.168.1.1` for the observed same-address redirect. Recheck the complete bookmark flow over cellular after promotion.
-- Treat the Proxmox widget and IT Tools reverse-proxy issues as known NET-02 baseline exceptions. Preserve the direct IT Tools path and Proxmox browser authentication. Outstanding checks include post-promotion machine reachability and functional validation, client DNS selection and route overlap, IPv6 listener behavior and authoritative Tailscale policy evaluation. [NET-02 production record](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
+- The initial rollout retains Caddy HTTP and HTTPS, both Pi-hole management ports, and direct books ports 8083/8084 for the three approved human clients. Review possible removal of the direct books ports during the later direct-publication review. The iPhone router bookmark grant covers TCP 80 and 443 to `192.168.1.1` for the observed same-address redirect. The owner confirmed this flow over cellular after promotion.
+- Broader client DNS selection, route overlap and IPv6 listener behavior remain outside the sampled production checks.
