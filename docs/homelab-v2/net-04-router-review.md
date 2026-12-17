@@ -1,10 +1,10 @@
 # NET-04 router security review and wireless implementation
 
-**Partially implemented.** The owner validated the wireless changes on the Verizon CR1000B during December 15–17, 2026. Formal NET-04 acceptance and Phase 2 remain open. The only NET-04 residual risks explicitly accepted are the two deferred device compatibility checks below.
+**Accepted December 17, 2026.** The owner formally accepted NET-04 with the residual risks below after validating the CR1000B wireless changes and completing the router review. Phase 2 remains open.
 
 All observations and results come from the owner's router assessment, activation notice, desktop checks, household observations and Tailscale diagnostics. This reconciliation used no independent runtime checks or private exports. [Network plan](phase-2-network-planning.md) · [Acceptance criteria](acceptance-criteria.md#network-and-dns)
 
-## Router security inventory
+## Router security inventory before the final review
 
 | Area | Owner-reported baseline |
 | --- | --- |
@@ -15,7 +15,7 @@ All observations and results come from the owner's router assessment, activation
 | Automatic mappings | UPnP and automatic cleanup enabled. The owner retained these settings. Persistence of individual dynamic mappings remains unverified. |
 | DNS | Rebind protection enabled. Exception inventory and client dependencies need verification. |
 
-The owner reported no changes to DNS, DHCP, firewall policy, port forwarding, automatic mapping settings or Tailscale policy. Router settings alone do not establish external reachability.
+During the initial wireless change, the owner reported no changes to DNS, DHCP, firewall policy, port forwarding, automatic mapping settings or Tailscale policy. Router settings alone do not establish external reachability.
 
 ## Wireless changes and decisions
 
@@ -48,12 +48,35 @@ These connections do not establish authenticated access, full application behavi
 
 The owner observed changing automatic UDP mappings targeting port 41641 on LAN devices. Remote Mint supported UDP and showed destination-dependent NAT mapping. OptiPlex reported NAT-PMP availability and consistent mapping. Remote connections to four homelab Tailscale nodes succeeded via DERP. None established a direct path during the sample.
 
-Tailscale use is plausible. These observations establish neither individual mapping ownership nor a requirement for UPnP. They do not isolate the reason for relay use. Retain the automatic port-mapping settings pending review. Remote connectivity gives no evidence of Mint compatibility with the household wireless changes.
+During the final review the owner observed four UPnP IGD UDP mappings targeting port 41641 for OptiPlex, Desktop, codex-lab and iPhone. The observations strongly support an association with Tailscale. Individual application ownership remains unconfirmed.
 
-## Open NET-04 decisions
+| Owner action | Observed result |
+| --- | --- |
+| Disable UPnP in the approved test | All four automatic rules disappeared. Manual Caddy forwards stayed enabled and Minecraft stayed disabled. OptiPlex netcheck initially detected UPnP, then reported no automatic mapping protocol. UDP remained available and `MappingVariesByDestIP` stayed false. |
+| Reconnect iPhone over cellular | The iPhone maintained a direct Tailscale connection to OptiPlex and Homepage loaded. |
+| Re-enable UPnP to exercise rollback | An iPhone mapping reappeared. After a brief delay OptiPlex detected UPnP again. |
+| Apply the permanent owner-approved setting | The owner disabled UPnP again and confirmed the automatic mappings disappeared. |
 
-- Identify automatic UDP mapping owners and dependencies. Review the purpose and external accessibility of TCP 4567 and 4577, DNS rebind exceptions and dependent clients, and remaining hairpin behavior. Record owner decisions for each unresolved setting. Firmware currency remains unknown.
-- Record rollback test evidence against the [router acceptance criterion](acceptance-criteria.md#network-and-dns) and obtain the owner's formal decision. Temporary IoT retention and the two accepted compatibility deferrals do not close these items.
+## DNS rebind protection
+
+Initially the router allowed a rebind exception for `192.168.0.0/16`. Both Pi-holes returned `192.168.1.100` for Books and Shelfmark. Other private service records resolved to `100.77.136.106`. When the owner removed the exception, router DNS stopped returning address records for Books and Shelfmark. Homepage and public DNS still resolved.
+
+The owner confirmed exclusive use through trusted Tailnet devices and the Send-to-Kindle workflow. On both Pi-holes the owner set the local records for `books.kai.coach` and `shelf.kai.coach` to `100.77.136.106`. These changes restored working resolution. The router, primary Pi-hole and secondary Pi-hole each passed 2/2 queries. Both applications worked in the owner's browser. Rebind protection is enabled with zero exceptions.
+
+## Provider rules and hairpin NAT
+
+The owner retained the TCP 4567 and 4577 rules targeting router loopback at `127.0.0.1`. The CR1000B guide depicts both rules, and an older Verizon manual labels equivalent rules Verizon Fios Service. Provider management and remote support are likely purposes. The exact functions, permitted sources and external accessibility remain unverified. [Verizon CR1000B user guide](https://www.verizon.com/content/dam/verizon/support/consumer/documents/internet/verizon-cr1000b-router-guide.pdf)
+
+From the wired Desktop, requests bound to its LAN address reached the router WAN address through the public hostnames. Jellyfin returned HTTP 302, Immich 200 and Seerr 307, matching the earlier responses. During the Jellyfin browser test a capture inside Caddy's network namespace saw connections from the router WAN address, strong evidence of WAN-address source NAT on that sampled hairpin path. The origin of a Docker bridge-gateway source seen in the capture remains unknown. The owner retained the hairpin behavior and public/private DNS design. Independent external WAN validation retains its existing NET-02 deferral.
+
+## Owner acceptance and residual risks
+
+On December 17, 2026 the owner accepted the following risks.
+
+- Observe Mint and Nintendo Switch wireless compatibility during normal use. Gaming applications and Tailscale connections from other remote NAT environments may behave differently with UPnP disabled.
+- The retained Verizon rules have unresolved functions, source restrictions and external reachability. The owner confirmed firmware `3.6.0.5_BD`. The latest applicable provider version remains unknown and the review used the installed version throughout.
+- The temporary IoT network provides compatibility. Its segmentation properties remain unverified.
+- The UPnP exercise demonstrated rollback of a representative setting. Full router configuration restoration remains untested.
 
 ### Separate work
 
@@ -62,7 +85,7 @@ Tailscale use is plausible. These observations establish neither individual mapp
 
 ## Configuration recovery and rollback
 
-The owner exported the pre-change configuration and retained it in secure, recoverable private storage. The owner also confirmed completion of the final post-change configuration export. Configuration restoration and rollback testing remain unverified. Keep exports, network names, credentials and private screenshots outside Git.
+The owner exported the pre-change configuration and retained it in secure, recoverable private storage. After the final changes the owner saved a new configuration export privately. For an automatic-mapping regression, the tested recovery path is to re-enable UPnP under owner approval, allow time for discovery and check mapping creation and the affected client path. Full restoration from an export remains untested. Keep exports, network names, credentials and private screenshots outside Git.
 
 For owner use only under separate [change approval](../change-control.md). If household connectivity, administrative recovery or required service access regresses, stop further changes.
 

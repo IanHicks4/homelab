@@ -194,6 +194,7 @@ Ports and routes:
 - Shelfmark: `100.77.136.106:8084:8084`.
 - `books.kai.coach` uses Caddy internal TLS and proxies to `calibre-web-automated:8083`.
 - `shelf.kai.coach` uses Caddy internal TLS and proxies to `shelfmark:8084`.
+- Both Pi-holes resolve `books.kai.coach` and `shelf.kai.coach` to the OptiPlex Tailnet address `100.77.136.106`. [NET-04 DNS validation](homelab-v2/net-04-router-review.md#dns-rebind-protection)
 
 Access classification:
 

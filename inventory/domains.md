@@ -26,4 +26,5 @@
 - Domain management includes Porkbun DDNS.
 - Caddy is the reverse proxy in front of the public services.
 - Books routes are documented as internal/private; route presence is not evidence of public exposure.
+- Both Pi-holes resolve `books.kai.coach` and `shelf.kai.coach` to the OptiPlex Tailnet address `100.77.136.106`. [NET-04 DNS validation](../docs/homelab-v2/net-04-router-review.md#dns-rebind-protection)
 - The Paperless route is documented as internal/private; route presence is not evidence of public exposure.

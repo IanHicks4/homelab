@@ -157,7 +157,7 @@ The checked-in Prometheus scrapes target node exporter, cAdvisor and Pi-hole LXC
 
 ## Residual risks and closure
 
-- The owner accepted the deferral of independent WAN denial and forwarding-header tests. Preserve the isolated security results and the earlier production IPv4 peer observations as distinct evidence. Effective production IPv6, hairpin and other unsampled source paths remain unverified.
+- The owner accepted the deferral of independent WAN denial and forwarding-header tests. Preserve the isolated security results and the earlier production IPv4 peer observations as distinct evidence. NET-04 subsequently verified wired Desktop hairpin responses for three public media names and observed the router WAN address as a source during the Jellyfin capture. Effective production IPv6 and other unsampled paths remain unverified. [NET-04 observations](net-04-router-review.md#provider-rules-and-hairpin-nat)
 - Independent authoritative verification of the retired DNS name and the first scheduled Paperless backup after the allowed-host change remain open.
 - Direct host-port exposure, Caddy or Authelia bypass via direct binds, and remaining network access controls belong to subsequent Phase 2 work. Tailnet policy and consumer access are tracked under NET-03. Router forwarding, Wi-Fi and mapping review belong to NET-04. Indirect monitoring dependencies remain unverified.
 - Production implementation and owner-reported trusted-client and monitoring acceptance are complete. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. [Findings](findings-register.md) · [Change control](../change-control.md)
