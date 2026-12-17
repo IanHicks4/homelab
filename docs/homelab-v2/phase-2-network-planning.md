@@ -14,7 +14,7 @@ The owner supplied the following observations on December 14, 2026. The [IP inve
 | --- | --- |
 | DHCP | The owner moved the pool from `192.168.1.2–192.168.1.254` to `192.168.1.150–192.168.1.254` and retained the 24-hour lease. |
 | Router security | IPv4 Normal Security and WAN firewall enabled. DMZ disabled. IPv6 disabled with no pinholes configured. |
-| Automatic mappings | UPnP and automatic cleanup enabled. Five observed automatic UDP mappings to destination port 41641 are likely Tailscale. Ownership remains unverified. |
+| Automatic mappings | UPnP and automatic cleanup enabled. Five automatic UDP mappings targeted port 41641. Later [NET-04 observations](net-04-router-review.md#automatic-mappings-and-remote-connectivity) are consistent with possible Tailscale use. Ownership remains unverified. |
 | Forwarding | TCP 80 and 443 to Caddy on the OptiPlex. The `Minecraft-Server` TCP 25565 rule for `192.168.1.251` remains listed and disabled after applying the change. External reachability remains untested. The purpose of router loopback TCP rules 4567 and 4577 remains unconfirmed. |
 | DNS and legacy interface | Router upstream DNS uses both Pi-holes. Desktop Ethernet is manually configured for Pi-hole DNS. Desktop Wi-Fi has manually configured Google DNS and was disconnected. OptiPlex uses the primary Pi-hole and Cloudflare DNS. The Raspberry Pi retains legacy `tun0`. The role of `tun0` and failover behavior remain unverified. |
 
@@ -69,11 +69,11 @@ Keep raw configurations, identity-specific policy material and runtime evidence 
 | NET-01 | Sustained lease observations beyond the checked hosts, remaining client resolver assignments, local-record ownership, DNS failover and modernization, and LAN/container/lab route overlap. |
 | NET-02 | Implementation and trusted-client acceptance complete. Independent post-deployment WAN testing deferred with explicit owner risk acceptance. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. Track remaining direct listeners and network access controls in NET-03 and NET-04 as applicable. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance) |
 | NET-03 | Deployed and formally accepted with residual risks on December 15, 2026. All 54 owner-reported automated checks passed. Verify the next scheduled backup cycle, check the relay during the next approved exercise and observe remote Desktop access during normal use. [Access matrix](net-03-access-matrix.md) · [Accepted risks and follow-ups](net-03-findings.md#accepted-residual-risks-and-operational-follow-ups) |
-| NET-04 | Current Wi-Fi security and guest/IoT dependencies, ownership of the observed UDP mappings and purpose of loopback TCP 4567 and 4577, remote router administration, hairpin behavior and DNS-rebind exceptions with their dependent clients. Identify where the owner can export or recover router settings privately. |
+| NET-04 | Wireless changes validated December 15–17. The owner retained a private pre-change export. IoT credentials, final export, mapping and legacy rule review, rebind dependencies, hairpin behavior, rollback testing and acceptance remain open. [Router review](net-04-router-review.md) |
 
 ## Proposed sequence and acceptance criteria
 
-Phase 2 remains open. **NET-04 is the next work item.** Preserve the [existing prerequisites for disruptive changes](acceptance-criteria.md#recovery-readiness-gate-before-disruptive-changes), operational follow-ups and accepted recovery deferrals.
+Phase 2 remains open. **NET-04 is partially implemented and awaits owner acceptance.** Preserve the [existing prerequisites for disruptive changes](acceptance-criteria.md#recovery-readiness-gate-before-disruptive-changes), operational follow-ups and accepted recovery deferrals.
 
 1. **Reconcile allocations and DNS responsibilities (NET-01).** The owner implemented the retained allocations and verified both resolvers independently. Observe representative leases over time, reconcile DNS responsibilities and review route overlaps before declaring broader network readiness.
 2. **Review ingress and dependencies (NET-02).** Owner implemented the Caddy source gate, address retirement and monitoring changes. Trusted-client and monitoring acceptance passed. Independent WAN validation was deferred by the owner. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
