@@ -161,3 +161,15 @@ The checked-in Prometheus scrapes target node exporter, cAdvisor and Pi-hole LXC
 - Independent authoritative verification of the retired DNS name and the first scheduled Paperless backup after the allowed-host change remain open.
 - Direct host-port exposure, Caddy or Authelia bypass via direct binds, and remaining network access controls belong to subsequent Phase 2 work. Tailnet policy and consumer access are tracked under NET-03. Router forwarding, Wi-Fi and mapping review belong to NET-04. Indirect monitoring dependencies remain unverified.
 - Production implementation and owner-reported trusted-client and monitoring acceptance are complete. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. [Findings](findings-register.md) · [Change control](../change-control.md)
+
+## OptiPlex Tailscale SNAT incident
+
+On December 17, 2026 the owner observed private HTTPS failures from the Windows desktop. Homepage returned HTTP 403 with `Private ingress denied` over Tailscale and the expected HTTP 302 Authelia redirect over LAN. Public Jellyfin, Immich and Seerr continued working.
+
+**Owner-reported cause.** On Tailscale 1.106.6, simultaneous captures at `tailscale0` and inside Caddy's network namespace matched the TCP source port and sequence number of the same connection. At ingress the desktop source was `100.117.228.49` and the destination was `100.77.136.106:443`. Inside the namespace the source was the Docker gateway `172.19.0.1` and the destination was `172.19.0.3:443`. Docker DNAT forwarded HTTPS to the container. The Tailscale `ts-forward` chain marked traffic entering on `tailscale0` with `0x40000/0xff0000`, and `ts-postrouting` masqueraded packets matching that mark. LAN traffic retained its source. The checked-in Caddy policy tests the immediate peer with `remote_ip`. Rejecting the gateway was the intended result. [Caddyfile](../../compose/caddy/Caddyfile)
+
+**Owner remediation and verification.** On the OptiPlex alone the owner ran `sudo tailscale set --snat-subnet-routes=false`. Effective preferences showed `AdvertiseRoutes: null`, `NoSNAT: true` and `NetfilterMode: 2`. Inspection with `sudo iptables -t nat -S ts-postrouting` showed an empty chain. The host preference resolved the regression with the existing Caddy allowlist and Tailnet policy.
+
+All six owner-reported checks passed: (1) Homepage and Authelia, (2) Vaultwarden and Grafana, (3) Jellyfin, Immich and Seerr, (4) OptiPlex SSH over Tailscale, (5) OptiPlex LAN SSH and (6) Proxmox and Pi-hole access.
+
+Post-change packet capture, comprehensive negative-access testing, independent off-Tailnet WAN denial testing and persistence across reboot or Tailscale upgrade remain unverified. Rollback is documented and unexercised. [Owner troubleshooting and rollback](../../runbooks/net-02-caddy-ingress.md#troubleshooting-a-tailnet-only-private-ingress-denial)

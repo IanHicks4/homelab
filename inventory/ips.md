@@ -27,6 +27,8 @@ The owner implemented DHCP pool `192.168.1.150–192.168.1.254` with a 24-hour l
 - `mint-admin` → `100.116.182.99`
 - `iphone-ian` → `100.120.6.27`
 
+The OptiPlex advertises no subnet routes. Its owner-confirmed preference is `--snat-subnet-routes=false` so Docker-forwarded Caddy traffic can retain its Tailnet source. P360 and Raspberry Pi advertise the LAN subnet and require subnet SNAT enabled. [Incident record](../docs/homelab-v2/net-02-ingress-matrix.md#optiplex-tailscale-snat-incident)
+
 ## Notes
 - Server hostname resolves as `server`.
 - Server exposes both LAN and Tailscale connectivity.
