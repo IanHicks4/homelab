@@ -12,7 +12,7 @@ All observations and results come from the owner's router assessment, activation
 | Firewall | IPv4 firewall enabled at Normal Security. DMZ and router IPv6 disabled. |
 | WAN controls | Remote administration disabled for IPv4 and IPv6. ICMP echo enabled. UDP traceroute disabled. |
 | Forwarding | TCP 80 and 443 retained to the OptiPlex. Minecraft TCP 25565 remains disabled. Router loopback rules for TCP 4567 and 4577 remain present. |
-| Automatic mappings | UPnP and automatic cleanup enabled. Existing automatic mappings preserved. |
+| Automatic mappings | UPnP and automatic cleanup enabled. The owner retained these settings. Persistence of individual dynamic mappings remains unverified. |
 | DNS | Rebind protection enabled. Exception inventory and client dependencies need verification. |
 
 The owner reported no changes to DNS, DHCP, firewall policy, port forwarding, automatic mapping settings or Tailscale policy. Router settings alone do not establish external reachability.
@@ -24,7 +24,7 @@ The owner reported no changes to DNS, DHCP, firewall policy, port forwarding, au
 | WPS | Enabled | Disabled to remove the WPS enrollment path. The owner confirmed it remained off. |
 | 2.4 GHz 802.11 mode | Legacy | Compatibility applied and validated for household use. |
 | Primary wireless | WPA2 on 2.4 and 5 GHz, 6 GHz disabled | Enabled 6 GHz for supported clients. The activation notice indicated WPA2/WPA3 transition mode on 2.4 and 5 GHz and WPA3 on 6 GHz. Individual negotiated security modes were not independently verified. |
-| IoT network | Disabled | Enabling 6 GHz automatically enabled a separate 2.4 GHz WPA2 network. The owner approved temporary retention for compatibility. No segmentation or security boundary has been established. |
+| IoT network | Disabled | Enabling 6 GHz automatically enabled a separate 2.4 GHz WPA2 network. The owner approved temporary retention for compatibility, customized the network name and password and stored the credentials in Vaultwarden. No segmentation or security boundary has been established. |
 | Guest network and SON | Guest disabled, SON enabled | No change reported. |
 | Channel settings | Automatic selection, 2.4 GHz width 20/40 MHz | The interface did not allow selection of 20 MHz. Cause unknown. The owner deferred the change and reported no changes to automatic selection or 5 and 6 GHz widths. |
 
@@ -48,11 +48,10 @@ These connections do not establish authenticated access, full application behavi
 
 The owner observed changing automatic UDP mappings targeting port 41641 on LAN devices. Remote Mint supported UDP and showed destination-dependent NAT mapping. OptiPlex reported NAT-PMP availability and consistent mapping. Remote connections to four homelab Tailscale nodes succeeded via DERP. None established a direct path during the sample.
 
-Tailscale use is plausible. These observations establish neither individual mapping ownership nor a requirement for UPnP. They do not isolate the reason for relay use. Preserve existing mappings and settings pending review. Remote connectivity gives no evidence of Mint compatibility with the household wireless changes.
+Tailscale use is plausible. These observations establish neither individual mapping ownership nor a requirement for UPnP. They do not isolate the reason for relay use. Retain the automatic port-mapping settings pending review. Remote connectivity gives no evidence of Mint compatibility with the household wireless changes.
 
 ## Open NET-04 decisions
 
-- Confirm customization of the temporary IoT network name and password and storage of the credentials in Vaultwarden. Confirm the final post-change export is stored privately. Both confirmations are pending.
 - Identify automatic UDP mapping owners and dependencies. Review the purpose and external accessibility of TCP 4567 and 4577, DNS rebind exceptions and dependent clients, and remaining hairpin behavior. Record owner decisions for each unresolved setting. Firmware currency remains unknown.
 - Record rollback test evidence against the [router acceptance criterion](acceptance-criteria.md#network-and-dns) and obtain the owner's formal decision. Temporary IoT retention and the two accepted compatibility deferrals do not close these items.
 
@@ -63,7 +62,7 @@ Tailscale use is plausible. These observations establish neither individual mapp
 
 ## Configuration recovery and rollback
 
-The owner exported the pre-change configuration and retained it in secure, recoverable private storage. Configuration restoration and rollback testing remain unverified. Keep exports, network names, credentials and private screenshots outside Git.
+The owner exported the pre-change configuration and retained it in secure, recoverable private storage. The owner also confirmed completion of the final post-change configuration export. Configuration restoration and rollback testing remain unverified. Keep exports, network names, credentials and private screenshots outside Git.
 
 For owner use only under separate [change approval](../change-control.md). If household connectivity, administrative recovery or required service access regresses, stop further changes.
 
