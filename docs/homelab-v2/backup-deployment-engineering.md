@@ -124,7 +124,7 @@ Scheduler and alert rollback require owner approval. The owner preserved these p
 - `/var/lib/homelab/immich-first-run.DEsRdVpN`
 - `/var/lib/homelab/immich-cutover.npoW05RH`
 
-Use the retained Immich legacy script and saved pre-cutover cron entry. Preserve the shared runtime and status collector, V2 recovery points, scheduler and status evidence, lock inodes and historical legacy data.
+Before stopping V2 dispatch, verify that the legacy script, saved pre-cutover cron entry, source and destination are available and suitable for resuming future backups. The deleted legacy media copies are unavailable for historical recovery. Scheduler rollback cannot recover those copies. [Cleanup evidence](backup-production-validation.md#legacy-immich-media-cleanup) Preserve the shared runtime and status collector, V2 recovery points, scheduler and status evidence, lock inodes and historical legacy data.
 
 1. Stop future Immich eligibility dispatch with `systemctl disable --now homelab-backup@immich.timer`. Verify that the timer is disabled and inactive. Keep legacy cron paused throughout the handoff.
 2. Wait for `homelab-backup@immich.service` and any manual or out-of-band invocation to exit. If an invocation is stuck, use the supervised stop procedure and verify that backup children have exited. Check durable finalization and application health. Use the deployment safeguards and an atomic protected config update to set both `manual.backup` and `scheduled.backup` to `false`.
