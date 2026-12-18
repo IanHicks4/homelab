@@ -10,7 +10,7 @@ The owner retained the reviewed grants, SSH rule and assertions and appended the
 
 | Artifact | Contents and custody | SHA-256 |
 | --- | --- | --- |
-| [Reviewed repository candidate](../../configs/tailscale/net-03-policy.json) | 14 grants, 23 network test objects with 275 assertion destinations, one SSH rule and two SSH test objects | `03cb5921eda6500a4a127c98a29acb676b0c04bac1b5bcc9351b7a23689451bc` |
+| [December 15 reviewed repository candidate](https://github.com/IanHicks4/homelab/blob/04024f29805c3feebf9e1f3d8c913679643d7cbf/configs/tailscale/net-03-policy.json) | 14 grants, 23 network test objects with 275 assertion destinations, one SSH rule and two SSH test objects | `03cb5921eda6500a4a127c98a29acb676b0c04bac1b5bcc9351b7a23689451bc` |
 | Owner's production promotion copy | 14 grants, 23 network test objects with 275 assertion destinations, one SSH rule and three SSH test objects. Held privately. | `493c438124237e02d52f6d2adfb72555153860ef5fdcfaabe7a5faf0eebe7bee` |
 | Verified pre-NET-03 rollback policy | `tailnet-policy.verified.hujson` in protected owner-controlled workstation storage | `a6f62672963881d668284b8b52f2db13f7359e9141c69d2ab72f153e50f140de` |
 
@@ -86,6 +86,18 @@ The owner collected these observations on December 15, 2026 at 17:57 UTC under t
 
 - The candidate retains the documented default Tailscale SSH check rule for a member's own devices, with root and non-root eligibility. Tailscale SSH also requires a network grant to TCP 22 and a destination that has enabled Tailscale SSH. Tagged hosts fall outside the self rule. Desktop and Mint's network grants support conventional OpenSSH, subject to host authentication. If Tailscale SSH intercepts port 22 on a tagged host, the retained SSH rule will deny login there. Mint authenticated to codex-lab using Tailscale SSH under the deployed policy. [Tailscale SSH](https://tailscale.com/docs/features/tailscale-ssh) · [Grant and SSH interaction](https://tailscale.com/docs/features/access-control/grants/grants-explained#tailscale-ssh-rules)
 - The repository SSH tests cover denial on tagged infrastructure. Network assertions cover TCP 22 reachability. The owner retained the original identity-specific self-access assertion in the private promotion copy.
+- On December 17 the owner disabled subnet-route SNAT on the OptiPlex, which advertises no routes, to restore private HTTPS through Docker. NET-03 grants and the P360 and Raspberry Pi subnet routers' SNAT settings were preserved. [NET-02 incident and validation](net-02-ingress-matrix.md#optiplex-tailscale-snat-incident)
+
 - Desktop and Mint retain intentionally broad access to the routed IPv4 LAN. Caddy HTTPS shares public and private virtual hosts, and Tailnet port grants cannot distinguish hostnames. Direct web publications can bypass Caddy or Authelia. Validate application authentication, the internal CA on clients, private names that resolve to LAN and the actual Caddy peer address on direct and SNAT paths. Docker or IPv6 proxying can present a different peer than expected.
 - The initial rollout retains Caddy HTTP and HTTPS, both Pi-hole management ports, and direct books ports 8083/8084 for the three approved human clients. Review possible removal of the direct books ports during the later direct-publication review. The iPhone router bookmark grant covers TCP 80 and 443 to `192.168.1.1` for the observed same-address redirect. The owner confirmed this flow over cellular after promotion.
 - Broader client DNS selection, route overlap and IPv6 listener behavior remain outside the sampled production checks.
+
+## MuniGolf connectivity
+
+On December 18, 2026, the owner used FlightHook on Mint to relay Garmin golf launch monitor data to MuniGolf on the Windows desktop. FlightHook received Garmin shot data, Mint could ping the desktop over Tailscale, and MuniGolf listened on `0.0.0.0:9210`. TCP 9210 attempts across the Tailnet timed out.
+
+The owner confirmed adding a grant from `mint-v4` (`100.116.182.99`) to `desktop-v4` (`100.117.228.49`) for `tcp:9210` and reported that it resolved the issue. The grant gives the relay one destination and one TCP port over Tailnet IPv4. Mint's full household LAN grant covers a separate destination path. The repository adds positive and negative policy assertions for review. Windows Firewall changes and separate post-change application test details were not supplied. [Access matrix](net-03-access-matrix.md)
+
+### Updated repository candidate
+
+The repository artifact that reconciles the owner-confirmed MuniGolf grant is recorded at commit `7073c5445f843a38e6a763d92be5228f31b5e214`. Its SHA-256 is `2935cef32467fdce753d2890919367c21cfa334d3d3ee02b86784b676f0aea3a`. The file contains 15 grants, 27 network test objects with 281 assertion destinations, one SSH rule and two SSH test objects. These are local file measurements and counts. Authoritative Tailscale validation of this revision remains outstanding. [Current repository policy](../../configs/tailscale/net-03-policy.json)

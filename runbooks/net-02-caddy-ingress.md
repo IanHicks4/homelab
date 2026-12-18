@@ -459,3 +459,11 @@ If a row fails, edit that same monitor, paste its exact saved URL, save and chec
 Use step 3 from an existing approved LAN or Tailnet client with normal private DNS and CA trust to confirm the real HTTPS route. Run signed-out checks for the expected redirect or challenge and signed-in browser checks with an existing owner session. Keep the external negative probe separate to verify the WAN boundary.
 
 For recurring coverage, first identify an existing owner-managed runner that already operates from an allowed source. The OptiPlex can use its verified LAN source for host-originated checks if the normal DNS path preserves that peer. Verify the peer from the runner and DNS path actually used. Use the original HTTPS names, validate certificates, and record the expected status or redirect without following it into a login page. This covers ingress reachability and signed-out auth behavior. Authenticated access remains a separate check. If there is no suitable existing runner, keep the periodic owner checks documented as manual coverage. A Docker-gateway Kuma probe cannot provide a trusted ingress result under the merged gate.
+
+## Troubleshooting a Tailnet-only private ingress denial
+
+For an owner-approved investigation, compare the same private hostname over Tailscale and LAN. If the private gate returns 403 only on the Tailnet path, correlate the client's connection at OptiPlex `tailscale0` and inside the Caddy namespace by TCP source port and sequence number. Check both source and destination. A gateway source after Docker DNAT warrants inspection of the `ts-forward` mark and matching `ts-postrouting` masquerade rule. Keep bridge gateways outside the private allowlist.
+
+Confirm the target is the OptiPlex and it advertises no routes before using its documented SNAT preference. P360 and Raspberry Pi require SNAT for their advertised subnet. Verify effective preferences, inspect the postrouting chain and repeat the affected HTTPS, management and public-service checks. [Remediation and expected results](../docs/homelab-v2/net-02-ingress-matrix.md#optiplex-tailscale-snat-incident)
+
+For approved rollback on the OptiPlex, `sudo tailscale set --snat-subnet-routes=true` restores the previous preference and may reintroduce private ingress denial. Recheck both client paths. The owner documented this rollback without exercising it.
