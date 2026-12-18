@@ -10,7 +10,7 @@ The owner retained the reviewed grants, SSH rule and assertions and appended the
 
 | Artifact | Contents and custody | SHA-256 |
 | --- | --- | --- |
-| [Reviewed repository candidate](../../configs/tailscale/net-03-policy.json) | 14 grants, 23 network test objects with 275 assertion destinations, one SSH rule and two SSH test objects | `03cb5921eda6500a4a127c98a29acb676b0c04bac1b5bcc9351b7a23689451bc` |
+| [December 15 reviewed repository candidate](https://github.com/IanHicks4/homelab/blob/04024f29805c3feebf9e1f3d8c913679643d7cbf/configs/tailscale/net-03-policy.json) | 14 grants, 23 network test objects with 275 assertion destinations, one SSH rule and two SSH test objects | `03cb5921eda6500a4a127c98a29acb676b0c04bac1b5bcc9351b7a23689451bc` |
 | Owner's production promotion copy | 14 grants, 23 network test objects with 275 assertion destinations, one SSH rule and three SSH test objects. Held privately. | `493c438124237e02d52f6d2adfb72555153860ef5fdcfaabe7a5faf0eebe7bee` |
 | Verified pre-NET-03 rollback policy | `tailnet-policy.verified.hujson` in protected owner-controlled workstation storage | `a6f62672963881d668284b8b52f2db13f7359e9141c69d2ab72f153e50f140de` |
 
@@ -97,3 +97,7 @@ The owner collected these observations on December 15, 2026 at 17:57 UTC under t
 On December 18, 2026, the owner used FlightHook on Mint to relay Garmin golf launch monitor data to MuniGolf on the Windows desktop. FlightHook received Garmin shot data, Mint could ping the desktop over Tailscale, and MuniGolf listened on `0.0.0.0:9210`. TCP 9210 attempts across the Tailnet timed out.
 
 The owner confirmed adding a grant from `mint-v4` (`100.116.182.99`) to `desktop-v4` (`100.117.228.49`) for `tcp:9210` and reported that it resolved the issue. The grant gives the relay one destination and one TCP port over Tailnet IPv4. Mint's full household LAN grant covers a separate destination path. The repository adds positive and negative policy assertions for review. Windows Firewall changes and separate post-change application test details were not supplied. [Access matrix](net-03-access-matrix.md)
+
+### Updated repository candidate
+
+The repository artifact that reconciles the owner-confirmed MuniGolf grant is recorded at commit `7073c5445f843a38e6a763d92be5228f31b5e214`. Its SHA-256 is `2935cef32467fdce753d2890919367c21cfa334d3d3ee02b86784b676f0aea3a`. The file contains 15 grants, 27 network test objects with 281 assertion destinations, one SSH rule and two SSH test objects. These are local file measurements and counts. Authoritative Tailscale validation of this revision remains outstanding. [Current repository policy](../../configs/tailscale/net-03-policy.json)
