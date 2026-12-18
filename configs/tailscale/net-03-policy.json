@@ -101,6 +101,11 @@
       "src": ["tag:prod-server"],
       "dst": ["p360-v4"],
       "ip": ["tcp:8006"]
+    },
+    {
+      "src": ["mint-v4"],
+      "dst": ["desktop-v4"],
+      "ip": ["tcp:9210"]
     }
   ],
   "ssh": [
@@ -112,6 +117,27 @@
     }
   ],
   "tests": [
+    {
+      "src": "mint-v4",
+      "proto": "tcp",
+      "accept": ["desktop-v4:9210"],
+      "deny": ["desktop-v4:9209", "desktop-v6:9210"]
+    },
+    {
+      "src": "mint-v4",
+      "proto": "udp",
+      "deny": ["desktop-v4:9210"]
+    },
+    {
+      "src": "iphone-v4",
+      "proto": "tcp",
+      "deny": ["desktop-v4:9210"]
+    },
+    {
+      "src": "codex-lab-v4",
+      "proto": "tcp",
+      "deny": ["desktop-v4:9210"]
+    },
     {
       "src": "desktop-v4",
       "proto": "tcp",

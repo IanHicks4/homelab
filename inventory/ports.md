@@ -26,6 +26,7 @@
 - `8096/tcp` → Jellyfin
 - `8191/tcp` → FlareSolverr
 - `8989/tcp` → Sonarr
+- `9210/tcp` → MuniGolf on the Windows desktop. The direct Tailnet grant permits Mint IPv4 only. [NET-03 evidence](../docs/homelab-v2/net-03-findings.md#munigolf-connectivity)
 - `9696/tcp` → Prowlarr
 
 ## Admin / Infrastructure

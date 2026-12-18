@@ -91,3 +91,9 @@ The owner collected these observations on December 15, 2026 at 17:57 UTC under t
 - Desktop and Mint retain intentionally broad access to the routed IPv4 LAN. Caddy HTTPS shares public and private virtual hosts, and Tailnet port grants cannot distinguish hostnames. Direct web publications can bypass Caddy or Authelia. Validate application authentication, the internal CA on clients, private names that resolve to LAN and the actual Caddy peer address on direct and SNAT paths. Docker or IPv6 proxying can present a different peer than expected.
 - The initial rollout retains Caddy HTTP and HTTPS, both Pi-hole management ports, and direct books ports 8083/8084 for the three approved human clients. Review possible removal of the direct books ports during the later direct-publication review. The iPhone router bookmark grant covers TCP 80 and 443 to `192.168.1.1` for the observed same-address redirect. The owner confirmed this flow over cellular after promotion.
 - Broader client DNS selection, route overlap and IPv6 listener behavior remain outside the sampled production checks.
+
+## MuniGolf connectivity
+
+On December 18, 2026, the owner used FlightHook on Mint to relay Garmin golf launch monitor data to MuniGolf on the Windows desktop. FlightHook received Garmin shot data, Mint could ping the desktop over Tailscale, and MuniGolf listened on `0.0.0.0:9210`. TCP 9210 attempts across the Tailnet timed out.
+
+The owner confirmed adding a grant from `mint-v4` (`100.116.182.99`) to `desktop-v4` (`100.117.228.49`) for `tcp:9210` and reported that it resolved the issue. The grant gives the relay one destination and one TCP port over Tailnet IPv4. Mint's full household LAN grant covers a separate destination path. The repository adds positive and negative policy assertions for review. Windows Firewall changes and separate post-change application test details were not supplied. [Access matrix](net-03-access-matrix.md)
