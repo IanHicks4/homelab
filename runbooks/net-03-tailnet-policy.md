@@ -2,7 +2,7 @@
 
 Owner execution only, after separate explicit production approval. The [current repository policy](../configs/tailscale/net-03-policy.json), [approved access matrix](../docs/homelab-v2/net-03-access-matrix.md) and [discovery findings](../docs/homelab-v2/net-03-findings.md) define the scope. A healthy rollout should preserve required application and administration paths. A wrong selector, route or DNS assumption could interrupt remote access as soon as the policy propagates.
 
-The owner accepted the December 15, 2026 deployment with documented exceptions. The [December 15 production record](../docs/homelab-v2/net-03-findings.md#production-implementation-and-acceptance) identifies the pinned reviewed candidate and the private promotion copy. The current repository policy includes the later MuniGolf grant and has its own [checksum and assertion counts](../docs/homelab-v2/net-03-findings.md#updated-repository-candidate). For future changes, preserve the policy active immediately before that change, including its private SSH assertion.
+The owner accepted the December 15, 2026 deployment with documented exceptions. The [December 15 production record](../docs/homelab-v2/net-03-findings.md#production-implementation-and-acceptance) identifies the pinned reviewed candidate and the private promotion copy. The current repository policy includes the later MuniGolf grant and Homepage port retirement and has its own [checksum and assertion counts](../docs/homelab-v2/net-03-findings.md#pr-97-policy-reconciliation). For future changes, preserve the policy active immediately before that change, including its private SSH assertion.
 
 ## Pre-change gates
 

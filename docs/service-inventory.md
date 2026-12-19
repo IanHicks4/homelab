@@ -369,14 +369,14 @@ Purpose:
 
 Ports and routes:
 
-- Homepage: `100.77.136.106:3000:3000`
+- Homepage: internal Docker endpoint `homepage:3000` behind Caddy HTTPS.
 - Glances: `network_mode: host`, web service bound to `100.77.136.106:61208`
 - Caddy route `home.kai.coach`
 - Caddy route `status.kai.coach`
 
 Access classification:
 
-- Homepage has a Tailscale/private port binding.
+- Homepage uses Caddy with Authelia. PR #97 removed its host publication and recorded the existing expanded allowed-host list. Glances’ recorded health check probes Caddy. [Exposure reconciliation](homelab-v2/net-02-ingress-matrix.md#pr-97-direct-port-hardening)
 - Glances previously listened on `0.0.0.0:61208`; it is now bound only to the Tailscale IP at `100.77.136.106:61208`.
 - The Glances binding change reduces LAN-wide network exposure while preserving Homepage widget functionality.
 - `home.kai.coach` and `status.kai.coach` remain configured in Caddy for internal/private access.
@@ -671,7 +671,7 @@ Backup relevance:
 
 Monitoring/logging relevance:
 
-- Prometheus scrapes `host.docker.internal:9100`, `cadvisor:8080`, and `192.168.1.53:9100`.
+- Prometheus scrapes `host.docker.internal:9100`, `cadvisor:8080`, and `192.168.1.53:9100`. OptiPlex Node Exporter listens at `172.17.0.1:9100`. [Owner validation](homelab-v2/net-02-ingress-matrix.md#pr-97-direct-port-hardening)
 - node-exporter enables `--collector.textfile.directory=/host/var/lib/node_exporter/textfile_collector`, matching the audited live container and the backup-freshness model in `docs/alerting.md`.
 - The operational legacy textfile producer and scheduler need production verification. The repository candidate uses a separate metric file and its own deployment artifacts. Phase 1.4h verified its isolated exporter, Prometheus and Grafana path to a local webhook. The restricted lab exporter design requires separate review for production. [Monitoring validation](homelab-v2/backup-monitoring-runtime-validation.md)
 
@@ -1081,7 +1081,6 @@ The following services are configured to bind to `100.77.136.106`, which invento
 | Prowlarr | `9696` |
 | Bazarr | `6767` |
 | qBittorrent via Gluetun | `8080` |
-| Homepage | `3000` |
 | IT Tools | `8085` |
 | Speedtest Tracker | `8082` |
 | Calibre Web Automated | `8083` |
