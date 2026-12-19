@@ -26,6 +26,7 @@ services:
     command:
       - "--path.rootfs=/host"
       - "--collector.textfile.directory=/host/var/lib/node_exporter/textfile_collector"
+      - '--web.listen-address=172.17.0.1:9100'
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:latest
