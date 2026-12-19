@@ -61,6 +61,7 @@ On December 14, 2026, the owner formally accepted Phase 1 with the documented re
 
 - [x] Owner implemented the revised DHCP pool and verified retained reservations, sampled administrative and SMB connectivity, both resolvers independently and existing codex-lab access on December 14, 2026. [NET-01 evidence](phase-2-network-planning.md#net-01-allocation-implementation)
 - [x] NET-02 production implementation completed with owner-confirmed trusted-client and monitoring acceptance. The owner accepted the deferral of independent post-deployment WAN checks. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
+- [x] Restrict OptiPlex Node Exporter and retire Homepage direct host and Tailnet access. The owner verified scrape health, sampled Desktop denial on TCP 9100 and the retained Homepage paths. [PR #97 validation](net-02-ingress-matrix.md#pr-97-direct-port-hardening)
 - [ ] Review LAN, VPN, container and lab route overlaps and observe representative client lease renewals over time.
 - [ ] Required LAN, remote and public flows pass; unauthorized public/private/admin paths fail.
 - [x] NET-04 wireless changes validated by the owner December 15–17, 2026. Household operation remained normal and 10/10 desktop TCP checks passed. The owner accepted checking Mint and Nintendo Switch wireless compatibility during normal use. [Validation limits](net-04-router-review.md#owner-reported-validation)

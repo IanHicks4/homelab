@@ -78,7 +78,7 @@ uptime-kuma
 
 Access model:
 
-- Homepage direct port is bound to `100.77.136.106:3000`.
+- Homepage has no host publication. Verify private Caddy HTTPS and Authelia, and preserve the internal Docker upstream at `homepage:3000` when reconciling an older Compose archive. [PR #97 evidence](../docs/homelab-v2/net-02-ingress-matrix.md#pr-97-direct-port-hardening)
 - `home.kai.coach` remains internal/private.
 - `status.kai.coach` remains internal/private.
 - Glances uses host networking and is consumed by Homepage widgets.

@@ -98,6 +98,10 @@ On December 18, 2026, the owner used FlightHook on Mint to relay Garmin golf lau
 
 The owner confirmed adding a grant from `mint-v4` (`100.116.182.99`) to `desktop-v4` (`100.117.228.49`) for `tcp:9210` and reported that it resolved the issue. The grant gives the relay one destination and one TCP port over Tailnet IPv4. Mint's full household LAN grant covers a separate destination path. The repository adds positive and negative policy assertions for review. Windows Firewall changes and separate post-change application test details were not supplied. [Access matrix](net-03-access-matrix.md)
 
-### Updated repository candidate
+### December 18 repository candidate
 
-The repository artifact that reconciles the owner-confirmed MuniGolf grant is recorded at commit `7073c5445f843a38e6a763d92be5228f31b5e214`. Its SHA-256 is `2935cef32467fdce753d2890919367c21cfa334d3d3ee02b86784b676f0aea3a`. The file contains 15 grants, 27 network test objects with 281 assertion destinations, one SSH rule and two SSH test objects. These are local file measurements and counts. Authoritative Tailscale validation of this revision remains outstanding. [Current repository policy](../../configs/tailscale/net-03-policy.json)
+The repository artifact that reconciles the owner-confirmed MuniGolf grant is recorded at commit `7073c5445f843a38e6a763d92be5228f31b5e214`. Its SHA-256 is `2935cef32467fdce753d2890919367c21cfa334d3d3ee02b86784b676f0aea3a`. The file contains 15 grants, 27 network test objects with 281 assertion destinations, one SSH rule and two SSH test objects. These are local file measurements and counts. Authoritative evaluation of these exact candidate bytes was not documented. [December 18 policy artifact](https://github.com/IanHicks4/homelab/blob/7073c5445f843a38e6a763d92be5228f31b5e214/configs/tailscale/net-03-policy.json)
+
+### PR 97 policy reconciliation
+
+The merged policy removes Homepage TCP 3000 from the OptiPlex application grant and includes TCP 3000 denials and MuniGolf regression tests. The MuniGolf grant remains Mint IPv4 to Desktop IPv4 on TCP 9210. The owner reported a successful live policy save. The checked-in artifact at merge commit `760e50576b1bbf75f03a256bdc937821b09b1f47` has SHA-256 `f543a4a2c981494f8d2984b186f5c74f003d9b854a5f8cf64b17a5fb6a28bfb9`, 15 grants, 23 network test objects with 281 assertion destinations, one SSH rule and three SSH test objects. The checksum and counts describe the repository file. [PR #97 production checks](net-02-ingress-matrix.md#pr-97-direct-port-hardening)

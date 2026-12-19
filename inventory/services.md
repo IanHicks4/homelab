@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Caddy | server | Reverse proxy / TLS termination | 80, 443 |
 | Porkbun DDNS | server | Dynamic DNS updates | Internal/background |
-| Homepage | server | Dashboard | Port 3000 |
+| Homepage | server | Dashboard | Private Caddy HTTPS, Docker upstream `homepage:3000` |
 | Uptime Kuma | server | Service monitoring | Port 3001 |
 | Glances | server | System metrics | Internal/container |
 | qBittorrent | server | Torrent client | Port 8080 |

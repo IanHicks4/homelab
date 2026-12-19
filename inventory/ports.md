@@ -12,7 +12,7 @@
 
 ## App Ports
 - `2283/tcp` → Immich
-- `3000/tcp` → Homepage
+- `3000/tcp` → Homepage on Docker networking behind Caddy. Host publication retired.
 - `3001/tcp` → Uptime Kuma
 - `5055/tcp` → Seerr
 - `6767/tcp` → Bazarr
@@ -30,6 +30,7 @@
 - `9696/tcp` → Prowlarr
 
 ## Admin / Infrastructure
+- `9100/tcp` → OptiPlex Node Exporter on `172.17.0.1`. The separate Pi-hole exporter scrape uses `192.168.1.53:9100`.
 - `22/tcp` → SSH
 - `41641/udp` → Tailscale
 - `53/tcp` / `53/udp` → systemd-resolved on localhost
