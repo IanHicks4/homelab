@@ -182,4 +182,4 @@ The owner reported a healthy Prometheus scrape, zero textfile collector errors, 
 
 PR #97 recorded preexisting Homepage allowed-host entries `home.kai.coach`, `homepage:3000` and `jellyfin:8096`. The reason for the expanded list remains unknown. The recorded Glances health check is an operational workaround that probes Caddy and cannot establish Glances endpoint health.
 
-Outstanding work includes backup freshness schedule verification, independent off-Tailnet WAN reachability, broad firewall allowances, UDP discovery and other direct publications. The owner checks above cover the tested paths.
+Outstanding work includes backup freshness schedule verification, independent off-Tailnet WAN reachability, remaining firewall allowances, UDP discovery and other direct publications. See the subsequent [OptiPlex INPUT changes and deferred checks](optiplex-ufw-input.md). The owner checks above cover the tested paths.

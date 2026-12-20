@@ -71,7 +71,7 @@ Keep raw configurations, identity-specific policy material and runtime evidence 
 | NET-03 | Deployed and formally accepted with residual risks on December 15, 2026. All 54 owner-reported automated checks passed. Verify the next scheduled backup cycle, check the relay during the next approved exercise and observe remote Desktop access during normal use. [Access matrix](net-03-access-matrix.md) · [Accepted risks and follow-ups](net-03-findings.md#accepted-residual-risks-and-operational-follow-ups) |
 | NET-04 | Owner accepted December 17, 2026 with residual risks. UPnP disabled with representative rollback tested. Books and Shelfmark use Tailnet DNS targets and rebind protection has zero exceptions. Provider rules and sampled hairpin behavior retained. [Router evidence and risks](net-04-router-review.md) |
 
-PR #97 completed the scoped Node Exporter binding and Homepage direct-port retirement. Remaining direct publications, broad firewall allowances, UDP discovery, backup freshness schedules and independent WAN checks remain open. [Owner validation](net-02-ingress-matrix.md#pr-97-direct-port-hardening)
+PR #97 completed the scoped Node Exporter binding and Homepage direct-port retirement. The owner narrowed [OptiPlex LAN and Docker INPUT](optiplex-ufw-input.md) on December 19–20. Negative testing, reload and reboot checks, other firewall allowances, remaining direct publications, UDP discovery, backup freshness schedules and independent WAN checks remain open. [Owner validation](net-02-ingress-matrix.md#pr-97-direct-port-hardening)
 
 ## Proposed sequence and acceptance criteria
 
