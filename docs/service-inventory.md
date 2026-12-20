@@ -31,12 +31,12 @@ The repo shows these main architectural pieces:
 |---|---|---|---|---|---|---|
 | `arr` | Sonarr, Radarr, Prowlarr, Seerr, FlareSolverr, Bazarr, Recyclarr | Media automation and requests | Tailscale-bound admin ports; Seerr Caddy route | Seerr confirmed by `inventory/domains.md` | Config dirs, `/mnt/media` | Backup script and restore runbook exist |
 | `authelia` | Authelia, Redis | Forward authentication | Proxy network; `auth.kai.coach` Caddy route | Internal/private; public DNS removed | Config, secrets mount, Redis data | Backup script and restore runbook exist |
-| `books` | Calibre Web Automated, Shelfmark | Book library management, search, and viewing | Tailscale-bound ports `8083`/`8084`; internal Caddy routes | No public exposure claimed | Two config trees, book library, shared ingest path | Backup design pending; planning-level restore runbook exists |
+| `books` | Calibre Web Automated, Shelfmark | Book library management, search, and viewing | Internal Caddy routes only for browser access | No public exposure claimed | Two config trees, book library, shared ingest path | Backup design pending; planning-level restore runbook exists |
 | `caddy` | Caddy | Reverse proxy / TLS | `80:80`, `443:443` | Configured edge ports; running/exposure needs verification | Caddy data/config | Backup script and restore runbook exist |
 | `ddns` | Porkbun DDNS | Dynamic DNS updates | Internal/background | Not applicable | Credential/config files | Backup script and restore runbook exist |
 | `homepage-stack` | Homepage, Glances, Uptime Kuma | Dashboard, host metrics, uptime checks | Tailscale-bound Homepage and Glances; Caddy routes for Homepage and Uptime Kuma | Internal/private via Pi-hole DNS/Tailscale | Homepage config, Uptime Kuma data | Backup script and restore runbook exist |
 | `immich` | Immich server, ML, Redis, Postgres | Photo library | Caddy route; no active host port | Confirmed by `inventory/domains.md` | Upload library, database, model cache | Backup script and restore runbook exist |
-| `it-tools` | IT Tools | Utility tools | `100.77.136.106:8085`; Caddy route | Internal/private via Pi-hole DNS | No volume shown | Low, based on repo config |
+| `it-tools` | IT Tools | Utility tools | Private Caddy route | Internal/private via Pi-hole DNS | No volume shown | Low, based on repo config |
 | `jellyfin` | Jellyfin | Media streaming | Host network; Caddy route | Confirmed by `inventory/domains.md` | Config, `/mnt/media` | Backup script and restore runbook exist |
 | `logging` | Loki, Grafana, Alloy | Log collection and dashboards | Localhost ports; Grafana Caddy route | Grafana internal/private via Pi-hole DNS | Loki data, Grafana data | Backup script and restore runbook exist |
 | `monitoring` | Prometheus, node-exporter, cAdvisor | Metrics collection | Localhost ports; proxy network for Prometheus | No public route found | Prometheus data | Backup script and restore runbook exist |
@@ -190,8 +190,8 @@ Purpose:
 
 Ports and routes:
 
-- Calibre Web Automated: `100.77.136.106:8083:8083`.
-- Shelfmark: `100.77.136.106:8084:8084`.
+- Calibre Web Automated and Shelfmark use internal ports 8083 and 8084.
+- Neither service publishes a host port.
 - `books.kai.coach` uses Caddy internal TLS and proxies to `calibre-web-automated:8083`.
 - `shelf.kai.coach` uses Caddy internal TLS and proxies to `shelfmark:8084`.
 - Both Pi-holes resolve `books.kai.coach` and `shelf.kai.coach` to the OptiPlex Tailnet address `100.77.136.106`. [NET-04 DNS validation](homelab-v2/net-04-router-review.md#dns-rebind-protection)
@@ -199,7 +199,7 @@ Ports and routes:
 Access classification:
 
 - Active internal/private service.
-- Direct ports are bound to the inventory-defined server Tailscale address.
+- Use the private HTTPS names for human access.
 - Both services join the project-local `books_default` network and external `proxy` network.
 - No public exposure is claimed. A Caddy route does not by itself prove public reachability.
 
@@ -239,7 +239,7 @@ Security notes:
 
 - Both runtime config directories contain sensitive application state and must remain out of Git.
 - Treat book media, user data, application databases, generated secrets, config directories, covers, and plugins as sensitive.
-- Keep direct ports Tailscale-bound and routes internal/private unless a separate approved exposure change is made.
+- Keep host ports unpublished and routes private.
 
 ### `caddy`
 
@@ -486,14 +486,14 @@ Purpose:
 
 Ports and routes:
 
-- Compose exposes `100.77.136.106:8085:80`.
+- IT Tools joins its default network and the external proxy network without publishing a host port.
 - Caddy route `tools.kai.coach` proxies to `it-tools:80`.
 
 Access classification:
 
-- Direct port is configured for Tailscale/private access.
+- Homepage opens the private HTTPS route.
 - Caddy proxies `tools.kai.coach` to `it-tools:80`.
-- Direct Tailscale/private access uses `100.77.136.106:8085`.
+- Homepage checks `http://it-tools:80` over Docker.
 - `tools.kai.coach` is an internal/private route handled by Pi-hole internal DNS.
 - `tools.kai.coach` is not managed by the Porkbun DDNS container and does not publicly resolve based on the current DNS check.
 
@@ -1081,10 +1081,7 @@ The following services are configured to bind to `100.77.136.106`, which invento
 | Prowlarr | `9696` |
 | Bazarr | `6767` |
 | qBittorrent via Gluetun | `8080` |
-| IT Tools | `8085` |
 | Speedtest Tracker | `8082` |
-| Calibre Web Automated | `8083` |
-| Shelfmark | `8084` |
 
 ## Services With Sensitive Data
 
@@ -1269,7 +1266,7 @@ All Docker-socket-backed services must remain internal/private and should not be
 - Which missing restore runbooks should be created first for stacks that now have backup scripts?
 - Should `inventory/services.md` link to this inventory to reduce documentation drift?
 - What is the approved books backup consistency, retention, and restore-test design?
-- Does Shelfmark still require writable access to all of `/mnt/media`, and are both direct Tailscale ports still intended long term?
+- Does Shelfmark still require writable access to all of `/mnt/media`?
 - What is the verified live value and supported semantics for Shelfmark `SEARCH_MODE` before any repo-defined deployment is attempted?
 - Should the naming drift between Compose's `POSTGRES_PASSWORD` and `.env.example`'s `PAPERLESS_DB_PASSWORD` be reconciled before the next deployment?
 - What is the exact Paperless root-crontab schedule, and which `homelab_backup_*` metric label represents its freshness?

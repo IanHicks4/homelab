@@ -107,10 +107,10 @@
           siteMonitor: http://authelia:9091/api/health
 
       - It-Tools:
-          href: http://100.77.136.106:8085
+          href: https://tools.kai.coach
           description: Handy tools for developers
           icon: it-tools.png
-          siteMonitor: http://100.77.136.106:8085
+          siteMonitor: http://it-tools:80
 
   - Network & DNS:
       - Pi-hole Pi4:

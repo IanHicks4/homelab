@@ -134,7 +134,7 @@ for name in jellyfin immich seerr; do
 done
 ```
 
-Confirm public access still matches the baseline and that the allowed private IT Tools request reaches its existing 502 while WAN gets the gate's 403. Use step 5 for the former address hostname once the source gate is accepted.
+Confirm public access still matches the baseline and that the allowed private IT Tools request returns HTTP 200 after the proxy network repair while WAN gets the gate's 403. Use step 5 for the former address hostname once the source gate is accepted.
 
 Record only the reviewed commit, image/version, timestamps, status and gate results, peer classes and service health in the change record. Keep raw observations local. Reject production acceptance if a private WAN test escapes the gate, a required trusted path fails, auth breaks, the public route differs unexpectedly, or a required monitor fails. Use step 9 to roll back a Homepage configuration failure. Step 4 is the separate owner decision for an ingress rollback and restores the prior WAN exposure. Record any ingress rollback as an open finding.
 

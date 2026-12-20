@@ -3,5 +3,11 @@ services:
     image: ghcr.io/corentinth/it-tools:latest
     container_name: it-tools
     restart: unless-stopped
-    ports:
-      - "100.77.136.106:8085:80"
+
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true

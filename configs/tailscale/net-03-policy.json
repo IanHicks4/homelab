@@ -103,9 +103,6 @@
 				"tcp:7878",
 				"tcp:8080",
 				"tcp:8082",
-				"tcp:8083",
-				"tcp:8084",
-				"tcp:8085",
 				"tcp:8989",
 				"tcp:9696",
 				"tcp:61208"
@@ -274,9 +271,6 @@
 				"optiplex-v4:7878",
 				"optiplex-v4:8080",
 				"optiplex-v4:8082",
-				"optiplex-v4:8083",
-				"optiplex-v4:8084",
-				"optiplex-v4:8085",
 				"optiplex-v4:8989",
 				"optiplex-v4:9696",
 				"optiplex-v4:61208",
@@ -300,7 +294,10 @@
 				"optiplex-v4:9100",
 				"apple-tv-v4:22",
 				"osint-lab-v4:22",
-				"optiplex-v4:3000"
+				"optiplex-v4:3000",
+				"optiplex-v4:8083",
+				"optiplex-v4:8084",
+				"optiplex-v4:8085"
 			]
 		},
 		{
@@ -346,9 +343,6 @@
 				"optiplex-v4:7878",
 				"optiplex-v4:8080",
 				"optiplex-v4:8082",
-				"optiplex-v4:8083",
-				"optiplex-v4:8084",
-				"optiplex-v4:8085",
 				"optiplex-v4:8989",
 				"optiplex-v4:9696",
 				"optiplex-v4:61208",
@@ -374,7 +368,10 @@
 				"apple-tv-v4:22",
 				"osint-lab-v4:22",
 				"desktop-v4:9209",
-				"optiplex-v4:3000"
+				"optiplex-v4:3000",
+				"optiplex-v4:8083",
+				"optiplex-v4:8084",
+				"optiplex-v4:8085"
 			]
 		},
 		{
@@ -420,9 +417,6 @@
 				"optiplex-v4:7878",
 				"optiplex-v4:8080",
 				"optiplex-v4:8082",
-				"optiplex-v4:8083",
-				"optiplex-v4:8084",
-				"optiplex-v4:8085",
 				"optiplex-v4:8989",
 				"optiplex-v4:9696",
 				"optiplex-v4:61208",
@@ -455,7 +449,10 @@
 				"192.168.1.53:22",
 				"pi-v4:8006",
 				"desktop-v4:9210",
-				"optiplex-v4:3000"
+				"optiplex-v4:3000",
+				"optiplex-v4:8083",
+				"optiplex-v4:8084",
+				"optiplex-v4:8085"
 			]
 		},
 		{
