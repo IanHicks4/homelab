@@ -39,7 +39,7 @@ Sanitized public-facing backlog. Keep exact live configuration differences, secu
 
 ## Phase 1.1 backup reconciliation
 
-PR #97 closed the scoped OptiPlex Node Exporter and Homepage host-port work. The owner subsequently narrowed [OptiPlex LAN and Docker INPUT](optiplex-ufw-input.md). Track negative testing, persistence, remaining firewall allowances, direct publications and UDP discovery separately. The Homepage allowed-host rationale remains unknown and the Glances health check measures the Caddy path. [Evidence](net-02-ingress-matrix.md#pr-97-direct-port-hardening)
+PR #97 closed the scoped OptiPlex Node Exporter and Homepage host-port work. The owner subsequently narrowed [OptiPlex LAN and Docker INPUT](optiplex-ufw-input.md). The [forwarding change](optiplex-ufw-input.md#output-and-forwarding) is deployed. Track negative testing, persistence, deferred rule cleanup, direct publications and UDP discovery separately. The Homepage allowed-host rationale remains unknown and the Glances health check measures the Caddy path. [Evidence](net-02-ingress-matrix.md#pr-97-direct-port-hardening)
 
 These findings extend the existing items. The table records follow-up from the [December 2 backup reconciliation](../audits/backup-reconciliation-2026-12-02.md) and subsequent scoped validation.
 

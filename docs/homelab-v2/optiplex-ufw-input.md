@@ -1,4 +1,4 @@
-# OptiPlex IPv4 host INPUT
+# OptiPlex host firewall
 
 The owner narrowed two inbound allowances on December 19–20, 2026. This record describes the exceptions and checks needed to maintain them. Keep complete firewall files, backups and runtime output in protected owner storage. See [change control](../change-control.md) before modifying production.
 
@@ -28,7 +28,7 @@ On December 20 the owner replaced the unconditional `172.16.0.0/12` source allow
 
 Any matching bridge source can use these exceptions. Recheck source pools, interface names, the Docker host gateway and the host Tailnet address after network changes. The Paperless default subnet falls outside this range. Other interfaces on multi-network containers can still match. Existing ICMP handling covers Kuma echo requests.
 
-These rules govern host INPUT. Other host allowances, Tailnet enforcement and Docker forwarding still apply. The change left the broad Docker OUTPUT and FORWARD exceptions, IPv6 and Tailscale rules untouched.
+These rules govern host INPUT. Other host allowances, Tailnet enforcement and Docker forwarding still apply. The initial INPUT change preserved OUTPUT and FORWARD. The subsequent changes are recorded below.
 
 ## Validation and recovery
 
@@ -36,8 +36,20 @@ The owner observed traffic, tested the restrictions temporarily and verified aut
 
 Before future changes, preserve the current UFW files and rule order, confirm local recovery and arm an independent timed rollback. Both remote Mint paths depend on Tailscale. If a required path fails, restore the affected previous allowance before removing its replacements. For bridge INPUT also restore the matching pre-change `before.rules` from the protected backup. Verify the live chain, saved configuration and fresh connections after recovery. Keep the LAN restrictions intact when reverting only the bridge change.
 
+## OUTPUT and forwarding
+
+On December 20, 2026 the owner removed two IPv4 exceptions from the running chains and `/etc/ufw/before.rules`. These had accepted all host OUTPUT to `172.16.0.0/12` and all FORWARD traffic from that range. The scoped INPUT rules remained in place. Host outbound traffic still defaults to allow.
+
+The owner then changed `DEFAULT_FORWARD_POLICY` in `/etc/default/ufw` from ACCEPT to DROP. The live IPv4 FORWARD policy was already DROP. IPv6 changed from ACCEPT to DROP. Both UFW tracking chains lost their fallback accepts for NEW TCP and UDP. UFW reported deny incoming, allow outgoing and deny routed. The existing bridge-to-Tailscale route allowance remains. Tailscale and Docker jumps still precede UFW, so earlier accepts can bypass the default drop.
+
+The owner reported successful automatic rollback of a temporary IPv4 fallback trial. After permanent deployment, both tracking chains were empty and both default DROP counters read zero at sampling. IPv6 kernel forwarding was disabled at preflight. No IPv6 forwarding exercise was demonstrated.
+
+The owner confirmed fresh direct and subnet-routed SSH from Mint, private HTTPS, Homepage widgets, Kuma, Jellyfin playback, ARR and Seerr integrations, indexer connectivity and both Prometheus exporter targets. The final rollback timer and service were inactive. The owner applied runtime rules separately from the saved files without a UFW reload.
+
+For recovery, distinguish the two changes. Reverting only the routed default requires the protected pre-change UFW defaults file, the previous live IPv4 DROP and IPv6 ACCEPT policies and both families’ NEW TCP/UDP tracking rules. Reverting the earlier exception removal requires its own pre-change before.rules backup and corresponding runtime rules. Preserve the scoped INPUT rules. Verify live and saved state independently after recovery.
+
 ## Remaining checks
 
 - With local recovery available, verify an unauthorized new connection fails against a known listening host service while a permitted control succeeds. Check rule counters to establish the enforcement point.
 - Verify rule persistence after a controlled UFW reload and again after reboot. Recheck SSH, application paths, both exporters and Docker and Tailscale chain ordering.
-- Review broad OUTPUT and FORWARD exceptions, Tailscale overlap, UDP discovery and remaining direct publications separately. Phase 2 remains open.
+- Defer redundant UFW rule cleanup. Review UDP discovery and remaining direct publications separately. Phase 2 remains open.
