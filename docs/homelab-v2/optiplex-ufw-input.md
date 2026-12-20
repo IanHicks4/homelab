@@ -52,4 +52,4 @@ For recovery, distinguish the two changes. Reverting only the routed default req
 
 - With local recovery available, verify an unauthorized new connection fails against a known listening host service while a permitted control succeeds. Check rule counters to establish the enforcement point.
 - Verify rule persistence after a controlled UFW reload and again after reboot. Recheck SSH, application paths, both exporters and Docker and Tailscale chain ordering.
-- Defer redundant UFW rule cleanup. Review UDP discovery and remaining direct publications separately. Phase 2 remains open.
+- Defer redundant UFW rule cleanup. The [UDP discovery review](net-02-ingress-matrix.md#udp-discovery) is complete. Review remaining direct publications separately. Phase 2 remains open.

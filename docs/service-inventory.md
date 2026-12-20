@@ -370,7 +370,7 @@ Purpose:
 Ports and routes:
 
 - Homepage: internal Docker endpoint `homepage:3000` behind Caddy HTTPS.
-- Glances: `network_mode: host`, web service bound to `100.77.136.106:61208`
+- Glances: `network_mode: host`, web service bound to `100.77.136.106:61208`, Zeroconf disabled with `--disable-autodiscover`
 - Caddy route `home.kai.coach`
 - Caddy route `status.kai.coach`
 

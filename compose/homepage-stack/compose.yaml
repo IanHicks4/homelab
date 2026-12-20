@@ -33,7 +33,7 @@ services:
       start_period: 40s
     environment:
       - TZ=America/New_York
-      - GLANCES_OPT=-w -B 100.77.136.106
+      - GLANCES_OPT=-w -B 100.77.136.106 --disable-autodiscover
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /etc/os-release:/etc/os-release:ro

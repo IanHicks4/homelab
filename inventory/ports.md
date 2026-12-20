@@ -34,4 +34,5 @@
 - `22/tcp` → SSH
 - `41641/udp` → Tailscale
 - `53/tcp` / `53/udp` → systemd-resolved on localhost
-- `5353/udp` → Avahi/mDNS-style listener shown on multiple interfaces
+- `5353/udp` → Glances Zeroconf disabled. No listener observed after the change.
+- `7359/udp` → Jellyfin wildcard IPv4 listener retained for [LAN discovery](../docs/homelab-v2/net-02-ingress-matrix.md#udp-discovery).
