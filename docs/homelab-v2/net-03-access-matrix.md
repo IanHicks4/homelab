@@ -9,7 +9,7 @@ The owner deployed and accepted grants 1–14 on December 15, 2026 and added gra
 | 1 | Desktop, Mint | `tag:prod-server`, `tag:hypervisor`, `tag:infra-dns`, codex-lab | TCP 22 for administration | Both source and destination families for each device. iPhone, codex-lab, Apple TV and osint-lab denial samples. |
 | 2 | Desktop, Mint | Routed `192.168.1.0/24` | Owner-approved full subnet administration using `ip: ["*"]`. Includes LAN management, router bookmark and secondary Pi-hole DNS. | Both devices to infrastructure LAN SSH, Proxmox, Caddy, Jellyfin, secondary Pi-hole web and TCP/UDP DNS, router HTTP and desktop SMB. |
 | 3 | Desktop, Mint, iPhone | `tag:prod-server` | TCP 80 and 443 for Caddy HTTP and HTTPS, and TCP 8096 for direct Jellyfin | Both address families for each client. codex-lab, Apple TV and osint-lab denied on all three ports. |
-| 4 | Desktop, Mint, iPhone | OptiPlex Tailnet IPv4 | TCP 6767 Bazarr, 7878 Radarr, 8080 qBittorrent, 8082 Speedtest Tracker, 8083 Calibre Web Automated, 8084 Shelfmark, 8085 IT Tools, 8989 Sonarr, 9696 Prowlarr and 61208 Glances | Ten published ports remain. TCP 3000 denials and other regression samples are recorded in the current policy. |
+| 4 | Desktop, Mint, iPhone | OptiPlex Tailnet IPv4 | TCP 6767 Bazarr, 7878 Radarr, 8080 qBittorrent, 8082 Speedtest Tracker, 8989 Sonarr, 9696 Prowlarr and 61208 Glances | Seven ports remain in the [candidate](net-03-findings.md#private-application-policy). TCP 8083–8085 denials await live policy validation. TCP 3000 denials and other regression samples are recorded in the current policy. |
 | 5 | Desktop, Mint, iPhone | `tag:hypervisor` | TCP 8006 for Proxmox web and API on the node | Both families for each client. codex-lab, Apple TV and osint-lab denied. |
 | 6 | Desktop, Mint, iPhone | Pi Tailnet IPv4 `100.111.36.105` | TCP 80 and 443 for the primary Pi-hole UI | Both ports allowed for all three clients. The OptiPlex widget has its own TCP 80 grant. |
 | 7 | Desktop, Mint, iPhone, codex-lab, `tag:prod-server`, `tag:hypervisor` | Pi Tailnet IPv4 `100.111.36.105` | TCP and UDP 53 to the configured primary resolver | Both protocols independently asserted for every listed source. Apple TV and osint-lab denied on both. |
@@ -29,9 +29,9 @@ The IPv4-only publications and IPv4 subnet use IPv4 packet sources. Dual-stack d
 | Application or link | Required client path |
 | --- | --- |
 | Homepage | `home.kai.coach` over Caddy HTTPS with Authelia. TCP 3000 is internal to the Docker network. [PR #97 evidence](net-02-ingress-matrix.md#pr-97-direct-port-hardening) |
-| Books, Paperless, Vaultwarden, Authelia, Uptime Kuma, Grafana, Vikunja | Homepage HTTPS links via Caddy. Shelfmark remains reachable at its private Caddy hostname. Calibre's direct 8083 and Shelfmark's direct 8084 are retained for the initial rollout pending the direct-publication review. |
+| Books, Shelfmark, IT Tools, Paperless, Vaultwarden, Authelia, Uptime Kuma, Grafana, Vikunja | Private HTTPS via Caddy. Homepage checks Calibre and IT Tools over Docker. Host publications 8083–8085 retired. |
 | Immich, Seerr, Jellyfin | HTTPS via the established Caddy routes, including public access where already configured. Jellyfin also uses direct TCP 8096. |
-| IT Tools, Speedtest Tracker, Glances, Bazarr, Radarr, qBittorrent, Sonarr, Prowlarr | Direct IPv4 publications in grant 4. IT Tools has an existing reverse-proxy baseline issue. |
+| Speedtest Tracker, Glances, Bazarr, Radarr, qBittorrent, Sonarr, Prowlarr | Direct IPv4 access in grant 4. |
 | Proxmox and both Pi-hole UIs | `p360:8006` on the verified LAN or Tailnet address and the two explicit Pi-hole URLs. Proxmox browser shell access remains subject to Proxmox permissions. |
 | Homepage Quick Links | The router admin bookmark is covered by Desktop and Mint's LAN grant. The owner confirmed that `http://192.168.1.1` redirects with HTTP 301 to `https://192.168.1.1/` and that the bookmark works on iPhone over cellular with Tailscale enabled. The owner verified the redirect again after deployment. Tailscale and GitHub administration bookmarks use their public services and existing sign-in. |
 

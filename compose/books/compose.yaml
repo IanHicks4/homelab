@@ -14,8 +14,6 @@ services:
       - ./calibre-web-automated/config:/config
       - /mnt/media/books/ingest:/cwa-book-ingest
       - /mnt/media/books/library:/calibre-library
-    ports:
-      - "100.77.136.106:8083:8083"
     networks:
       - default
       - proxy
@@ -34,8 +32,6 @@ services:
       - ./shelfmark/config:/config
       - /mnt/media/books/ingest:/books
       - /mnt/media:/media
-    ports:
-      - "100.77.136.106:8084:8084"
     networks:
       - default
       - proxy

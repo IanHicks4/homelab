@@ -22,6 +22,6 @@
 | FlareSolverr | server | Cloudflare challenge helper | Port 8191 |
 | Recyclarr | server | arr profile sync | Internal/background |
 | Vaultwarden | server | Password manager | Port 8088 / `vault.kai.coach` |
-| Calibre Web Automated | server | Book library management and web access | Active internal/private; Tailscale `100.77.136.106:8083` / `books.kai.coach` |
-| Shelfmark | server | Book search and viewing | Active internal/private; Tailscale `100.77.136.106:8084` / `shelf.kai.coach` |
+| Calibre Web Automated | server | Book library management and web access | Active internal/private; Caddy HTTPS via `books.kai.coach` |
+| Shelfmark | server | Book search and viewing | Active internal/private; Caddy HTTPS via `shelf.kai.coach` |
 | Paperless-ngx | server (OptiPlex) | Active document management for scanned paper records, OCR/search, metadata/tagging, and personal/project records | Internal/private via `paperless.kai.coach`; no direct host port |

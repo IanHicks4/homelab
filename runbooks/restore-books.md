@@ -12,7 +12,7 @@ No books backup design or tested restore procedure exists yet. Do not treat this
 - `shelfmark` for searching and viewing books.
 - A project-local Docker network named `books_default`.
 - The external Docker network named `proxy` for the existing internal Caddy routes.
-- Direct Tailscale-bound ports `100.77.136.106:8083` and `100.77.136.106:8084`.
+- Private Caddy access via the proxy network. No host port mappings.
 
 Required paths:
 
@@ -62,7 +62,7 @@ No books backup script exists. No books backup was found by the audit, and no re
 - Do not commit databases, settings containing identities or credentials, generated secrets, keys, covers, plugins, logs, caches, thumbnails, conversion files, or queues.
 - Do not infer application data from `.env.example`; it contains examples, not audited live values.
 - Do not start the stack until `/mnt/media` and the required books paths are confirmed mounted. An absent media mount can redirect writes to the host root filesystem.
-- Do not narrow Shelfmark's `/mnt/media` mount, remove direct Tailscale ports, change Caddy, or change image tags as part of a restore.
+- Do not narrow Shelfmark's `/mnt/media` mount, restore direct Tailscale ports, change Caddy, or change image tags as part of a restore.
 
 ## Restore Assumptions
 
@@ -131,7 +131,7 @@ The audited stack has no declared inter-service dependency. Once files, mounts, 
 - [ ] Both `calibre-web-automated` and `shelfmark` containers are running and healthy.
 - [ ] `books.kai.coach` is reachable from an intended internal client and uses the expected internal TLS trust path.
 - [ ] `shelf.kai.coach` is reachable from an intended internal client and uses the expected internal TLS trust path.
-- [ ] Direct Tailscale endpoints on ports `8083` and `8084` are reachable if the human still intends them.
+- [ ] Neither application publishes a host port. Verify private HTTPS and Homepage integration.
 - [ ] The existing public internet does not become an assumed or newly enabled access path.
 - [ ] Calibre Web Automated sees the expected library.
 - [ ] The shared ingest workflow accepts and processes a non-sensitive test item as intended.
@@ -162,7 +162,7 @@ Do not create or deploy a backup script until those decisions have human approva
 
 - Treat the book library, user data, application databases, generated secrets, and both config directories as sensitive.
 - Keep runtime state, media, credentials, keys, tokens, cookies, plugins, covers, logs, and caches out of Git.
-- The direct ports are bound to the audited Tailscale address; do not broaden them during recovery.
+- Keep the retired direct ports unpublished during recovery.
 - The Caddy routes use internal TLS and must not be described as public based on route presence alone.
 - Shelfmark's broad writable `/mnt/media` mount is intentional current state but deserves a separate least-scope review after recovery is proven.
 - Floating image tags are preserved from the audit; version policy is a separate reviewed task.
