@@ -48,8 +48,17 @@ The owner confirmed fresh direct and subnet-routed SSH from Mint, private HTTPS,
 
 For recovery, distinguish the two changes. Reverting only the routed default requires the protected pre-change UFW defaults file, the previous live IPv4 DROP and IPv6 ACCEPT policies and both families’ NEW TCP/UDP tracking rules. Reverting the earlier exception removal requires its own pre-change before.rules backup and corresponding runtime rules. Preserve the scoped INPUT rules. Verify live and saved state independently after recovery.
 
+## Reload and reboot validation
+
+On December 20, 2026 the owner tested a controlled UFW reload followed by a separate OptiPlex reboot. The reload preserved the observed forwarding order and UFW status. The owner canceled the rollback timer after functional checks. It was inactive with no recorded execution in the checked interval.
+
+After reboot, UFW status and the sorted running container inventory (names, images and published ports) matched the baseline. All 38 containers returned, the media drive mounted and both exporters reported up. The owner confirmed fresh direct and routed SSH, Homepage widgets, Kuma, Jellyfin, Immich, Vaultwarden, private Books, Shelfmark and IT Tools HTTPS, and Seerr and ARR integrations.
+
+- Both families retained INPUT and FORWARD DROP policies, Tailscale first on INPUT and empty UFW forwarding tracking chains. Both scoped IPv4 bridge INPUT rules persisted. IPv4 forwarding was on and IPv6 forwarding was off.
+- In both FORWARD chains the order changed from `ts-forward` → `DOCKER-USER` → `DOCKER-FORWARD` to `DOCKER-USER` → `DOCKER-FORWARD` → `ts-forward`. UFW followed all three. The IPv4 filter diff also showed reordered Docker rules and reassigned container addresses.
+- The tested paths passed. Earlier Docker verdicts can terminate processing before Tailscale sees a forwarded packet. Recheck order after service lifecycle changes. Successful application checks alone cannot establish equivalent filtering for all sources. No rule reordering was applied.
+
 ## Remaining checks
 
 - With local recovery available, verify an unauthorized new connection fails against a known listening host service while a permitted control succeeds. Check rule counters to establish the enforcement point.
-- Verify rule persistence after a controlled UFW reload and again after reboot. Recheck SSH, application paths, both exporters and Docker and Tailscale chain ordering.
 - Defer redundant UFW rule cleanup. The [UDP discovery review](net-02-ingress-matrix.md#udp-discovery) is complete. Review remaining direct publications separately. Phase 2 remains open.
