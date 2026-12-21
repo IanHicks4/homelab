@@ -57,10 +57,18 @@ On December 14, 2026, the owner formally accepted Phase 1 with the documented re
 - [ ] Backup alerts and restore runbooks cover stale, missing and failed points. Deferred cases include independent No Data, controlled partial-series disappearance, invalid recovery artifacts and explicit `DatasourceError` resolved delivery. Demonstrate independent monitoring during primary-host loss.
 - [ ] RPO and RTO agreed per failure scenario; one-hour target tested where applicable; unmet objective documented rather than claimed.
 
+## Phase 2 owner acceptance
+
+On December 20, 2026 the owner accepted Phase 2 with the [documented limitations](phase-2-network-planning.md#acceptance-evidence-and-follow-ups) and approved moving to Phase 3 planning. Unchecked criteria below still require evidence for their full scope. Recovery prerequisites and separate production approvals remain in force.
+
 ## Network and DNS
 
+- [x] Review observed IPv4 routes on P360, codex-lab and OptiPlex and the OptiPlex Docker subnets. No actionable conflict found in scope.
+- [x] Confirm both Pi-holes use local Unbound and check each resolver with signed and deliberately invalid DNSSEC queries.
+- [x] Verify [firewall persistence](optiplex-ufw-input.md#reload-and-reboot-validation) on tested paths after UFW reload and reboot. Forwarding order changed.
+
 - [x] Owner implemented the revised DHCP pool and verified retained reservations, sampled administrative and SMB connectivity, both resolvers independently and existing codex-lab access on December 14, 2026. [NET-01 evidence](phase-2-network-planning.md#net-01-allocation-implementation)
-- [x] NET-02 production implementation completed with owner-confirmed trusted-client and monitoring acceptance. The owner accepted the deferral of independent post-deployment WAN checks. NET-02 is accepted with documented residual risks upon owner approval and merge of PR #90. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
+- [x] NET-02 production implementation completed with owner-confirmed trusted-client and monitoring acceptance. The owner accepted the deferral of independent post-deployment WAN checks. NET-02 was accepted with residual risks through PR #90. [NET-02 production evidence](net-02-ingress-matrix.md#owner-reported-production-implementation-and-acceptance)
 - [x] Restrict OptiPlex Node Exporter and retire Homepage direct host and Tailnet access. The owner verified scrape health, sampled Desktop denial on TCP 9100 and the retained Homepage paths. [PR #97 validation](net-02-ingress-matrix.md#pr-97-direct-port-hardening)
 - [ ] Review LAN, VPN, container and lab route overlaps and observe representative client lease renewals over time.
 - [ ] Required LAN, remote and public flows pass; unauthorized public/private/admin paths fail.
