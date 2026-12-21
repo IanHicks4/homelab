@@ -82,6 +82,17 @@ On December 20, 2026 the owner accepted Phase 2 with the [documented limitations
 - [ ] Client resolution survives each single-resolver outage and both services recover on boot; monitor detects failed resolver.
 - [ ] DNS configuration changes are repeatable and independently recoverable.
 
+## Phase 3 infrastructure automation
+
+[Approved AUT-01 design and sequence](phase-3-automation.md). Record lab and production evidence separately.
+
+- [ ] Recreate the pinned toolchain and verify lab targets and credential separation.
+- [ ] Exercise all six audit outcomes, including two missing Compose files. Verify no writes to inspected resources, secret disclosure or changes to unmanaged files.
+- [ ] Verify guest reset, isolation from production and backup peers, approved management connectivity and persistence, including IPv6 where enabled.
+- [ ] Demonstrate repeatable dry runs, scoped application on a fresh guest, a second run with zero changes and recovery from deliberate drift.
+- [ ] Demonstrate failed validation blocks promotion and a tested rollback restores the prior state.
+- [ ] Record separate owner decisions for production inspection and adoption, with revision, validation and rollback evidence for any approved work. Document deferrals and residual risks for owner acceptance.
+
 ## Compute, applications and observation
 
 - [ ] Hypervisor backups, startup order, package status and provisioning validated; no unused service retired without dependency check.

@@ -21,7 +21,7 @@ Date: 2026-12-02. This register distinguishes owner-confirmed requirements from 
 | ADR-015 | Continue Docker Compose; no Kubernetes or distributed storage in initial architecture. | Proposed |
 | ADR-016 | Use existing application-aware scripts and SMB target initially. See ADR-022 for desktop and local Restic policy and ADR-023 for independent protection. | Proposed implementation |
 | ADR-017 | Recovery-first sequencing; require evidence before disruptive changes. | Proposed |
-| ADR-018 | Retain existing Git workflow, add Ansible/cloud-init incrementally and isolate runners. | Proposed |
+| ADR-018 | [Adopt Git, Ansible and cloud-init incrementally](phase-3-automation.md). Isolate lab execution and retain owner-controlled production promotion. | Design approved December 20, 2026. Implementation pending. |
 | ADR-019 | Retain/explore selected workloads; archive unnecessary lab workloads rather than automatically delete. | Confirmed scope / proposed lifecycle |
 | ADR-020 | Prioritize backup storage and power resilience over performance hardware if funding is allocated. | Proposed |
 | ADR-021 | Adopt scenario-specific RTOs and critical application RPOs of 6 hours for Vaultwarden and 24 hours each for Immich and Paperless. Validate against usable recovery points and timed restores. | Owner-approved policy in Phase 1.2 |
