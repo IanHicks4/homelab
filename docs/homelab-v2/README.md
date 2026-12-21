@@ -29,6 +29,7 @@ The first implementation milestone is recovery readiness. No production configur
 | [Phase 1.4 runtime validation](backup-runtime-validation.md) | Isolated Local Restic, CIFS, Vaultwarden, Paperless and Immich results |
 | [Phase 1.4 monitoring and scheduler validation](backup-monitoring-runtime-validation.md) | Regular Local Restic dispatch, isolated alert delivery and focused MON-F01 mitigation |
 | [Phase 2 network planning](phase-2-network-planning.md) | Network evidence, acceptance and outstanding checks |
+| [Phase 3 automation](phase-3-automation.md) | AUT-01 decisions, drift reporting and validation gates |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
