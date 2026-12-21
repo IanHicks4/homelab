@@ -61,4 +61,4 @@ After reboot, UFW status and the sorted running container inventory (names, imag
 ## Remaining checks
 
 - With local recovery available, verify an unauthorized new connection fails against a known listening host service while a permitted control succeeds. Check rule counters to establish the enforcement point.
-- Defer redundant UFW rule cleanup. The [UDP discovery review](net-02-ingress-matrix.md#udp-discovery) is complete. Review remaining direct publications separately. Phase 2 remains open.
+- Defer redundant UFW rule cleanup. The [UDP discovery review](net-02-ingress-matrix.md#udp-discovery) is complete. The owner confirmed browser use of the seven retained application ports and [accepted Phase 2 with limitations](acceptance-criteria.md#phase-2-owner-acceptance).

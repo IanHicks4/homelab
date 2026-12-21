@@ -1,6 +1,6 @@
 # Homelab 2.0
 
-**Status:** Phase 1 accepted December 14, 2026 with residual risks and operational follow-ups. Phase 2 network planning is underway.
+**Status:** Phase 1 accepted December 14, 2026 with residual risks and operational follow-ups. [Phase 2 accepted](acceptance-criteria.md#phase-2-owner-acceptance) December 20, 2026 with documented limitations. Phase 3 planning begins with AUT-01 infrastructure automation.
 **Discovery baseline:** 2026-12-02
 **Change class:** Repository engineering and isolated synthetic validation
 
@@ -28,7 +28,7 @@ The first implementation milestone is recovery readiness. No production configur
 | [Consolidated lab validation](backup-deployment-lab-validation.md) | Disposable validation and individually approved rollout gates |
 | [Phase 1.4 runtime validation](backup-runtime-validation.md) | Isolated Local Restic, CIFS, Vaultwarden, Paperless and Immich results |
 | [Phase 1.4 monitoring and scheduler validation](backup-monitoring-runtime-validation.md) | Regular Local Restic dispatch, isolated alert delivery and focused MON-F01 mitigation |
-| [Phase 2 network planning](phase-2-network-planning.md) | Repository evidence, owner information needs and proposed network validation |
+| [Phase 2 network planning](phase-2-network-planning.md) | Network evidence, acceptance and outstanding checks |
 | [Migration roadmap](migration-roadmap.md) | Sequenced implementation and gates |
 | [Acceptance criteria](acceptance-criteria.md) | Testable completion criteria |
 
