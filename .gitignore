@@ -67,3 +67,6 @@ compose/paperless/**/*.log
 compose/paperless/**/secret*
 compose/paperless/**/secrets*
 compose/paperless/**/key*
+
+# Python virtual environments
+.venv/
