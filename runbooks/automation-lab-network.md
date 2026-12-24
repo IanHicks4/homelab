@@ -82,7 +82,7 @@ on bridge creation unverified.
 
 ### Isolated results · 2026-12-24 UTC
 
-All three scenarios passed on Ubuntu 24.04.5, kernel 6.8.0-155-generic,
+At baseline commit `167eff7`, all three scenarios passed on Ubuntu 24.04.5, kernel 6.8.0-155-generic,
 systemd 255 and QEMU 8.2.2. The helper, policy and unit match `3b1b455`
 after merging main at `039d066`. The base digest matched before and after.
 
@@ -136,6 +136,12 @@ dependency without a separate review. The oneshot unit stays active after
 startup. Starting an active unit can be a no-op. Reload calls verify only.
 The helper's repeated start verifies observed state and refuses drift.
 An active unit alone is not proof of healthy networking.
+
+After that baseline, the helper validates persisted identities before
+start, verify or stop. Invalid JSON or incomplete or mistyped identities
+must produce an "Invalid ownership marker" refusal without a traceback
+or changes to resources. Partial in-memory startup cleanup is separate.
+The revised guest scenarios require a fresh run before acceptance.
 
 A root-private marker in /run records namespace device and inode, bridge
 index and veth indices. A nonblocking lock serializes this helper only.
