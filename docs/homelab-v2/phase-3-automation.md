@@ -41,7 +41,7 @@ The owner reported simultaneous content and mode drift in the single-file exerci
 
 On codex-lab the [regression suite](../../tests/ansible/test_audit.py) passed eight test methods with no skips. All three destinations initially matched. After the harness removed Homepage and IT-Tools, two consecutive audits reported both missing and Jellyfin matching. The missing paths stayed absent. Restoring both through the harness returned three matches. Deployment snapshots including an unmanaged file remained stable across each inspection. Invalid prerequisites stopped reporting.
 
-This evidence covers localhost synthetic behavior only. Ownership mismatches and concurrent replacement remain untested. Phase 3.2E awaits owner review and AUT-01 remains open.
+This evidence covers localhost synthetic behavior only. Ownership mismatches and concurrent replacement remain untested. The owner reran all eight tests, confirmed the three-match, two-missing, three-match sequence, removed both workspaces and merged [PR #107](https://github.com/IanHicks4/homelab/pull/107). Phase 3.2 is accepted. AUT-01 remains open.
 
 ## Sequence and gates
 
@@ -56,6 +56,6 @@ This evidence covers localhost synthetic behavior only. Ownership mismatches and
 | 3.6 | With separate approval, reconcile selected production paths and perform an audit-only pilot. |
 | 3.7 | For any approved adoption, record the exact revision, targets, expected impact, recovery point, rollback triggers and operator. Verify health and access afterward. Record exceptions and request owner acceptance. |
 
-The owner observed a LAN-connected DHCP template and an existing backup namespace. Verify inherited settings before first boot. Bridge persistence, filtering, peer isolation and the management path remain unverified. Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. Guest selection and desktop execution details remain open.
+The owner observed a LAN-connected DHCP template and an existing backup namespace. Verify inherited settings before first boot. [Bridge configuration and activation](phase-3-network-validation.md) are verified. Reboot persistence, filtering, peer isolation and the management path remain unverified. Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. Guest selection and desktop execution details remain open.
 
 Keep runtime evidence outside Git. Follow [change control](../change-control.md) and the [review checklist](../pr-review-checklist.md). DNS modernization stays in Phase 4 and general guest lifecycle work in Phase 5.
