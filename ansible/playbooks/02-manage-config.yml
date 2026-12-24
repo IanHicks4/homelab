@@ -1,0 +1,46 @@
+---
+- name: Manage a synthetic application configuration
+  hosts: automation_lab
+  gather_facts: false
+  become: false
+
+  vars:
+    lab_dir: "{{ lookup('ansible.builtin.env', 'AUT01_LAB_DIR') }}"
+
+  tasks:
+    - name: Validate execution scope and workspace path
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['localhost']
+          - inventory_hostname == 'localhost'
+          - ansible_connection == 'local'
+          - lab_dir is match('^/tmp/aut01-lab[.][A-Za-z0-9]{8}$')
+        fail_msg: Invalid execution scope or lab workspace.
+
+    - name: Inspect the disposable workspace
+      ansible.builtin.stat:
+        path: "{{ lab_dir }}"
+        follow: false
+      register: workspace
+
+    - name: Verify the workspace is a private directory
+      ansible.builtin.assert:
+        that:
+          - workspace.stat.exists
+          - workspace.stat.isdir
+          - not workspace.stat.islnk
+          - workspace.stat.mode == '0700'
+          - workspace.stat.pw_name == lookup('ansible.builtin.pipe', 'id -un')
+        fail_msg: Workspace safety checks failed.
+
+    - name: Ensure application configuration matches desired state
+      ansible.builtin.copy:
+        dest: "{{ lab_dir }}/application.conf"
+        mode: "0640"
+        follow: false
+        content: |
+          [application]
+          environment=lab
+          log_level=info
+          monitoring=enabled
+          port=8080

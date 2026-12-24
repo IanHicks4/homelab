@@ -1,0 +1,26 @@
+---
+- name: Validate the local automation environment
+  hosts: automation_lab
+  gather_facts: false
+  become: false
+
+  tasks:
+    - name: Confirm execution is restricted to localhost
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['localhost']
+          - inventory_hostname == 'localhost'
+          - ansible_connection == 'local'
+        fail_msg: Execution scope is outside the approved lab.
+        success_msg: Localhost execution scope confirmed.
+
+    - name: Verify Ansible module execution
+      ansible.builtin.ping:
+
+    - name: Display the execution environment
+      ansible.builtin.debug:
+        msg:
+          - "Inventory host: {{ inventory_hostname }}"
+          - "Connection: {{ ansible_connection }}"
+          - "Python interpreter: {{ ansible_python_interpreter }}"
+          - "Ansible version: {{ ansible_version.full }}"
