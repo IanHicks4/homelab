@@ -1,8 +1,8 @@
 # P360 automation network · 3.3B.2a
 
-**Repository candidate only.** Review after [bridge reconciliation #108](https://github.com/IanHicks4/homelab/pull/108).
+**Draft candidate.** [Bridge reconciliation #108](https://github.com/IanHicks4/homelab/pull/108) has merged.
 The last observed live vmbr2 had a link-local IPv6 address and no ports.
-The changes below have no live validation or deployment authorization.
+The candidate has no P360 validation or deployment authorization.
 Do not attach a guest, install a relay or grant Codex access in this stage.
 
 ## Ownership and intended layout
@@ -43,7 +43,64 @@ systemd-analyze verify deploy/systemd/automation-lab-network.service
 git diff --check
 ```
 
-## Future isolated validation gate
+## Disposable Ubuntu validation
+
+Under isolated lab authorization, run the [QEMU driver](../tests/network/qemu_lab.py)
+as an ordinary user on codex-lab. Review the working tree first. The driver
+packages local files, including uncommitted edits. Never run the
+[guest script](../tests/network/guest.sh) or lifecycle helper on codex-lab.
+
+```sh
+bash -n tests/network/guest.sh
+python3 -IB tests/network/qemu_lab.py all
+```
+
+Use `normal`, `failure` or `service` in place of `all` for a targeted rerun.
+The driver checks the pinned SHA-256 of
+`~/labs/aut01-validation/images/ubuntu-24.04-server-cloudimg-amd64.img`
+before and after execution. It uses Python 3.11+, genisoimage, qemu-img
+and qemu-system-x86_64 with q35, TCG, CPU max, two vCPUs, 1536 MiB,
+default SeaBIOS and `-nic none`. Each scenario gets a separate 6 GiB
+QCOW2 overlay and read-only NoCloud CD. No shares or control channel
+are required. Allow 15 minutes per scenario and 20 for the reboot test.
+Ubuntu's wait-online service can time out with no NIC.
+
+The driver removes temporary media on exit and prints private serial log
+paths under `/tmp/aut01-evidence-*`. Keep them outside Git. Require the
+ordered guest PASS records, completion line and successful QEMU exit.
+Inspect the first failure before retrying on fresh media.
+
+The guest creates an empty Linux bridge with STP off and a two-second
+forward delay, then applies just the candidate sysctl file. A dummy
+interface, loopback, routing and forwarding settings provide comparison
+points. For the second boot a guest-only oneshot runs after systemd-sysctl
+and before the enabled candidate. Another runs after the candidate and
+cloud-final to check the changed kernel boot ID, service, topology and
+cleanup without manually starting the candidate. This substitutes for
+ifupdown2 and leaves Proxmox ordering and automatic policy application
+on bridge creation unverified.
+
+### Isolated results · 2026-12-24 UTC
+
+All three scenarios passed on Ubuntu 24.04.5, kernel 6.8.0-155-generic,
+systemd 255 and QEMU 8.2.2. The helper, policy and unit match `3b1b455`
+after merging main at `039d066`. The base digest matched before and after.
+
+| Scenario | Observed result |
+|---|---|
+| normal | Eight mock tests passed. The real kernel accepted the topology, route and policy. The root-owned 0600 marker stayed identical across repeated start and verify. Repeated stop and recreation passed. |
+| failure | Missing bridge, absent policy, unexpected address or member, overlapping route and occupied names blocked creation. Missing, permissive and incomplete markers blocked deletion. An incomplete JSON object raised KeyError. Foreign objects survived. |
+| recovery | An owned detached pair was removable. An unmarked partial pair required fixture cleanup. An extra route blocked verification and repeat start. An extra link and a live client blocked stop. Recovery and baseline comparisons passed. |
+| service | Unit verification, start, reload, failed reload on drift, stop, failed start without the bridge, restart and enabled startup on a second kernel boot passed. The candidate rebuilt the topology and stopped cleanly. |
+
+The first reboot harness created a cloud-final ordering cycle. Reject that
+run. The corrected checker is wanted by cloud-init.target and requires
+active cloud-final. The repeat had two distinct kernel boot IDs on one
+overlay and no ordering cycle. Partial states were constructed explicitly.
+Real interruption timing, competing administrators and namespace file
+descriptor holders remain untested.
+
+## Further validation gate
 
 Use only a separately approved disposable Linux environment with console
 recovery. Reconfirm the subnet against IP allocations, all routing tables,
