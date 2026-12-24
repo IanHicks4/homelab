@@ -178,12 +178,36 @@ def start():
         raise
 
 
+class MarkerError(RuntimeError):
+    pass
+
+
+def read_owner():
+    # Failed starts may hold partial state in memory. Disk records must be complete.
+    try:
+        owner = json.loads(STATE.read_text(encoding="utf-8"))
+    except (ValueError, RecursionError, OSError) as error:
+        raise MarkerError("Invalid ownership marker: cannot read JSON") from error
+
+    def positive(value):
+        return type(value) is int and value > 0
+
+    def identity(value):
+        return isinstance(value, list) and len(value) == 2 and all(map(positive, value))
+
+    if not (isinstance(owner, dict) and set(owner) == {"bridge", "namespace", "pair"}
+            and positive(owner["bridge"]) and identity(owner["namespace"])
+            and identity(owner["pair"])):
+        raise MarkerError("Invalid ownership marker: expected complete resource identities")
+    return owner
+
+
 def operate(action):
     if os.path.lexists(STATE):
         info = STATE.lstat()
         require(stat.S_ISREG(info.st_mode) and info.st_uid == 0
                 and info.st_mode & 0o077 == 0, "Untrusted ownership marker")
-        owner = json.loads(STATE.read_text())
+        owner = read_owner()
         if action == "stop":
             remove(owner)
             STATE.unlink()
@@ -203,5 +227,8 @@ if __name__ == "__main__":
     os.umask(0o077)
     with open("/run/automation-lab-network.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        operate(sys.argv[1])
+        try:
+            operate(sys.argv[1])
+        except MarkerError as error:
+            sys.exit(str(error))
         print(f"{NS}: {sys.argv[1]} successful")
