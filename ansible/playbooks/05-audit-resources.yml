@@ -1,0 +1,21 @@
+---
+- name: Audit synthetic Compose resources
+  hosts: automation_lab
+  gather_facts: false
+  become: false
+  vars_files:
+    - ../vars/resources.yml
+  tasks:
+    - name: Audit all reviewed resources
+      ansible.builtin.import_tasks: tasks/audit.yml
+
+    - name: Report configuration compliance
+      vars:
+        passed: "{{ audit_results | selectattr('compliant') | list | length }}"
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ passed == resources | length }}"
+          total: "{{ resources | length }}"
+          compliant_count: "{{ passed }}"
+          noncompliant_count: "{{ resources | length - passed }}"
+          results: "{{ audit_results }}"

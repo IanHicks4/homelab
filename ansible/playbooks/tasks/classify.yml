@@ -1,0 +1,118 @@
+---
+# stat resolves link metadata even with follow disabled. Check links first.
+- name: Start with no evidence for this destination
+  ansible.builtin.set_fact:
+    observed: {}
+    content: {}
+    actual: {}
+    findings: []
+    regular: false
+    digest_ok: false
+    metadata_ok: false
+    linked: "{{ (lab_dir ~ '/' ~ spec.destination) is link }}"
+
+- name: Report a link without inspecting its target
+  ansible.builtin.set_fact:
+    findings: [UNEXPECTED_TYPE]
+  when: linked
+
+- name: Establish existence and type without reading content
+  when: not linked
+  block:
+    - name: Collect destination metadata
+      ansible.builtin.stat:
+        path: "{{ lab_dir }}/{{ spec.destination }}"
+      register: observed
+
+    - name: Require conclusive type evidence
+      ansible.builtin.assert:
+        that:
+          - observed.stat.exists is boolean
+          - not observed.stat.exists or observed.stat.isreg is boolean
+
+    - name: Record absence or unexpected type
+      ansible.builtin.set_fact:
+        findings: >-
+          {{ ['MISSING'] if not observed.stat.exists
+             else ['UNEXPECTED_TYPE'] }}
+      when: not observed.stat.exists or not observed.stat.isreg
+
+    - name: Keep regular file metadata for independent checks
+      ansible.builtin.set_fact:
+        regular: true
+        actual: "{{ observed.stat }}"
+      when: observed.stat.exists and observed.stat.isreg
+
+  rescue:
+    - name: Record inconclusive inspection
+      ansible.builtin.set_fact:
+        findings: [UNKNOWN]
+
+- name: Compare content only for readable regular files
+  when: regular and actual.readable is true
+  block:
+    - name: Collect the observed digest
+      ansible.builtin.stat:
+        path: "{{ lab_dir }}/{{ spec.destination }}"
+        get_checksum: true
+      register: content
+
+    - name: Require evidence from the same file
+      ansible.builtin.set_fact:
+        digest_ok: >-
+          {{ content.stat.checksum is defined
+             and content.stat.checksum is match('^[0-9a-f]{64}\Z')
+             and content.stat.dev == actual.dev
+             and content.stat.inode == actual.inode
+             and content.stat.ctime == actual.ctime }}
+
+    - name: Record confirmed content drift
+      ansible.builtin.set_fact:
+        findings: [CONTENT_DRIFT]
+      when: digest_ok and content.stat.checksum != digests[spec.id]
+
+  rescue:
+    - name: Leave metadata available after a read failure
+      ansible.builtin.set_fact:
+        digest_ok: false
+
+- name: Evaluate deployment metadata independently
+  when: regular
+  block:
+    - name: Check for complete metadata
+      ansible.builtin.set_fact:
+        metadata_ok: >-
+          {{ actual.mode is string and actual.uid is integer
+             and actual.gid is integer }}
+
+    - name: Record confirmed metadata differences once
+      ansible.builtin.set_fact:
+        findings: "{{ findings + ['METADATA_DRIFT'] }}"
+      when: >-
+        (actual.mode is string and actual.mode != spec.mode)
+        or (actual.uid is integer and actual.uid != expected_uid)
+        or (actual.gid is integer and actual.gid != expected_gid)
+
+    - name: Flag missing evidence
+      ansible.builtin.set_fact:
+        findings: "{{ findings + ['UNKNOWN'] }}"
+      when: not digest_ok or not metadata_ok
+
+    - name: Confirm complete agreement
+      ansible.builtin.set_fact:
+        findings: [MATCH]
+      when:
+        - digest_ok and metadata_ok
+        - content.stat.checksum == digests[spec.id]
+        - actual.mode == spec.mode
+        - actual.uid == expected_uid and actual.gid == expected_gid
+        - findings == []
+
+- name: Append only sanitized evidence
+  vars:
+    result:
+      resource: "{{ spec.id }}"
+      compliant: "{{ findings == ['MATCH'] }}"
+      findings: "{{ findings if findings else ['UNKNOWN'] }}"
+  ansible.builtin.set_fact:
+    audit_results: "{{ audit_results + [result] }}"

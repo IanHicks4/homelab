@@ -1,0 +1,89 @@
+---
+- name: Inspect synthetic application configuration
+  hosts: automation_lab
+  gather_facts: false
+  become: false
+
+  vars:
+    lab_dir: "{{ lookup('ansible.builtin.env', 'AUT01_LAB_DIR') }}"
+    expected_file: >-
+      {{ playbook_dir }}/../../tests/ansible/fixtures/application.conf
+    observed_file: "{{ lab_dir }}/application.conf"
+    expected_mode: "0640"
+
+  tasks:
+    - name: Validate execution scope and workspace path
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['localhost']
+          - inventory_hostname == 'localhost'
+          - ansible_connection == 'local'
+          - lab_dir is match('^/tmp/aut01-lab[.][A-Za-z0-9]{8}$')
+        fail_msg: Invalid execution scope or lab workspace.
+
+    - name: Inspect the disposable workspace
+      ansible.builtin.stat:
+        path: "{{ lab_dir }}"
+        follow: false
+      register: workspace
+
+    - name: Verify workspace safety
+      ansible.builtin.assert:
+        that:
+          - workspace.stat.exists
+          - workspace.stat.isdir
+          - not workspace.stat.islnk
+          - workspace.stat.mode == '0700'
+          - workspace.stat.pw_name == lookup('ansible.builtin.pipe', 'id -un')
+        fail_msg: Workspace safety checks failed.
+
+    - name: Collect expected configuration metadata
+      ansible.builtin.stat:
+        path: "{{ expected_file }}"
+        checksum_algorithm: sha256
+        follow: false
+        get_mime: false
+        get_attributes: false
+      register: expected
+
+    - name: Validate reference configuration
+      ansible.builtin.assert:
+        that:
+          - expected.stat.exists
+          - expected.stat.isreg
+          - expected.stat.checksum is defined
+        fail_msg: Reference configuration is unavailable or invalid.
+
+    - name: Collect observed configuration metadata
+      ansible.builtin.stat:
+        path: "{{ observed_file }}"
+        checksum_algorithm: sha256
+        follow: false
+        get_mime: false
+        get_attributes: false
+      register: observed
+
+    - name: Display observed configuration metadata
+      ansible.builtin.debug:
+        msg:
+          - "Exists: {{ observed.stat.exists }}"
+          - "Regular file: {{ observed.stat.isreg | default(false) }}"
+          - "Symbolic link: {{ observed.stat.islnk | default(false) }}"
+          - "Owner: {{ observed.stat.pw_name | default('unknown') }}"
+          - "Group: {{ observed.stat.gr_name | default('unknown') }}"
+          - "Expected mode: {{ expected_mode }}"
+          - "Observed mode: {{ observed.stat.mode | default('unknown') }}"
+
+    - name: Compare configuration contents
+      ansible.builtin.debug:
+        msg: >-
+          Content matches:
+          {{ observed.stat.checksum == expected.stat.checksum }}
+      when: observed.stat.checksum is defined
+
+    - name: Compare configuration permissions
+      ansible.builtin.debug:
+        msg: >-
+          Permissions match:
+          {{ observed.stat.mode == expected_mode }}
+      when: observed.stat.isreg | default(false)

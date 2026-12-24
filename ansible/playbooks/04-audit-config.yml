@@ -1,0 +1,19 @@
+---
+- name: Audit the synthetic application configuration
+  hosts: automation_lab
+  gather_facts: false
+  become: false
+  vars:
+    resources:
+      - id: application.conf
+        reference: application.conf
+        destination: application.conf
+        mode: "0640"
+        ownership: operator
+  tasks:
+    - name: Audit the application
+      ansible.builtin.import_tasks: tasks/audit.yml
+
+    - name: Report configuration compliance
+      ansible.builtin.debug:
+        msg: "{{ audit_results | first }}"

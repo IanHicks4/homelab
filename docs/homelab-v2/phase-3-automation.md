@@ -35,6 +35,14 @@ Compare static files to the reviewed revision using SHA-256 and check metadata s
 
 Retain simultaneous findings. Missing evidence cannot count as a pass. A failed prerequisite or incomplete inspection blocks promotion.
 
+## Phase 3.2 synthetic evidence
+
+The owner reported simultaneous content and mode drift in the single-file exercise, reconciled it with playbook 02 and confirmed a match with 04. The [local audit guide](../../ansible/README.md#phase-32--synthetic-drift-audit) describes the shared classification tasks and the three inert Compose examples in 05.
+
+On codex-lab the [regression suite](../../tests/ansible/test_audit.py) passed eight test methods with no skips. All three destinations initially matched. After the harness removed Homepage and IT-Tools, two consecutive audits reported both missing and Jellyfin matching. The missing paths stayed absent. Restoring both through the harness returned three matches. Deployment snapshots including an unmanaged file remained stable across each inspection. Invalid prerequisites stopped reporting.
+
+This evidence covers localhost synthetic behavior only. Ownership mismatches and concurrent replacement remain untested. Phase 3.2E awaits owner review and AUT-01 remains open.
+
 ## Sequence and gates
 
 | Stage | Evidence needed to advance |
