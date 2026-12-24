@@ -134,8 +134,16 @@ failure)
     chmod 644 "$state"
     reject "Untrusted" helper stop
     chmod 600 "$state"
-    echo '{}' >"$state"
-    reject "KeyError" helper stop
+    for invalid in '{' '{}' '{"bridge":true,"namespace":[1,2],"pair":[3,4]}'; do
+        printf '%s\n' "$invalid" >"$state"
+        for action in start verify stop; do
+            reject "Invalid ownership marker" helper "$action"
+            if grep -Fq Traceback /run/rejection; then
+                exit 1
+            fi
+            [[ $(cat "$state") == "$invalid" ]]
+        done
+    done
     mv /run/original "$state"
     topology
     pass markers
