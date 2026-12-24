@@ -1,5 +1,6 @@
 """Repository-only unit tests. All network and process operations are doubles."""
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -80,6 +81,30 @@ class Lifecycle(unittest.TestCase):
         mock = patch.object(Path, "lstat", simulated)
         mock.start()
         self.addCleanup(mock.stop)
+
+    def test_invalid_persisted_markers(self):
+        self.launch()
+        original = lab.STATE.read_text()
+        owner = json.loads(original)
+        invalid = ["{", "null", "[]", "{}"]
+        for key in owner:
+            invalid.append(json.dumps({k: v for k, v in owner.items() if k != key}))
+        for fields in ({"bridge": True}, {"bridge": 0}, {"namespace": [1]},
+                       {"namespace": ["1", 2]}, {"pair": [1, False]},
+                       {"pair": [1, 2.0]}, {"pair": None}, {"extra": 1}):
+            invalid.append(json.dumps({**owner, **fields}))
+        before = self.calls.copy()
+        for raw in invalid:
+            lab.STATE.write_text(raw)
+            for action in ("start", "verify", "stop"):
+                with self.subTest(raw=raw, action=action):
+                    with self.assertRaisesRegex(lab.MarkerError, "Invalid ownership marker"):
+                        lab.operate(action)
+                    self.assertEqual(self.calls, before)
+                    self.assertEqual(lab.STATE.read_text(), raw)
+        lab.STATE.write_text(original)
+        lab.operate("verify")
+        lab.operate("stop")
 
     def test_round_trip(self):
         self.launch()
