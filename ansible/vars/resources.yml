@@ -1,0 +1,17 @@
+---
+resources:
+  - id: homepage
+    reference: homepage.compose.yml
+    destination: homepage.compose.yml
+    mode: "0640"
+    ownership: operator
+  - id: it-tools
+    reference: it-tools.compose.yml
+    destination: it-tools.compose.yml
+    mode: "0640"
+    ownership: operator
+  - id: jellyfin
+    reference: jellyfin.compose.yml
+    destination: jellyfin.compose.yml
+    mode: "0640"
+    ownership: operator

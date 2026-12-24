@@ -1,0 +1,93 @@
+---
+- name: Validate prerequisites and inspect the reviewed list
+  vars:
+    lab_dir: "{{ lookup('ansible.builtin.env', 'AUT01_LAB_DIR') }}"
+    fixture_root: "{{ playbook_dir }}/../../tests/ansible/fixtures"
+    safe_name: '^[a-z0-9][a-z0-9._-]{0,127}\Z'
+  module_defaults:
+    ansible.builtin.stat:
+      follow: false
+      get_mime: false
+      get_attributes: false
+      get_checksum: false
+      checksum_algorithm: sha256
+  block:
+    - name: Restrict execution to the local lab
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['localhost']
+          - inventory_hostname == 'localhost'
+          - ansible_connection == 'local'
+          - not (ansible_become | default(false) | bool)
+          - lab_dir is match('^/tmp/aut01-lab[.][A-Za-z0-9]{8}\Z')
+          - lab_dir is not link
+          - resources | type_debug == 'list'
+          - resources | length > 0
+
+    - name: Require safe basenames and explicit deployment policy
+      ansible.builtin.assert:
+        that:
+          - spec is mapping
+          - spec.id is string and spec.id is match(safe_name)
+          - spec.reference is string and spec.reference is match(safe_name)
+          - spec.destination is string and spec.destination is match(safe_name)
+          - spec.mode is string and spec.mode is match('^0[0-7]{3}\Z')
+          - spec.ownership == 'operator'
+        quiet: true
+      loop: "{{ resources }}"
+      loop_control:
+        loop_var: spec
+      no_log: true
+
+    - name: Check uniqueness and trusted fixture roots
+      ansible.builtin.assert:
+        that:
+          - >-
+            resources | map(attribute='id') | unique | length
+            == resources | length
+          - >-
+            resources | map(attribute='destination') | unique | length
+            == resources | length
+          - (playbook_dir ~ '/../../tests') is not link
+          - (playbook_dir ~ '/../../tests/ansible') is not link
+          - fixture_root is not link
+
+    - name: Initialize operator identity and report
+      ansible.builtin.set_fact:
+        expected_uid: "{{ lookup('ansible.builtin.pipe', 'id -u') | int }}"
+        expected_gid: "{{ lookup('ansible.builtin.pipe', 'id -g') | int }}"
+        audit_results: []
+        digests: {}
+
+    - name: Inspect the workspace
+      ansible.builtin.stat:
+        path: "{{ lab_dir }}"
+      register: workspace
+
+    - name: Require a private operator-owned directory
+      ansible.builtin.assert:
+        that:
+          - workspace.stat.exists and workspace.stat.isdir
+          - workspace.stat.mode == '0700'
+          - workspace.stat.uid == expected_uid
+
+    - name: Validate each reference before inspecting any deployment
+      ansible.builtin.include_tasks: reference.yml
+      loop: "{{ resources }}"
+      loop_control:
+        loop_var: spec
+        label: "{{ spec.id }}"
+
+    - name: Classify each destination independently
+      ansible.builtin.include_tasks: classify.yml
+      loop: "{{ resources }}"
+      loop_control:
+        loop_var: spec
+        label: "{{ spec.id }}"
+
+    - name: Require one result per reviewed resource in order
+      ansible.builtin.assert:
+        that:
+          - >-
+            audit_results | map(attribute='resource') | list
+            == resources | map(attribute='id') | list

@@ -1,0 +1,24 @@
+---
+- name: Reject linked or nonregular fixtures
+  ansible.builtin.assert:
+    that:
+      - (fixture_root ~ '/' ~ spec.reference) is not link
+      - (fixture_root ~ '/' ~ spec.reference) is file
+
+- name: Collect the trusted digest
+  ansible.builtin.stat:
+    path: "{{ fixture_root }}/{{ spec.reference }}"
+    get_checksum: true
+  register: reference
+
+- name: Require readable SHA-256 evidence
+  ansible.builtin.assert:
+    that:
+      - reference.stat.isreg and reference.stat.readable
+      - reference.stat.checksum is match('^[0-9a-f]{64}\Z')
+    quiet: true
+
+- name: Store the reference digest by identifier
+  ansible.builtin.set_fact:
+    digests: "{{ digests | combine({spec.id: reference.stat.checksum}) }}"
+  no_log: true
