@@ -1,0 +1,100 @@
+"""Run from codex-lab as an ordinary user. No host network operations."""
+import argparse
+import base64
+import hashlib
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+BASE = Path.home() / "labs/aut01-validation/images/ubuntu-24.04-server-cloudimg-amd64.img"
+SHA = "ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2"
+FILES = {
+    "scripts/network/automation-lab-network.py": "/usr/local/sbin/automation-lab-network.py",
+    "deploy/systemd/automation-lab-network.service": "/etc/systemd/system/automation-lab-network.service",
+    "configs/proxmox/p360/sysctl.d/90-automation-lab.conf": "/etc/sysctl.d/90-automation-lab.conf",
+    "tests/network/test_automation_lab.py": "/root/tests/network/test_automation_lab.py",
+    "tests/network/guest.sh": "/root/aut01.sh",
+}
+CASES = {
+    "normal": "mocks capabilities topology repeat cleanup recreate",
+    "failure": "bridge collisions markers partial drift recovery",
+    "service": "unit propagation restart enabled reboot cleanup",
+}
+
+
+def check_base():
+    with BASE.open("rb") as image:
+        if hashlib.file_digest(image, "sha256").hexdigest() != SHA:
+            raise RuntimeError("Base image mismatch")
+    print("Base SHA256 verified", SHA, flush=True)
+
+
+def scenario(name, evidence):
+    log = evidence / f"{name}.log"
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="aut01-") as work:
+        seed = f"""#cloud-config
+users: []
+disable_root: true
+ssh_pwauth: false
+package_update: false
+package_upgrade: false
+write_files:
+"""
+        for src, dest in FILES.items():
+            data = (ROOT / src).read_bytes()
+            seed += f"""  - path: {dest}
+    permissions: '0644'
+    encoding: b64
+    content: {base64.b64encode(data).decode()}
+"""
+        seed += f"runcmd:\n  - [/bin/bash, /root/aut01.sh, {name}]\n"
+        Path(work, "user-data").write_text(seed)
+        Path(work, "meta-data").write_text(f"instance-id: aut01-{name}\nlocal-hostname: aut01\n")
+        subprocess.run(["genisoimage", "-quiet", "-output", "seed.iso", "-volid", "cidata",
+                        "-joliet", "-rock", "user-data", "meta-data"], cwd=work, check=True, timeout=30)
+        subprocess.run(["qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b",
+                        BASE, "disk.qcow2", "6G"], cwd=work, check=True, timeout=30)
+        print(name, log, flush=True)
+        subprocess.run(["qemu-system-x86_64", "-machine", "q35,accel=tcg", "-cpu", "max",
+                        "-smp", "2", "-m", "1536", "-nic", "none", "-display", "none",
+                        "-monitor", "none", "-serial", f"file:{log}", "-cdrom", "seed.iso",
+                        "-drive", "file=disk.qcow2,format=qcow2,if=virtio"],
+                       cwd=work, check=True, timeout=1200 if name == "service" else 900)
+    check_results(name, log)
+
+
+def check_results(name, log):
+    lines = log.read_text(errors="replace").splitlines()
+    if any("ordering cycle" in line.lower() for line in lines):
+        raise RuntimeError(f"Boot ordering cycle in {log}")
+    # The serial getty can leave its prompt on the same line as a boot ID.
+    records = (line.removeprefix("aut01 login: ") for line in lines)
+    results = [line for line in records if line.startswith("AUT01 ")]
+    print(*results, sep="\n", flush=True)
+    boots = [line for line in results if re.fullmatch(r"AUT01 BOOT [0-9a-f-]{36}", line)]
+    expected = [f"AUT01 PASS {case}" for case in CASES[name].split()]
+    if name == "service":
+        if len(boots) != 2 or boots[0] == boots[1]:
+            raise RuntimeError("Expected two distinct boots")
+        expected.insert(expected.index("AUT01 PASS reboot"), boots[1])
+    if not boots or results != [boots[0], *expected, f"AUT01 COMPLETE {name}"]:
+        raise RuntimeError(f"Missing or unexpected results in {log}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("scenario", choices=[*CASES, "all"])
+    choice = parser.parse_args().scenario
+    if os.getuid() == 0 or os.geteuid() == 0:
+        parser.error("Use an unprivileged account")
+    os.umask(0o077)
+    check_base()
+    evidence = Path(tempfile.mkdtemp(dir="/tmp", prefix="aut01-evidence-"))
+    try:
+        for name in CASES if choice == "all" else [choice]:
+            scenario(name, evidence)
+    finally:
+        check_base()
