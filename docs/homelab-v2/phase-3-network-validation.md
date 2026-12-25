@@ -79,6 +79,29 @@ These stages granted no authority to attach guests, deploy a relay,
 grant Codex access or change firewall rules. Review guest port handling, filtering and permitted
 management separately. Verify denied paths and guest reset before acceptance.
 
+## Relay dependency check
+
+On December 25, 2026 the owner authorized read-only validation of the
+two existing backup aliases. Both use an SSH `ProxyCommand` from codex-lab
+to `codex-relay` on P360's Tailnet IPv4 address, TCP 22. The owner’s route
+lookup selected `tailscale0`. The isolated guest subnet is behind the
+relay. Reaching the relay itself depends on Tailscale.
+
+| Evidence | Result |
+|---|---|
+| Codex sandbox | Local socket creation was denied before any remote connection. These attempts cannot establish network policy enforcement. |
+| P360 before the owner tests | SSH was active, the backup namespace and connected route were present, and both guest VMs were running. The journal sample preceded the owner attempts. |
+| Owner shell on codex-lab | Both `backup-validation-01` and `backup-target-01` timed out during SSH banner exchange with exit 255. Neither returned a guest identity. |
+
+The [NET-03 matrix](net-03-access-matrix.md#relay-exception-under-review)
+predicts denial of the shared first hop. This is the leading explanation.
+The timeouts do not isolate the failing hop or prove the cause. The check
+did not test scheduled production backups or establish a production outage.
+
+[NET-03a](findings-register.md) remains open. The owner selected a
+[dedicated listener](phase-3-automation.md#restricted-relay-design).
+No relay, policy or guest changes were made during discovery.
+
 ## Original bridge recovery boundary
 
 The deployed service now depends on vmbr2. Resolve those dependencies
