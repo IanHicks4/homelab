@@ -1,13 +1,13 @@
-# P360 automation network · 3.3B.2a
+# P360 automation network lifecycle
 
-**Draft candidate.** [Bridge reconciliation #108](https://github.com/IanHicks4/homelab/pull/108) has merged.
-The last observed live vmbr2 had a link-local IPv6 address and no ports.
-The candidate has no P360 validation or deployment authorization.
+**Deployed on December 25, 2026.** The owner verified the running topology
+and enabled the service. [Deployment evidence and outstanding checks](../docs/homelab-v2/phase-3-network-validation.md)
+cover Stages A–C. P360 cold-boot behavior remains unverified.
 Do not attach a guest, install a relay or grant Codex access in this stage.
 
-## Ownership and intended layout
+## Ownership and layout
 
-| Source | Future P360 destination | Owner and mode |
+| Source | Installed P360 destination | Owner and mode |
 |---|---|---|
 | [Bridge policy](../configs/proxmox/p360/sysctl.d/90-automation-lab.conf) | /etc/sysctl.d/90-automation-lab.conf | root:root 0644 |
 | [Lifecycle helper](../scripts/network/automation-lab-network.py) | /usr/local/sbin/automation-lab-network.py | root:root 0644, invoked with isolated system Python |
@@ -100,7 +100,15 @@ overlay and no ordering cycle. Partial states were constructed explicitly.
 Real interruption timing, competing administrators and namespace file
 descriptor holders remain untested.
 
-## Further validation gate
+### Marker regression at `12fb377`
+
+The December 24 rerun passed all three offline scenarios, including a
+second guest boot and nine unit tests. Invalid records were rejected in
+45 mocked and nine guest cases across start, verify and stop. Malformed
+contents produced controlled refusals. Restoring the original marker
+allowed verification without rebuilding resources.
+
+## Disposable validation for future changes
 
 Use only a separately approved disposable Linux environment with console
 recovery. Reconfirm the subnet against IP allocations, all routing tables,
@@ -128,7 +136,23 @@ No automatic promotion follows a passing test.
    cleanup and remaining exceptions. Obtain independent approval for any
    P360 rollout with recovery access and bounded rollback.
 
-## Operating and recovery model
+## Normal operation on P360
+
+Use systemd for routine administration. On an authorized P360 console,
+inspect the unit and run the verification-only reload while active.
+
+```sh
+systemctl status automation-lab-network.service --no-pager
+systemctl is-enabled automation-lab-network.service
+systemctl reload automation-lab-network.service
+journalctl -u automation-lab-network.service -n 30 --no-pager
+```
+
+Confirm `verify successful` for this invocation. If the unit is inactive
+or verification fails, investigate before starting or restarting it.
+A restart tears down the network and recreates it. Drain clients first.
+Do not run manual lifecycle mutations alongside systemd.
+
 
 The unit orders startup after networking and system sysctls. Ordering
 does not guarantee dependencies succeeded. Never add a guest autostart
@@ -137,11 +161,10 @@ startup. Starting an active unit can be a no-op. Reload calls verify only.
 The helper's repeated start verifies observed state and refuses drift.
 An active unit alone is not proof of healthy networking.
 
-After that baseline, the helper validates persisted identities before
+The helper validates persisted identities before
 start, verify or stop. Invalid JSON or incomplete or mistyped identities
 must produce an "Invalid ownership marker" refusal without a traceback
 or changes to resources. Partial in-memory startup cleanup is separate.
-The revised guest scenarios require a fresh run before acceptance.
 
 A root-private marker in /run records namespace device and inode, bridge
 index and veth indices. A nonblocking lock serializes this helper only.
@@ -157,10 +180,34 @@ marker or conflicting resource may require manual recovery. Never adopt
 or delete by name alone. A failed stop may leave resources even if the
 unit is inactive. Resolve conflicts under owner review before retrying.
 
-For authorized rollback, drain users, verify ownership, stop the namespace
-service and verify the pair and namespace are gone. Remove only matching
-candidate artifacts, restore prior unit enablement and reload unit metadata.
-Restore the prior vmbr2 IPv6 policy and value only if separately approved
-and the bridge is still empty. Recheck management, routes, existing guest
-health and backup connectivity. Preserve vmbr2 and its original fragment.
-A Git revert cannot undo live changes.
+## Authorized recovery
+
+Stop on lost management access, unexpected routing or membership, changed
+artifact identity or failed verification. Use a recovery console as needed.
+Confirm the approved rollback target and compare installed files against
+the [deployment hashes](../docs/homelab-v2/phase-3-network-validation.md).
+The original timers and scripts under `/run` are transient.
+
+- **C to B.** Drain clients. Check the unit, drop-ins and enablement link.
+  Remove only the matching enablement link, stop the service and verify
+  teardown. Remove only the matching unit and run `systemctl daemon-reload`.
+  With systemd management removed, use the verified manual helper below
+  to restore Stage B. Confirm the namespace, pair and route.
+- **B to A.** Only after removing service management, drain clients and
+  invoke the same helper with `stop`. Verify the marker, namespace and
+  pair are gone before removing the matching helper. Preserve the bridge
+  and IPv6 policy.
+- **A to the original bridge.** Only with separate authorization and an
+  empty bridge, remove the matching policy and restore the previous
+  per-interface value of zero. Preserve the ifupdown2 fragment.
+
+Manual Stage B restoration only, after the C to B checks above:
+
+```sh
+/usr/bin/python3 -I /usr/local/sbin/automation-lab-network.py start &&
+    /usr/bin/python3 -I /usr/local/sbin/automation-lab-network.py verify
+```
+
+Stop on any refusal. Recheck fresh management access, routes, backup
+connectivity and existing guests after recovery. A Git revert cannot
+undo live changes.
