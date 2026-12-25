@@ -21,7 +21,7 @@ timer and confirmed both units inactive. Actual timed teardown was untested.
 |---|---|
 | Configuration parsed, bridge up, no members or IPv4 address | Empty internal bridge, ready for review before attachment |
 | Existing network file hashes and IPv4 routes unchanged | No observed change to the existing management or backup configuration |
-| Only new IPv6 route was link-local on vmbr2 | P360 still participates in IPv6 on this link |
+| Only new IPv6 route was link-local on vmbr2 | P360 had link-local IPv6 until Stage A below |
 | VMs 130, 150, 151 and CT 200 remained running | Guest process state only |
 
 The operator confirmed the fragment persisted on disk. Reboot behavior,
@@ -30,11 +30,64 @@ its own persistent IPv6 disable setting. No matching setting was deployed
 on vmbr2 during this change. No automation namespace, guest or relay was
 added. Leave the backup environment and primary bridge untouched.
 
-## Recovery boundary
+## 3.3B.2 · P360 lifecycle deployment
+
+On December 25, 2026 the owner approved and executed Stages A–C on P360
+(Proxmox VE 9.2.11, kernel 7.0.2-6-pve, systemd 257). This record summarizes
+owner-supplied console output and confirmations. The [runbook](../../runbooks/automation-lab-network.md)
+maps the installed files to [PR #109](https://github.com/IanHicks4/homelab/pull/109)
+at merge commit `c5447a2`. All three files were root:root, mode 0644.
+
+| Stage | Installed file | SHA-256 |
+|---|---|---|
+| A | `/etc/sysctl.d/90-automation-lab.conf` | `72f74564a2933e25f77e109e49d6480de1dd95f5b81d6c99e77f271bc858a3ec` |
+| B | `/usr/local/sbin/automation-lab-network.py` | `c64f8428cd69748251432c906de7514b346bd8b2d8d37195ea69956b89562ebe` |
+| C | `/etc/systemd/system/automation-lab-network.service` | `4870a2dd3c5a591b406b21d8022fa710f32252a25112e00b12bb639e057c8ca5` |
+
+- **A — Host IPv6.** Applying only `net.ipv6.conf.vmbr2.disable_ipv6=1`
+  removed the link-local address and the bridge's IPv6 routes. The bridge
+  stayed up and unaddressed. IPv4 routes and the vmbr0/vmbr1 settings held.
+- **B — Manual operation.** The owner confirmed start, verification, repeated
+  start, two stops and recreation. Only `al-host` joined `vmbr2`. Its peer
+  `al-ns` in `automation-lab-access` had `10.50.20.30/24`, the connected
+  subnet route and no default gateway. The physical NIC stayed on vmbr0.
+- **C — Service management.** Unit verification passed. Initial start and
+  reload preserved the Stage B ownership record. Stop removed the pair and
+  namespace while preserving the bridge and policy. Start and restart
+  recreated the pair. The host veth index changed from 79 to 80 to 81 while
+  the bridge stayed at 77. These are observations, not stable identifiers.
+  The final reload and helper verification passed. The unit was enabled
+  under `multi-user.target` and `active (exited)` with no drop-ins.
+
+The owner confirmed fresh SSH access after each stage. Host routes remained
+unchanged after Stage A. Backup namespace addressing, its connected route
+and guest running states remained intact. No failed units were reported.
+These checks did not exercise a backup restore or application health.
+
+The owner disarmed the 10-, 15- and 20-minute rollback timers respectively
+and confirmed the timer and service inactive in each case. Only the no-op
+rollback preflights ran. Actual timed recovery on P360 remains untested.
+
+### Open validation
+
+Phase 3.3 remains open. With separate approval and local recovery access,
+verify automatic IPv6 policy application when the bridge is created,
+startup ordering and topology after a P360 cold boot. The disposable
+Ubuntu reboot covered a synthetic bridge. No P360 reboot occurred here.
+
+These stages granted no authority to attach guests, deploy a relay,
+grant Codex access or change firewall rules. Review guest port handling, filtering and permitted
+management separately. Verify denied paths and guest reset before acceptance.
+
+## Original bridge recovery boundary
+
+The deployed service now depends on vmbr2. Resolve those dependencies
+under the [stage-specific recovery procedure](../../runbooks/automation-lab-network.md#authorized-recovery)
+before considering bridge removal.
 
 A Git revert only changes the repository. For separately authorized live
-rollback, confirm recovery access, compare the installed file to the digest
-above and verify no ports, guest definitions, namespace or other dependents
+rollback, confirm recovery access, compare the installed file to the bridge digest
+in 3.3B.1 and verify no ports, guest definitions, namespace or other dependents
 rely on vmbr2. Stop on discrepancies. Bring down only vmbr2 with the reviewed
 configuration still present. Verify removal before removing the matching
 fragment. Recheck routes, both management paths and existing guest health.
