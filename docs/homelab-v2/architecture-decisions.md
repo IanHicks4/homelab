@@ -28,6 +28,7 @@ Date: 2026-12-02. This register distinguishes owner-confirmed requirements from 
 | ADR-022 | Retain existing desktop power habits, add controlled retries and retain and improve local Restic initially. Desktop availability still limits off-host recovery-point currency. | Owner-approved policy in Phase 1.2 |
 | ADR-023 | Evaluate encrypted Restic backups to Backblaze B2 and to an offline/offsite external HDD. B2 leads on automation and low upfront cost. Offline drives offer isolation and require manual rotation. | Owner selected B2 for Immich and Vaultwarden at $5–10 per month. Broader selection remains open. [Offsite recovery policy](recovery-objectives.md#offsite-production-policy) |
 | ADR-024 | Evaluate backup cadences, an initial 30-minute retry interval, candidate retention and an online Vaultwarden database backup. Validate safety, capacity and recovery before deployment or pruning. | Proposed implementation |
+| ADR-025 | Centralize Ansible lab runs on codex-lab and use a [dedicated relay-only OpenSSH service](phase-3-automation.md#restricted-relay-design) on P360. Keep backup and automation identities separate. | Owner approved the design on December 25, 2026. Implementation and policy changes pending. |
 
 These consolidated IDs supersede informal conversation numbering; no old operational ADR files are changed.
 
