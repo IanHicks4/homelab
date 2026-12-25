@@ -43,6 +43,38 @@ On codex-lab the [regression suite](../../tests/ansible/test_audit.py) passed ei
 
 This evidence covers localhost synthetic behavior only. Ownership mismatches and concurrent replacement remain untested. The owner reran all eight tests, confirmed the three-match, two-missing, three-match sequence, removed both workspaces and merged [PR #107](https://github.com/IanHicks4/homelab/pull/107). Phase 3.2 is accepted. AUT-01 remains open.
 
+## Restricted relay design
+
+On December 25, 2026 the owner selected centralized lab execution and a
+dedicated relay listener ([ADR-025](architecture-decisions.md)). From
+Mint or desktop the owner connects to codex-lab, where Ansible runs for
+lab work. Production execution remains on an owner workstation.
+
+Opening administrative TCP 22 to codex-lab would require less maintenance
+but would expose the hypervisor's general SSH listener to the controller.
+A separate OpenSSH service adds a unit and startup dependency while
+preserving the existing management boundary.
+
+- Bind the proposed listener only to P360's Tailnet IPv4 address. Confirm
+  port availability before selecting TCP 2222. Test delayed Tailscale
+  readiness and bounded recovery with no wildcard fallback.
+- Admit only dedicated relay accounts using separate keys and forced
+  dispatchers. Deny interactive shells, PTYs and built-in forwarding.
+  Verify that relay identities cannot use administrative SSH. Any change
+  to that service requires separate review and recovery access.
+- Keep the backup dispatcher limited to the two approved backup guests.
+  Give automation a separate identity, namespace and fixed destination
+  on guest TCP 22. Authenticate the guest independently with a verified
+  host key. Existing backup authorization does not transfer to automation.
+
+This is design approval only. Validate in disposable guests before seeking
+approval for a listener, policy amendment or alias migration. Restore and
+verify both backup paths first. Require negative tests for administrative
+access, forwarding and cross-lab selectors. For a failed rollout, restore
+the prior aliases and policy, withdraw the new listener and recheck owner
+access. The prior state includes the [backup connectivity failure](phase-3-network-validation.md#relay-dependency-check).
+Rollback alone cannot establish recovery.
+
 ## Sequence and gates
 
 | Stage | Evidence needed to advance |
