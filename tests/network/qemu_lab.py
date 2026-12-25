@@ -31,7 +31,9 @@ CASES = {
     "relay": (
         "tools unit policy absent delayed lifecycle missing-key invalid-config "
         "backup automation host-pins downstream-auth relay-auth admin-auth "
-        "selectors terminal forwarding controls reboot cleanup"
+        "selectors terminal forwarding controls password-disabled locked expired "
+        "source restricted withdrawn restored exhausted no-auto-restart manual "
+        "compatibility candidate reboot cleanup"
     ),
 }
 REBOOT_CASES = {"service", "relay"}

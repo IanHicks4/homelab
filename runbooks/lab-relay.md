@@ -1,6 +1,6 @@
 # Restricted P360 SSH relay candidate
 
-Phase 3.3D2–D3 implements the listener portion of [ADR-025](../docs/homelab-v2/phase-3-automation.md#restricted-relay-design).
+Phase 3.3D2–D3.1 covers the listener portion of [ADR-025](../docs/homelab-v2/phase-3-automation.md#restricted-relay-design).
 Repository and isolated Ubuntu testing only. AUT-01 and NET-03a remain open.
 No downtime is expected from this work. Any live action below needs
 separate owner approval, console recovery and a preserved working owner
@@ -22,9 +22,8 @@ are trusted, root-controlled and free of unexpected links or ACLs.
 | codex-relay | /usr/local/libexec/lab-relay/backup | Existing dispatcher and connector in backup-lab-access, only backup-validation-01 and backup-target-01 on TCP 22 |
 | automation-relay | /usr/local/libexec/lab-relay/automation | Separate dispatcher in automation-lab-access, one owner-approved fixed guest on TCP 22 |
 
-These paths and the automation account are proposals. Before promotion,
-reconcile the backup path to the reviewed installed dispatcher and verify
-the existing selector protocol. Review the automation connector separately.
+These paths and the automation account are proposals. Resolve the backup
+path before promotion. Review the automation connector separately.
 Do not install the guest substitutes. Missing executables prevent usable
 sessions but do not fail sshd syntax checks. Keep authorization absent
 until each path is verified. Require exact whole-string selectors from
@@ -81,8 +80,8 @@ keys. Do not unlock an existing identity to make a check pass.
 5. Stage only approved distinct transport public keys in root:root 0644
    files named exactly for the logins under the new authorized_keys
    directory. Require `restrict` and a verified source `from=` constraint.
-   Review these extra key options separately. The guest exercises the
-   daemon restrictions with plain public keys.
+   Verify the source observed by sshd independently. The offline tests
+   exercise both plain keys and these two options together.
 
 ## Validation and fault handling
 
@@ -161,7 +160,7 @@ guest workloads or production keys participate. Ubuntu cloud-init and
 synthetic address ordering cannot establish Debian Proxmox service
 dependencies, package defaults, account eligibility or boot behavior.
 
-## Disposable results · 2026-12-25 UTC
+## Original D3 disposable results · 2026-12-25 UTC
 
 Ubuntu 24.04.5 supplied OpenSSH client and server 9.6p1-3ubuntu13.20
 and systemd 255.4. The initial run stopped at a harness error because
@@ -176,4 +175,93 @@ used separate flags and made shutdown independent of journal diagnostics.
 | Trust and authentication | Removing either tested pin triggered host verification failure. Downstream rejected a transport key and a different guest key. Relay rejected operatorlab, root, absent, invalid and swapped keys. Admin rejected both relay accounts with valid keys. |
 | Authorization | Empty, arbitrary, address and cross-lab requests returned dispatcher status 64. Forced PTY, direct TCP and remote TCP forwarding received explicit OpenSSH refusals. |
 | Reboot | A second kernel boot ID, enabled service, exact listener, clean stop and ordered completion markers passed. The base SHA-256 matched before and after. |
-| Coverage limits | Agent, Unix socket, X11, tunnel and user startup restrictions checked in effective policy only. No sustained retry exhaustion, address withdrawal after startup or live recovery test. |
+| Coverage limits | Agent, Unix socket, X11, tunnel and user startup restrictions checked in effective policy only. See D3.1 below for offline retry exhaustion and address withdrawal. Live recovery remains untested. |
+
+## D3.1 dispatcher compatibility
+
+The owner reports that P360 uses `/usr/local/sbin/codex-relay-dispatch`
+to read `SSH_ORIGINAL_COMMAND` and invoke the fixed sudo-approved
+`/usr/local/sbin/codex-relay-connect` for exactly `validation` and
+`target`. The candidate currently names a different backup executable.
+Prefer retaining the existing dispatcher path in a separately reviewed
+migration if the owner confirms the installed contract. This avoids a
+second entry point and changes to existing selector strings. The current
+candidate alone cannot supply that integration.
+
+The guest installs its own byte pump at the owner-reported dispatcher
+path, changes only the guest backup ForceCommand, and restores the
+candidate before reboot. It exercises OpenSSH command delivery and
+exact selector matching. Both backup selectors returned the expected
+identities. Empty, cross-lab, arbitrary and extra-argument requests were
+denied. Automation remained separate. The guest never invokes sudo or
+the installed connector.
+Before promotion verify root ownership and modes, the actual command
+and argument allowlist, sudoers, namespace entry, fixed destination
+mapping and byte-stream integrity with both approved guest identities.
+
+## D3.1 offline observations · 2026-12-25 UTC
+
+The relay scenario passed all 32 ordered checkpoints on the same pinned
+Ubuntu image, including the original 20, a second kernel boot and clean
+stop. Neither the candidate unit nor its repository configuration changed.
+
+### Account eligibility
+
+With UsePAM no, the Ubuntu guest accepted the synthetic account with
+the original `*` password field for public-key login. A password-only
+client received only publickey as an available method and sent no
+password. Locking that disposable account with usermod -L blocked
+the same key. Separately, setting an expiration date in the past
+blocked it too. Automation still worked during each refusal. Restoring
+the original synthetic state after each test restored backup access.
+
+These are account eligibility checks with constant key material. Do not
+infer Debian Proxmox eligibility from Ubuntu or a password-status label.
+Have the owner verify the effective policy, account lock and expiry
+semantics, trusted shell and actual public-key login on the target
+distribution. Never publish shadow contents. Keep UsePAM unchanged and
+treat any account policy change as a separate decision.
+
+### Source and command restrictions
+
+With plain keys both roles reached their own dispatcher from both
+192.0.2.30 and 192.0.2.31. The guest then installed
+`restrict,from="192.0.2.30"` in the separate account files.
+Both roles succeeded from .30, including both backup destinations.
+The same keys from .31 and swapped keys from .30 failed public-key
+authentication. Empty, unknown and cross-lab commands still reached
+the appropriate refusal, and PTY, direct and remote TCP forwarding
+remained denied. The key options supplement the independent daemon
+checks. This exercise does not establish Tailnet source attribution.
+
+### Address withdrawal during operation
+
+Removing the guest's 192.0.2.10 address left the same active process
+and only its original TCP 2222 socket. A fresh proxied backup request
+failed at the first hop with `Network is unreachable`. Administrative SSH
+still succeeded. Re-adding the same address restored backup and automation
+access with the original PID and socket. No manual restart was needed.
+Check the address and a fresh pinned end-to-end request alongside unit
+and socket state. Existing session survival and Tailscale interface
+replacement remain untested.
+
+### Missing address at startup
+
+The unmodified unit ran with a five-second restart delay, burst of six
+and 120-second interval. With the address absent for about 122 seconds,
+the guest checked for TCP 2222 listeners roughly once per second and found
+none. Monotonic journal offsets below are measured from the first failed
+bind. These timings include startup overhead on TCG.
+
+| Elapsed seconds | Guest observation |
+|---|---|
+| 0.00, 5.71, 11.47, 17.22, 23.02, 28.94 | Six sshd bind failures on the designated address |
+| 34.21 | systemd rejected the next start with `Start request repeated too quickly` |
+| After the interval | ActiveState=failed, Result=exit-code, NRestarts=6 |
+| 12 seconds after address restoration | Same failed state, no listener, connection refused |
+| After reset-failed and start | Exact listener restored, both relay roles and administrative control passed |
+
+The interval limits the rate of starts. Its expiry did not schedule
+another start. Check the journal as well as Result when diagnosing
+exhaustion. Keep the manual recovery procedure above pending owner
+review of acceptable startup delay and recovery expectations.

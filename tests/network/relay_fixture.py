@@ -10,6 +10,8 @@ targets = {
     "automation": {"test": "192.0.2.13"},
 }
 role = os.path.basename(sys.argv[0])
+if role == "codex-relay-dispatch":
+    role = "backup"
 address = targets[role].get(os.environ.get("SSH_ORIGINAL_COMMAND"))
 if not address:
     print(f"denied by {role}", file=sys.stderr)

@@ -226,21 +226,151 @@ pass admin-auth
 deny_command() {
     expect 64 "denied by $2" client -i "$1" -p 2222 "$1@$addr" "${@:3}"
 }
-deny_command codex-relay backup test
-deny_command automation-relay automation validation
-deny_command automation-relay automation target
-deny_command codex-relay backup id
-deny_command automation-relay automation 192.0.2.20
-deny_command codex-relay backup
+selectors() {
+    deny_command codex-relay backup test
+    deny_command automation-relay automation validation
+    deny_command automation-relay automation target
+    deny_command codex-relay backup id
+    deny_command automation-relay automation 192.0.2.20
+    deny_command codex-relay backup
+}
+selectors
 pass selectors
-expect 255 'PTY allocation request failed' relay automation-relay automation-relay -tt
+terminal() {
+    expect 255 'PTY allocation request failed' relay automation-relay automation-relay -tt
+}
+terminal
 pass terminal
-expect 255 'administratively prohibited' relay codex-relay codex-relay -W 192.0.2.11:22
-expect 255 'remote port forwarding failed' relay automation-relay automation-relay \
-    -N -o ExitOnForwardFailure=yes -R 127.0.0.1:8888:192.0.2.13:22
+forwarding() {
+    expect 255 'administratively prohibited' relay codex-relay codex-relay -W 192.0.2.11:22
+    expect 255 'remote port forwarding failed' relay automation-relay automation-relay \
+        -N -o ExitOnForwardFailure=yes -R 127.0.0.1:8888:192.0.2.13:22
+}
+forwarding
 pass forwarding
 controls
 pass controls
+
+# Vary one disposable account property at a time, keeping the same key.
+expect 64 'denied by backup' relay codex-relay codex-relay -T
+deny_auth relay codex-relay codex-relay -T -o PreferredAuthentications=password
+pass password-disabled
+usermod -L codex-relay
+deny_auth relay codex-relay codex-relay -T
+[[ $(via automation-relay test 13 test) == test ]]
+usermod -p '*' codex-relay
+controls
+pass locked
+chage -E 1 codex-relay
+deny_auth relay codex-relay codex-relay -T
+[[ $(via automation-relay test 13 test) == test ]]
+chage -E -1 codex-relay
+controls
+pass expired
+
+# Both sources are local. Prove both work before narrowing key admission.
+allowed=192.0.2.30
+other=192.0.2.31
+ip address add "$allowed/32" dev lo
+ip address add "$other/32" dev lo
+for source in "$allowed" "$other"; do
+    expect 64 'denied by backup' relay codex-relay codex-relay -T -b "$source"
+    expect 64 'denied by automation' relay automation-relay automation-relay -T -b "$source"
+done
+for user in codex-relay automation-relay; do
+    printf 'restrict,from="%s" ' "$allowed" >"$keys/$user"
+    cat "$user.pub" >>"$keys/$user"
+done
+# Bind only the first hop. A command-line -b overrides this default.
+printf 'Host %s\n    BindAddress %s\n' "$addr" "$allowed" >>client
+controls
+[[ $(via codex-relay target 12 target) == target ]]
+for user in codex-relay automation-relay; do
+    deny_auth relay "$user" "$user" -T -b "$other"
+done
+deny_auth relay automation-relay codex-relay -T
+deny_auth relay codex-relay automation-relay -T
+pass source
+selectors
+terminal
+forwarding
+controls
+pass restricted
+
+# A listening socket and an active unit are insufficient evidence of reachability.
+relay_pid=$(systemctl show -p MainPID --value "$unit")
+same_listener() {
+    systemctl is-active "$unit"
+    [[ $(systemctl show -p MainPID --value "$unit") == "$relay_pid" ]]
+    [[ $(listeners) == "$addr:2222" ]]
+    echo "relay pid=$relay_pid socket=$addr:2222"
+}
+same_listener
+ip address del "$addr/32" dev lo
+same_listener
+expect 255 "connect to host $addr port 2222:" via codex-relay validation 11 validation
+[[ $(client -i operatorlab operatorlab@192.0.2.20 identify) == admin ]]
+same_listener
+pass withdrawn
+ip address add "$addr/32" dev lo
+controls
+same_listener
+pass restored
+
+# Observe the unmodified unit through its full start-limit interval.
+stop
+ip address del "$addr/32" dev lo
+systemctl reset-failed
+bind_log() {
+    journalctl -b -u "$unit" -o short-monotonic --no-pager |
+        grep -i "Bind to port 2222 on $addr failed: Cannot assign requested address"
+}
+previous=$(bind_log | wc -l)
+started=$SECONDS
+systemctl start "$unit"
+while (( SECONDS - started < 122 )); do
+    [[ -z $(listeners) ]]
+    sleep 1
+done
+bind_log | tail -n "+$((previous + 1))" >attempts
+cat attempts
+[[ $(wc -l <attempts) == 6 ]]
+journalctl -b -u "$unit" -o short-monotonic --no-pager | grep 'Start request repeated too quickly'
+exhausted() {
+    systemctl show "$unit" -p ActiveState -p Result -p NRestarts
+    systemctl is-failed "$unit"
+    [[ -z $(listeners) ]]
+}
+exhausted
+pass exhausted
+ip address add "$addr/32" dev lo
+sleep 12
+exhausted
+expect 255 'Connection refused' relay codex-relay codex-relay -T
+pass no-auto-restart
+systemctl reset-failed "$unit"
+systemctl start "$unit"
+ready
+controls
+pass manual
+
+# Guest-only path variant. No production dispatcher or privileged connector.
+legacy=/usr/local/sbin/codex-relay-dispatch
+install -m 755 relay_fixture.py "$legacy"
+sed -i "s|^    ForceCommand $dispatch/backup$|    ForceCommand $legacy|" "$config"
+effective codex-relay | grep -Fx "forcecommand $legacy"
+systemctl restart "$unit"
+ready
+controls
+[[ $(via codex-relay target 12 target) == target ]]
+selectors
+deny_command codex-relay backup 'validation extra'
+pass compatibility
+cp original "$config"
+systemctl restart "$unit"
+ready
+controls
+pass candidate
 
 echo "$boot" >/root/first-boot
 cat >/etc/systemd/system/relay-address.service <<CFG
