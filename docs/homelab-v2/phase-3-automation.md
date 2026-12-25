@@ -56,6 +56,10 @@ This evidence covers localhost synthetic behavior only. Ownership mismatches and
 | 3.6 | With separate approval, reconcile selected production paths and perform an audit-only pilot. |
 | 3.7 | For any approved adoption, record the exact revision, targets, expected impact, recovery point, rollback triggers and operator. Verify health and access afterward. Record exceptions and request owner acceptance. |
 
-The owner observed a LAN-connected DHCP template and an existing backup namespace. Verify inherited settings before first boot. [Bridge configuration and activation](phase-3-network-validation.md) are verified. Reboot persistence, filtering, peer isolation and the management path remain unverified. Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. Guest selection and desktop execution details remain open.
+The owner observed a LAN-connected DHCP template and an existing backup namespace. Verify inherited settings before first boot.
+
+The owner verified [P360 bridge and namespace deployment](phase-3-network-validation.md) through systemd enablement on December 25, 2026. Phase 3.3 remains open pending P360 cold-boot validation, guest port review, filtering, permitted management, denied paths and disposable guest reset.
+
+Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. Guest selection and desktop execution details remain open.
 
 Keep runtime evidence outside Git. Follow [change control](../change-control.md) and the [review checklist](../pr-review-checklist.md). DNS modernization stays in Phase 4 and general guest lifecycle work in Phase 5.
