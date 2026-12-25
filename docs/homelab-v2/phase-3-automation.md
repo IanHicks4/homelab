@@ -75,6 +75,11 @@ the prior aliases and policy, withdraw the new listener and recheck owner
 access. The prior state includes the [backup connectivity failure](phase-3-network-validation.md#relay-dependency-check).
 Rollback alone cannot establish recovery.
 
+The [Phase 3.3D2–D3 candidate and offline checks](../../runbooks/lab-relay.md)
+cover the dedicated listener. The dispatcher integration, administrative
+restrictions, policy exception and alias migration require separate review.
+AUT-01 and NET-03a remain open.
+
 ## Sequence and gates
 
 | Stage | Evidence needed to advance |

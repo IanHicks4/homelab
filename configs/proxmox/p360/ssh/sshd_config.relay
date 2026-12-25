@@ -1,0 +1,32 @@
+# Standalone configuration. Never include this in administrative sshd.
+AddressFamily inet
+Port 2222
+ListenAddress 100.91.173.7
+HostKey /etc/ssh/lab-relay/host_ed25519
+PidFile none
+
+AllowUsers codex-relay automation-relay
+PermitRootLogin no
+UsePAM no
+AuthenticationMethods publickey
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+StrictModes yes
+AuthorizedKeysFile /etc/ssh/lab-relay/authorized_keys/%u
+
+PermitTTY no
+PermitUserRC no
+PermitUserEnvironment no
+DisableForwarding yes
+AllowAgentForwarding no
+AllowTcpForwarding no
+AllowStreamLocalForwarding no
+X11Forwarding no
+PermitTunnel no
+
+ForceCommand /bin/false
+Match User codex-relay
+    ForceCommand /usr/local/libexec/lab-relay/backup
+Match User automation-relay
+    ForceCommand /usr/local/libexec/lab-relay/automation

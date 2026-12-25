@@ -18,11 +18,23 @@ FILES = {
     "tests/network/test_automation_lab.py": "/root/tests/network/test_automation_lab.py",
     "tests/network/guest.sh": "/root/aut01.sh",
 }
+RELAY_FILES = {
+    "configs/proxmox/p360/ssh/sshd_config.relay": "/etc/ssh/sshd_config.relay",
+    "deploy/systemd/lab-relay.service": "/etc/systemd/system/lab-relay.service",
+    "tests/network/relay.sh": "/root/aut01.sh",
+    "tests/network/relay_fixture.py": "/root/relay_fixture.py",
+}
 CASES = {
     "normal": "mocks capabilities topology repeat cleanup recreate",
     "failure": "bridge collisions markers partial drift recovery",
     "service": "unit propagation restart enabled reboot cleanup",
+    "relay": (
+        "tools unit policy absent delayed lifecycle missing-key invalid-config "
+        "backup automation host-pins downstream-auth relay-auth admin-auth "
+        "selectors terminal forwarding controls reboot cleanup"
+    ),
 }
+REBOOT_CASES = {"service", "relay"}
 
 
 def check_base():
@@ -43,7 +55,8 @@ package_update: false
 package_upgrade: false
 write_files:
 """
-        for src, dest in FILES.items():
+        files = RELAY_FILES if name == "relay" else FILES
+        for src, dest in files.items():
             data = (ROOT / src).read_bytes()
             seed += f"""  - path: {dest}
     permissions: '0644'
@@ -62,7 +75,7 @@ write_files:
                         "-smp", "2", "-m", "1536", "-nic", "none", "-display", "none",
                         "-monitor", "none", "-serial", f"file:{log}", "-cdrom", "seed.iso",
                         "-drive", "file=disk.qcow2,format=qcow2,if=virtio"],
-                       cwd=work, check=True, timeout=1200 if name == "service" else 900)
+                       cwd=work, check=True, timeout=1200 if name in REBOOT_CASES else 900)
     check_results(name, log)
 
 
@@ -76,7 +89,7 @@ def check_results(name, log):
     print(*results, sep="\n", flush=True)
     boots = [line for line in results if re.fullmatch(r"AUT01 BOOT [0-9a-f-]{36}", line)]
     expected = [f"AUT01 PASS {case}" for case in CASES[name].split()]
-    if name == "service":
+    if name in REBOOT_CASES:
         if len(boots) != 2 or boots[0] == boots[1]:
             raise RuntimeError("Expected two distinct boots")
         expected.insert(expected.index("AUT01 PASS reboot"), boots[1])
