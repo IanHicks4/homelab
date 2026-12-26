@@ -115,6 +115,19 @@ Record the evaluated revision, ingress and denial results, both backup
 guest identities and rollback outcome or limitations separately. Keep
 the listener, policy promotion and client migration as distinct changes.
 
+## D5.2 relay authentication compatibility
+
+The owner reported Proxmox VE 9.2.11 with OpenSSH 10.0p1, administrative
+`UsePAM yes` and password authentication disabled. The existing codex-relay
+account has a leading exclamation lock marker, no account expiry and
+/bin/sh. The owner confirmed root ownership, trusted parent directories
+and matching previously observed hashes for the dispatcher and connector.
+
+The [revised candidate and offline results](../../runbooks/lab-relay.md)
+address the D3.1 locked-account failure without changing account policy.
+The owner observations do not establish the target PAM module chain,
+relay session behavior or live backup recovery. AUT-01 and NET-03a remain open.
+
 ## Original bridge recovery boundary
 
 The deployed service now depends on vmbr2. Resolve those dependencies

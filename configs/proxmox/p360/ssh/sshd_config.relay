@@ -7,7 +7,7 @@ PidFile none
 
 AllowUsers codex-relay automation-relay
 PermitRootLogin no
-UsePAM no
+UsePAM yes
 AuthenticationMethods publickey
 PubkeyAuthentication yes
 PasswordAuthentication no
@@ -27,6 +27,6 @@ PermitTunnel no
 
 ForceCommand /bin/false
 Match User codex-relay
-    ForceCommand /usr/local/libexec/lab-relay/backup
+    ForceCommand /usr/local/sbin/codex-relay-dispatch
 Match User automation-relay
     ForceCommand /usr/local/libexec/lab-relay/automation
