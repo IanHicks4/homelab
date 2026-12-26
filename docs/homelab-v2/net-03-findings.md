@@ -111,3 +111,13 @@ The merged policy removes Homepage TCP 3000 from the OptiPlex application grant 
 The [host publication changes](net-02-ingress-matrix.md#private-application-publications) are deployed. The separate repository candidate removes TCP 8083, 8084 and 8085 from the OptiPlex IPv4 application grant. Desktop, Mint and iPhone each move three TCP assertions from accept to deny. All other grants, SSH rules and SSH tests are unchanged. The candidate has 15 grants and 281 destinations in 23 network tests. Repository SHA-256 `52505f2ddb8aabd1e33d5722e5249a44285bfedd143810636afa2c3eb36e5d86`.
 
 The owner reported successful policy validation before merging PR #102. A separate live save and post-save checks were not explicitly confirmed. Preserve the private SSH assertion and follow the [promotion and rollback procedure](../../runbooks/net-03-tailnet-policy.md). Refused connections before promotion do not establish policy enforcement.
+
+## NET-03a relay candidate
+
+[Grant 16](net-03-access-matrix.md#relay-exception-under-review) proposes
+a dedicated first hop for the [restricted listener](../../runbooks/lab-relay.md).
+The December 2026 acceptance record and grants 1–15 remain unchanged.
+The existing backup aliases still select TCP 22 and cannot use this
+candidate without a separately approved migration. NET-03a remains open
+until both guest identities, management and cross-lab denials, and
+recovery are verified. No live policy change or restored access is claimed.
