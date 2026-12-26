@@ -1,0 +1,19 @@
+[Unit]
+Description=Restricted P360 lab relay SSH
+After=network.target tailscaled.service
+StartLimitIntervalSec=120
+StartLimitBurst=6
+
+[Service]
+Type=exec
+# Debian OpenSSH needs this shared directory even without ssh.service.
+ExecStartPre=/usr/bin/mkdir -p -m 0755 /run/sshd
+ExecStartPre=/usr/sbin/sshd -t -f /etc/ssh/sshd_config.relay
+ExecStart=/usr/sbin/sshd -D -e -f /etc/ssh/sshd_config.relay
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=10s
+TimeoutStopSec=15s
+
+[Install]
+WantedBy=multi-user.target
