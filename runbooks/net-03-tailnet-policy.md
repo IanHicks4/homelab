@@ -2,7 +2,32 @@
 
 Owner execution only, after separate explicit production approval. The [current repository policy](../configs/tailscale/net-03-policy.json), [approved access matrix](../docs/homelab-v2/net-03-access-matrix.md) and [discovery findings](../docs/homelab-v2/net-03-findings.md) define the scope. A healthy rollout should preserve required application and administration paths. A wrong selector, route or DNS assumption could interrupt remote access as soon as the policy propagates.
 
-The owner accepted the December 15, 2026 deployment with documented exceptions. The [December 15 production record](../docs/homelab-v2/net-03-findings.md#production-implementation-and-acceptance) identifies the pinned reviewed candidate and the private promotion copy. The [current candidate](../docs/homelab-v2/net-03-findings.md#private-application-policy) also retires TCP 8083–8085. Compare the live policy privately against the reviewed base. Preserve private SSH tests. Verify all nine new deny expectations and keep TCP 443 access for the three clients. After saving, recheck all three HTTPS routes, direct denials and administrative access. For future changes, preserve the policy active immediately before that change, including its private SSH assertion.
+The owner accepted the December 15, 2026 deployment with documented exceptions. The [December 15 production record](../docs/homelab-v2/net-03-findings.md#production-implementation-and-acceptance) identifies the pinned reviewed candidate and the private promotion copy. The [private application candidate](../docs/homelab-v2/net-03-findings.md#private-application-policy) also retires TCP 8083–8085. Compare the live policy privately against the reviewed base. Preserve private SSH tests. Verify all nine new deny expectations and keep TCP 443 access for the three clients. After saving, recheck all three HTTPS routes, direct denials and administrative access. For future changes, preserve the policy active immediately before that change, including its private SSH assertion.
+
+## Grant 16 relay candidate
+
+Repository review only. No live grant or client change is authorized.
+Use the existing pre-change and recovery gates below for any later
+owner-approved promotion.
+
+1. Confirm alias ownership and port availability. Require the [listener
+   checks](lab-relay.md#validation-and-fault-handling), ingress filtering,
+   trusted host identity and administrative separation before opening
+   access. Keep independent owner recovery available.
+2. Capture the immediately preceding policy privately. Apply only the
+   reviewed grant and test additions to that baseline. Preserve all SSH
+   assertions, including private ones. Stop on drift or concurrent edits.
+   Require native policy validation of existing and new assertions.
+3. After authorization and promotion, verify the [candidate matrix](../docs/homelab-v2/net-03-access-matrix.md#relay-exception-under-review)
+   including administrative denials, alternate ingress and owner access.
+   Ping alone cannot prove relay availability. After separate alias migration,
+   require fresh pinned connections to both approved backup guests and
+   verify expected identities and cross-lab refusals.
+4. On unexpected reachability, owner access loss or failed validation,
+   stop dependent changes and restore the verified pre-change policy
+   under the rollback procedure below. Confirm the new path is withdrawn
+   and owner access remains healthy. Coordinate listener and alias rollback
+   separately. The old policy may reproduce the original backup timeouts.
 
 ## Pre-change gates
 

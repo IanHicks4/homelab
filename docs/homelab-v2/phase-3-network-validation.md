@@ -102,6 +102,19 @@ did not test scheduled production backups or establish a production outage.
 [dedicated listener](phase-3-automation.md#restricted-relay-design).
 No relay, policy or guest changes were made during discovery.
 
+## D4 relay policy review
+
+The [candidate matrix](net-03-access-matrix.md#relay-exception-under-review)
+adds one IPv4 TCP grant and twelve endpoint assertions across existing
+test groups. Repository comparison against `268b515` preserved the prior
+grants, assertions, hosts, tag owners and SSH sections. Static review
+cannot establish Tailscale evaluation or connectivity.
+
+Before separately approved promotion, follow the [relay checks](../../runbooks/net-03-tailnet-policy.md#grant-16-relay-candidate).
+Record the evaluated revision, ingress and denial results, both backup
+guest identities and rollback outcome or limitations separately. Keep
+the listener, policy promotion and client migration as distinct changes.
+
 ## Original bridge recovery boundary
 
 The deployed service now depends on vmbr2. Resolve those dependencies

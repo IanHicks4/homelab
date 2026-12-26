@@ -40,7 +40,7 @@ The IPv4-only publications and IPv4 subnet use IPv4 packet sources. Dual-stack d
 ## Denials and assertion boundaries
 
 - iPhone has TCP 22 denials to each infrastructure node on both direct address families, to the three infrastructure LAN addresses, and to both codex-lab addresses. Routed router SSH, desktop SMB and exporter checks guard against accidental use of the administrative subnet grant.
-- codex-lab has inbound SSH only from Desktop and Mint. Its outbound Tailnet grants cover the two DNS endpoints. Management, application and routed LAN denial samples guard against standing production connectivity. The [relay dependency check](phase-3-network-validation.md#relay-dependency-check) supersedes the earlier assumption of an independent path.
+- codex-lab has inbound SSH only from Desktop and Mint. Its deployed outbound Tailnet grants cover the two DNS endpoints. Management, application and routed LAN denial samples guard against standing production connectivity. The [relay dependency check](phase-3-network-validation.md#relay-dependency-check) supersedes the earlier assumption of an independent path.
 - Apple TV and osint-lab have IPv4 and IPv6 production management and application denial samples and separate TCP/UDP DNS denial checks. Their ordinary LAN or public connectivity is outside this policy.
 - Two repository `sshTests` check that the retained Tailscale SSH rule confers no login on tagged infrastructure from Desktop and Mint. The December 15 promotion copy also included the original self-access assertion. See the findings for counts by revision. The network tests use concrete LAN destinations and evaluate the union of grants. They sample policy decisions. Router selection, actual bindings, authentication and the rest of the subnet require separate review and runtime checks. [Grant interactions](https://tailscale.com/docs/features/access-control/grants/grants-explained)
 
@@ -52,10 +52,21 @@ denial. The assertion tests policy intent and does not measure a live connection
 
 [ADR-025](phase-3-automation.md#restricted-relay-design) proposes one
 dedicated relay port on P360’s Tailnet IPv4 address for codex-lab only.
-TCP 2222 is provisional. No grant has been added. Keep the existing
-denials for administrative SSH and TCP 8006. Before promotion, review
-all matching grants and test the intended source, other sources,
-adjacent ports, IPv6 and LAN paths separately.
+**Candidate grant 16 · not deployed.** The [policy](../../configs/tailscale/net-03-policy.json)
+adds `codex-lab-v4` → `p360-v4` on TCP 2222 for the dedicated OpenSSH
+listener. Port availability and owner promotion remain pending. Tailscale
+also permits ping to that destination under its [grant semantics](https://tailscale.com/docs/features/access-control/grants/grants-explained).
+This change grants no SSH identity or downstream authorization.
+
+| Assertion source | Expected result in the candidate |
+|---|---|
+| codex-lab IPv4 | Allow TCP 2222 to P360 Tailnet IPv4. Deny TCP 2221, 2223, 22 and 8006 and UDP 2222 there. Deny TCP 2222 to the P360 LAN address. |
+| codex-lab IPv6 | Deny TCP 2222 to P360 Tailnet IPv6. |
+| Desktop, Mint, iPhone, Apple TV and OSINT lab IPv4, plus the production server tag | Deny TCP 2222 to P360 Tailnet IPv4. |
+
+Grant 2 still permits Desktop and Mint to reach the routed LAN on all ports.
+A Tailnet destination assertion cannot establish LAN isolation. Verify
+listener binding and ingress filtering independently before use.
 
 ## Selector maintenance
 
