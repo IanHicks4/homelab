@@ -1,9 +1,10 @@
 # Phase 3 · Local Ansible development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. Only localhost is in scope. Keep production inventory
-and credentials off this controller. Production work requires separate owner
-approval and independent validation on the owner's workstation.
+check on codex-lab. The checked-in plays target only localhost. Keep
+production inventory and credentials off this controller. Production work
+requires separate owner approval and independent validation on the owner's
+workstation.
 
 ## Set up from the repository root
 
@@ -201,3 +202,68 @@ Use a stable private directory with no concurrent writers. Separate path
 checks and reads cannot guarantee an atomic snapshot. Reading may update
 access times. Tests do not change ownership or exercise remote hosts,
 runtime health, rendered templates or real Compose deployments.
+
+## Disposable Ubuntu managed node
+
+For SSH practice on codex-lab, use the [foreground launcher](../tests/ansible/qemu_node.py).
+The repository inventory and playbooks still require localhost. This
+exercise creates no inventory and uses no relay, production credentials,
+host sudo, bridge or host network reconfiguration.
+
+From the repository root in **terminal 1**, run as an ordinary user.
+
+```sh
+python3 -IB tests/ansible/qemu_node.py
+```
+
+Allow several minutes for software emulation. Wait for `Ready`. In
+**terminal 2**, copy the exact SSH command printed by terminal 1.
+It has the following form, with a different private directory each run.
+
+```sh
+ssh -F /tmp/aut01-node-XXXXXXXX/ssh_config node
+```
+
+The generated SSH configuration selects `ansible-lab@127.0.0.1` on TCP
+22222, its temporary identity and a strictly pinned host key obtained
+from the private serial console. The launcher prints the identity and
+known_hosts paths for your own exercises. Use only that run's paths.
+Keep host key checking enabled and avoid reusing SSH control sockets
+across runs. Do not copy runtime files into Git or change the existing
+localhost safeguards. The guest has Python 3, a locked password and no
+sudo authorization. Work under the guest user's home directory.
+
+Type `exit` in terminal 2 to disconnect. **Press Ctrl+C in terminal 1**
+to request poweroff and destroy the node. Wait for `Node removed` before
+restarting. The launcher allows 90 seconds for shutdown before forcibly
+stopping its own QEMU process. Guest changes and keys are disposable.
+A new invocation starts from the original image. If TCP 22222 is
+occupied, stop and identify its owner. Never terminate an unrelated
+process or broaden the bind address.
+
+### Prerequisites and validation
+
+Use Python 3.11+, qemu-system-x86_64, qemu-img, genisoimage, ssh,
+ssh-keygen and ss. Supply the existing read-only Ubuntu 24.04 QCOW2 at
+`~/labs/aut01-validation/images/ubuntu-24.04-server-cloudimg-amd64.img`.
+The launcher checks its pinned SHA-256 before and after each run.
+It uses two TCG vCPUs, 2048 MiB RAM, a private 6 GiB overlay and a
+read-only NoCloud CD. No shared host filesystem is attached.
+
+To validate and automatically tear down one guest, run the following
+from the repository root. Repeat for another independent instance.
+
+```sh
+python3 -IB tests/ansible/qemu_node.py --self-test
+```
+
+The single restricted user-mode NIC has IPv6 disabled. The guest uses
+10.0.2.15/24 without a default route or DNS server. Only the explicit
+IPv4 loopback SSH forward is intended to reach it. Other local host
+processes can attempt connections, so protect the private workspace.
+The launcher checks listener ownership, cloud-init status, identity and
+guest network state. The self-test also rejects a different client key
+and a missing host pin, tests the virtual host alias against a temporary
+loopback listener and checks routes to documentation addresses without
+sending external traffic. These are sampled checks of QEMU user networking.
+The existing offline network regressions continue to use `-nic none`.
