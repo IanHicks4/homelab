@@ -7,7 +7,8 @@ unit=lab-relay.service
 config=/etc/ssh/sshd_config.relay
 dir=/etc/ssh/lab-relay
 keys=$dir/authorized_keys
-dispatch=/usr/local/libexec/lab-relay
+backup=/usr/local/sbin/codex-relay-dispatch
+automation=/usr/local/libexec/lab-relay/automation
 addr=192.0.2.10
 boot=$(cat /proc/sys/kernel/random/boot_id)
 trap 'echo "AUT01 FAIL line $LINENO"; journalctl -b -u "$unit" -n 8 --no-pager || true; systemctl --no-block poweroff' ERR
@@ -42,7 +43,9 @@ if [[ $1 == second ]]; then
 fi
 
 for tool in sshd ssh ssh-keygen; do command -v "$tool"; done
-dpkg-query -W openssh-server openssh-client systemd
+dpkg-query -W openssh-server openssh-client systemd libpam-modules
+# Record module names only. Leave the image's PAM policy untouched.
+awk '/^(account|session)/ {print $1, $3} /^@include/ {print $1, $2}' /etc/pam.d/sshd
 pass tools
 systemctl mask --now ssh.socket ssh.service
 systemctl daemon-reload
@@ -51,14 +54,13 @@ pass unit
 
 cd /root
 umask 022
-mkdir -p "$keys" "$dispatch" /run/sshd
+mkdir -p "$keys" /run/sshd
 for user in codex-relay automation-relay operatorlab runner; do
     useradd -M -d /var/empty -s /bin/sh -p '*' "$user"
 done
 mkdir -p /var/empty
-for role in backup automation; do
-    install -m 755 relay_fixture.py "$dispatch/$role"
-done
+install -D -m 755 relay_fixture.py "$backup"
+install -D -m 755 relay_fixture.py "$automation"
 key() { ssh-keygen -q -t ed25519 -N '' -f "$1"; }
 key "$dir/host_ed25519"
 for id in codex-relay automation-relay operatorlab root invalid admin validation target test; do
@@ -76,15 +78,15 @@ sed -i 's/^ListenAddress 100\.91\.173\.7$/ListenAddress 192.0.2.10/' "$config"
 for user in codex-relay automation-relay operatorlab root absent; do
     effective "$user" >policy
     case $user in
-        codex-relay) command=$dispatch/backup ;;
-        automation-relay) command=$dispatch/automation ;;
+        codex-relay) command=$backup ;;
+        automation-relay) command=$automation ;;
         *) command=/bin/false ;;
     esac
     echo "$user $command"
     for setting in "listenaddress $addr:2222" "forcecommand $command" \
         "authorizedkeysfile $keys/%u" "hostkey $dir/host_ed25519" \
         'authenticationmethods publickey' 'pubkeyauthentication yes' 'strictmodes yes' \
-        'disableforwarding yes' 'permitrootlogin no' 'usepam no' 'passwordauthentication no' \
+        'disableforwarding yes' 'permitrootlogin no' 'usepam yes' 'passwordauthentication no' \
         'kbdinteractiveauthentication no' 'permittty no' 'permituserrc no' \
         'permituserenvironment no' 'allowagentforwarding no' 'allowtcpforwarding no' \
         'allowstreamlocalforwarding no' 'x11forwarding no' 'permittunnel no'; do
@@ -186,10 +188,10 @@ via() {
 expect() {
     local code=$1 reason=$2 rc=0
     shift 2
-    "$@" >result 2>&1 || rc=$?
-    cat result
-    [[ $rc == "$code" ]]
-    grep -Fq "$reason" result
+    "$@" >stdout 2>stderr || rc=$?
+    cat stderr
+    [[ $rc == "$code" && ! -s stdout ]]
+    grep -Fq "$reason" stderr
 }
 controls() {
     [[ $(via codex-relay validation 11 validation) == validation ]]
@@ -231,6 +233,7 @@ selectors() {
     deny_command automation-relay automation validation
     deny_command automation-relay automation target
     deny_command codex-relay backup id
+    deny_command codex-relay backup 'validation extra'
     deny_command automation-relay automation 192.0.2.20
     deny_command codex-relay backup
 }
@@ -251,18 +254,24 @@ pass forwarding
 controls
 pass controls
 
-# Vary one disposable account property at a time, keeping the same key.
-expect 64 'denied by backup' relay codex-relay codex-relay -T
-deny_auth relay codex-relay codex-relay -T -o PreferredAuthentications=password
-pass password-disabled
+# Keep the conventional password lock through expiry, key and recovery tests.
 usermod -L codex-relay
-deny_auth relay codex-relay codex-relay -T
-[[ $(via automation-relay test 13 test) == test ]]
-usermod -p '*' codex-relay
+awk -F: '$1 == "codex-relay" && $2 ~ /^!/ {found=1} END {exit !found}' /etc/shadow
 controls
+[[ $(via codex-relay target 12 target) == target ]]
 pass locked
+for method in password keyboard-interactive; do
+    deny_auth relay codex-relay codex-relay -T -o "PreferredAuthentications=$method"
+done
+pass publickey-only
+
+# PAM account denial can close the connection after the key is accepted.
 chage -E 1 codex-relay
-deny_auth relay codex-relay codex-relay -T
+rc=0
+relay codex-relay codex-relay -T >stdout 2>stderr || rc=$?
+cat stderr
+[[ $rc == 255 && ! -s stdout ]]
+journalctl -b -o cat --no-pager | grep -Ei 'account codex-relay has expired|denied for user codex-relay by PAM account configuration'
 [[ $(via automation-relay test 13 test) == test ]]
 chage -E -1 codex-relay
 controls
@@ -296,6 +305,42 @@ terminal
 forwarding
 controls
 pass restricted
+
+# Compare the complete unauthenticated server greeting through each
+# forced command with a direct guest-local connection using the same EOF.
+# Normal nested SSH tolerates pre-banner lines, so login alone is insufficient.
+stream() {
+    local user=$1 selector=$2 ip=192.0.2.$3
+    python3 -I - "$ip" >direct <<'PY'
+import socket
+import sys
+
+with socket.create_connection((sys.argv[1], 22), timeout=10) as peer:
+    peer.shutdown(socket.SHUT_WR)
+    greeting = peer.makefile("rb").read()
+    if not greeting.startswith(b"SSH-2.0-"):
+        sys.exit("Missing direct SSH greeting")
+    sys.stdout.buffer.write(greeting)
+PY
+    client -T -p 2222 -i "$user" "$user@$addr" "$selector" >stdout 2>stderr
+    cmp direct stdout
+    echo "$selector matched $(wc -c <stdout) bytes, stderr $(wc -c <stderr) bytes"
+    via "$user" "$selector" "$3" "$selector" >stdout 2>stderr
+    printf '%s\n' "$selector" | cmp - stdout
+}
+stream codex-relay validation 11
+stream codex-relay target 12
+stream automation-relay test 13
+pass stream
+
+# pam_systemd can move sessions out of the service's journal scope.
+journalctl -b -o cat --no-pager | grep -F 'pam_unix(sshd:session)' >sessions
+for user in codex-relay automation-relay; do
+    for event in opened closed; do
+        grep -Fm1 "session $event for user $user" sessions
+    done
+done
+pass pam-sessions
 
 # A listening socket and an active unit are insufficient evidence of reachability.
 relay_pid=$(systemctl show -p MainPID --value "$unit")
@@ -353,24 +398,6 @@ systemctl start "$unit"
 ready
 controls
 pass manual
-
-# Guest-only path variant. No production dispatcher or privileged connector.
-legacy=/usr/local/sbin/codex-relay-dispatch
-install -m 755 relay_fixture.py "$legacy"
-sed -i "s|^    ForceCommand $dispatch/backup$|    ForceCommand $legacy|" "$config"
-effective codex-relay | grep -Fx "forcecommand $legacy"
-systemctl restart "$unit"
-ready
-controls
-[[ $(via codex-relay target 12 target) == target ]]
-selectors
-deny_command codex-relay backup 'validation extra'
-pass compatibility
-cp original "$config"
-systemctl restart "$unit"
-ready
-controls
-pass candidate
 
 echo "$boot" >/root/first-boot
 cat >/etc/systemd/system/relay-address.service <<CFG

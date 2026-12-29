@@ -1,11 +1,11 @@
 # Restricted P360 SSH relay candidate
 
-Phase 3.3D2–D3.1 covers the listener portion of [ADR-025](../docs/homelab-v2/phase-3-automation.md#restricted-relay-design).
+Phase 3.3D5.2 revises the listener portion of [ADR-025](../docs/homelab-v2/phase-3-automation.md#restricted-relay-design).
 Repository and isolated Ubuntu testing only. AUT-01 and NET-03a remain open.
 No downtime is expected from this work. Any live action below needs
 separate owner approval, console recovery and a preserved working owner
-session. The [current matrix](../docs/homelab-v2/net-03-access-matrix.md#relay-exception-under-review)
-still excludes the required first hop.
+session. The [D4 policy candidate](../docs/homelab-v2/net-03-access-matrix.md#relay-exception-under-review)
+proposes grant 16 for the first hop. Live promotion remains unverified.
 
 ## Trust boundaries
 
@@ -19,11 +19,12 @@ are trusted, root-controlled and free of unexpected links or ACLs.
 
 | Login | Required root-owned executable | Destination contract |
 |---|---|---|
-| codex-relay | /usr/local/libexec/lab-relay/backup | Existing dispatcher and connector in backup-lab-access, only backup-validation-01 and backup-target-01 on TCP 22 |
+| codex-relay | /usr/local/sbin/codex-relay-dispatch | Existing dispatcher and connector in backup-lab-access, only backup-validation-01 and backup-target-01 on TCP 22 |
 | automation-relay | /usr/local/libexec/lab-relay/automation | Separate dispatcher in automation-lab-access, one owner-approved fixed guest on TCP 22 |
 
-These paths and the automation account are proposals. Resolve the backup
-path before promotion. Review the automation connector separately.
+The backup command reuses the owner-reported dispatcher. Preserve its
+connector and sudo policy. The automation account and command remain
+proposals. Review the automation connector separately.
 Do not install the guest substitutes. Missing executables prevent usable
 sessions but do not fail sshd syntax checks. Keep authorization absent
 until each path is verified. Require exact whole-string selectors from
@@ -34,10 +35,13 @@ general sudo or writable code, shell startup files or home directories.
 
 Use distinct unprivileged local accounts with a trusted noninteractive
 command-capable shell such as /bin/sh. ForceCommand runs through that
-shell. UsePAM no avoids administrative PAM session hooks and also bypasses
-PAM account checks. Review expiry, password disablement, local access and
-account eligibility on Debian. A locked account may reject even public
-keys. Do not unlock an existing identity to make a check pass.
+shell. Preserve the existing password lock. The relay requires
+`AuthenticationMethods publickey` with password and keyboard-interactive
+authentication explicitly disabled. `UsePAM yes` adds PAM account and
+session processing. The independent daemon still depends on the host
+sshd PAM stack. Review its includes, environment sources, session hooks
+and expiry policy. Keep user-controlled startup files out of the execution
+path. Do not unlock the account or relax PAM on failure.
 
 ## Provisioning gates for an approved change
 
@@ -101,7 +105,7 @@ journalctl -b -u lab-relay.service -n 40 --no-pager
 ss -lntp 'sport = :2222'
 ```
 
-Verify only the two allowed users, correct forced paths, publickey only,
+Verify UsePAM yes, only the two allowed users, correct forced paths, publickey only,
 no PTY, user rc, environment, forwarding or tunnels and exactly one
 100.91.173.7:2222 endpoint. Check an actual admin account too. Effective
 configuration does not establish authentication outcomes. Review
@@ -117,7 +121,11 @@ six starts allowed per 120 seconds. Persistent failure exhausts the
 burst. Check the address, port conflict, journal, key permissions and
 syntax before an approved `systemctl reset-failed lab-relay.service`
 and `systemctl start lab-relay.service`. Never substitute a wildcard.
-For failed authentication check account status and public key ownership.
+For failed authentication check account expiry, key ownership, source
+address and PAM account denials in the SSH journal. Check PAM session
+open and close records for both users. A successful public-key check
+alone cannot establish session health. Keep diagnostic stderr separate
+from the transport. Stop on any unsolicited stdout or broken stream.
 For an authenticated refusal check selector and connector logs. For a
 host-key mismatch stop and verify independently. Check namespace health
 and both SSH hops separately if downstream banner exchange times out.
@@ -160,6 +168,50 @@ guest workloads or production keys participate. Ubuntu cloud-init and
 synthetic address ordering cannot establish Debian Proxmox service
 dependencies, package defaults, account eligibility or boot behavior.
 
+## D5.2 PAM and dispatcher validation · 2026-12-26 UTC
+
+The candidate now uses `UsePAM yes` and forces the owner-reported backup
+dispatcher directly. The automation command and systemd retry policy
+are unchanged. The [owner's discovery](../docs/homelab-v2/phase-3-network-validation.md#d52-relay-authentication-compatibility)
+covers P360 OpenSSH 10.0p1. The disposable Ubuntu 24.04.5 image supplied
+OpenSSH 9.6p1 and libpam-modules 1.5.3-5ubuntu5.7. The guest used its
+stock SSH PAM rules throughout.
+
+The guest verified public-key-only authentication and a leading lock
+marker without printing shadow data. Both backup selectors succeeded
+after locking the account. Password-only and keyboard-interactive-only
+requests were denied. Setting a past account expiry produced an explicit
+pam_unix account expiration and PAM access denial. Automation remained
+available. Clearing only the expiry restored backup access. The lock
+remained in place through the restricted-key and recovery exercises.
+
+Ubuntu's SSH PAM file included common-account and common-session,
+pam_nologin, pam_motd and pam_env. The guest also started per-user
+systemd managers. Review PAM environment handling and user service
+startup paths on the target, including any user-writable overrides.
+The owner observations do not establish which modules or session
+side effects P360 has. Require separate Debian testing of account
+eligibility, session cleanup, stream integrity and both actual selectors.
+
+The relay journal recorded pam_unix session opens and closes for both
+identities. For each of `validation`, `target` and `test`, the guest compared
+the direct SSH greeting through EOF with the forced command's stdout.
+Each matched all 43 bytes with zero stderr bytes. A separate nested SSH
+request returned exactly the expected destination name and newline.
+Negative requests required empty stdout and the expected stderr diagnostic.
+Pin removal and wrong downstream keys still failed independently. The
+byte pump models selector dispatch only. Neither host credentials nor
+the installed backup connector participated.
+
+D5.2 passed 32 ordered checkpoints including a second kernel boot.
+The two temporary dispatcher path checks from D3.1 were removed.
+The new stream and PAM session checks cover all three selectors and
+both identities respectively. The lock check now requires success,
+the public-key-only check covers both disabled methods and the expiry
+test requires a PAM journal denial. Runtime address restoration worked
+without restart. Six failed binds exhausted the unchanged start limit
+and required manual recovery after address restoration.
+
 ## Original D3 disposable results · 2026-12-25 UTC
 
 Ubuntu 24.04.5 supplied OpenSSH client and server 9.6p1-3ubuntu13.20
@@ -177,29 +229,22 @@ used separate flags and made shutdown independent of journal diagnostics.
 | Reboot | A second kernel boot ID, enabled service, exact listener, clean stop and ordered completion markers passed. The base SHA-256 matched before and after. |
 | Coverage limits | Agent, Unix socket, X11, tunnel and user startup restrictions checked in effective policy only. See D3.1 below for offline retry exhaustion and address withdrawal. Live recovery remains untested. |
 
-## D3.1 dispatcher compatibility
+## Historical D3.1 dispatcher comparison
 
 The owner reports that P360 uses `/usr/local/sbin/codex-relay-dispatch`
 to read `SSH_ORIGINAL_COMMAND` and invoke the fixed sudo-approved
 `/usr/local/sbin/codex-relay-connect` for exactly `validation` and
-`target`. The candidate currently names a different backup executable.
-Prefer retaining the existing dispatcher path in a separately reviewed
-migration if the owner confirms the installed contract. This avoids a
-second entry point and changes to existing selector strings. The current
-candidate alone cannot supply that integration.
+`target`. D3.1 temporarily substituted that dispatcher path for
+`/usr/local/libexec/lab-relay/backup` inside the guest. Both backup
+selectors passed with the fixture. Empty, cross-lab, arbitrary and
+extra-argument requests were denied. D5.2 selects the existing path
+directly. The fixture never invokes sudo or the installed connector.
 
-The guest installs its own byte pump at the owner-reported dispatcher
-path, changes only the guest backup ForceCommand, and restores the
-candidate before reboot. It exercises OpenSSH command delivery and
-exact selector matching. Both backup selectors returned the expected
-identities. Empty, cross-lab, arbitrary and extra-argument requests were
-denied. Automation remained separate. The guest never invokes sudo or
-the installed connector.
 Before promotion verify root ownership and modes, the actual command
 and argument allowlist, sudoers, namespace entry, fixed destination
 mapping and byte-stream integrity with both approved guest identities.
 
-## D3.1 offline observations · 2026-12-25 UTC
+## Historical D3.1 offline observations · 2026-12-25 UTC
 
 The relay scenario passed all 32 ordered checkpoints on the same pinned
 Ubuntu image, including the original 20, a second kernel boot and clean
@@ -219,8 +264,8 @@ These are account eligibility checks with constant key material. Do not
 infer Debian Proxmox eligibility from Ubuntu or a password-status label.
 Have the owner verify the effective policy, account lock and expiry
 semantics, trusted shell and actual public-key login on the target
-distribution. Never publish shadow contents. Keep UsePAM unchanged and
-treat any account policy change as a separate decision.
+distribution. Never publish shadow contents. The owner subsequently approved
+the D5.2 PAM revision while retaining the lock.
 
 ### Source and command restrictions
 
