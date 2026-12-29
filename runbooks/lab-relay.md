@@ -1,7 +1,7 @@
 # Restricted P360 SSH relay candidate
 
-Phase 3.3D5.2 revises the listener portion of [ADR-025](../docs/homelab-v2/phase-3-automation.md#restricted-relay-design).
-Repository and isolated Ubuntu and Debian testing only. AUT-01 and NET-03a remain open.
+Phase 3.3D5.5 adds an ingress guard to the listener portion of [ADR-025](../docs/homelab-v2/phase-3-automation.md#restricted-relay-design).
+The guard has isolated Ubuntu coverage only. AUT-01 and NET-03a remain open.
 No downtime is expected from this work. Any live action below needs
 separate owner approval, console recovery and a preserved working owner
 session. The [D4 policy candidate](../docs/homelab-v2/net-03-access-matrix.md#relay-exception-under-review)
@@ -42,6 +42,71 @@ session processing. The independent daemon still depends on the host
 sshd PAM stack. Review its includes, environment sources, session hooks
 and expiry policy. Keep user-controlled startup files out of the execution
 path. Do not unlock the account or relax PAM on failure.
+
+## D5.5 ingress guard candidate
+
+The owner observed that P360's iptables INPUT visits ts-input before
+PVEFW-INPUT and that ts-input accepts tailscale0 traffic. A later PVE
+rule alone cannot enforce this restriction. The independent inet input
+chain runs at −10 before conventional filter priority 0. Only incoming
+TCP 2222 on `tailscale0` from `100.84.204.79` to `100.91.173.7` passes
+the first counter. All other incoming TCP 2222 hits the drop counter,
+including LAN, loopback and IPv6. This reserves that port across the host.
+Unrelated traffic follows policy accept. Later filters can deny an accept
+and cannot reverse a drop. Interface name matching works before the link
+exists. This relies on Tailscale's address attribution and does not
+authenticate a user. [Netfilter manual](https://netfilter.org/projects/nftables/manpage.html)
+
+### Ownership and lifecycle
+
+Use these root-owned 0644 files with trusted parents only after separate
+live approval. Never install a file from tests on P360.
+
+| Repository source | Destination |
+|---|---|
+| [Rules](../configs/proxmox/p360/nftables/lab-relay.nft) | `/etc/lab-relay.nft` outside distribution autoload directories |
+| [Lifecycle helper](../scripts/network/lab-relay-guard.py) | `/usr/local/sbin/lab-relay-guard.py` |
+| [Static guard unit](../deploy/systemd/lab-relay-guard.service) | `/etc/systemd/system/lab-relay-guard.service` |
+
+The listener's [BindsTo and After](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html)
+pull in the guard, wait for success and reverse shutdown order.
+[Type=oneshot and RemainAfterExit](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html)
+make repeated starts a no-op. The helper checks a reviewed SHA-256 pin
+and runs `nft -c` on the same bytes it submits in one exclusive-create
+batch. Review and update the pin with every intentional rules change.
+Even an empty existing table blocks startup. No reload or live delete/add
+sequence is supported. For replacement, stop the listener and guard,
+verify removal, stage the matched files and repeat startup. Expect a
+relay interruption and counter reset.
+
+The helper records the stateless listing including handles under
+`/run/lab-relay-guard/` (0700). Each listener start checks that record.
+Guard shutdown checks it again and deletes only the matching table by
+handle. Missing state, changed rules, an unsupported listing format or
+a partial setup can require manual recovery. Leave unknown tables intact,
+keep the listener stopped and obtain owner review before reconciliation.
+Serialize changes with other firewall managers. These checks cannot
+prevent concurrent privileged edits. A oneshot cannot detect unexpected
+rule removal while SSH is running. Stop the listener immediately on drift,
+including after a firewall reload, and revalidate before restart.
+
+### Separately approved startup
+
+1. Under console protection with a working owner session, repeat the
+   port, address, route and firewall inventory. Require an unused table,
+   Python 3, nft with check, handle and stateless listing support, and
+   kernel inet filtering. Preserve prior files and firewall evidence.
+   Never enable nftables.service, flush the ruleset or edit managed chains.
+2. After the provisioning gates below, verify both units, run
+   `nft -c -f /etc/lab-relay.nft` and `systemctl daemon-reload`. Start
+   `lab-relay-guard.service` and inspect `nft -a list table inet lab_relay`.
+   Check hook, priority, tuple, counters and fallback before an approved
+   `systemctl start lab-relay.service`. Starting the listener alone also
+   pulls in the guard. Enable only the listener after separate acceptance.
+3. Verify the exact socket, owner recovery, later firewall behavior,
+   allowed and denied paths and counter deltas. Recheck after PVE and
+   Tailscale rule refresh and a separately approved cold boot. Require
+   separate grant and alias approvals. Keep administrative access isolated.
 
 ## Provisioning gates for an approved change
 
@@ -95,7 +160,7 @@ exists for standalone checks. The unit creates it if missing and leaves
 it in place for other SSH services.
 
 ```sh
-systemd-analyze verify /etc/systemd/system/lab-relay.service
+systemd-analyze verify /etc/systemd/system/lab-relay.service /etc/systemd/system/lab-relay-guard.service
 /usr/sbin/sshd -t -f /etc/ssh/sshd_config.relay
 for user in codex-relay automation-relay root; do
     /usr/sbin/sshd -T -f /etc/ssh/sshd_config.relay -C "user=$user,host=codex-lab,addr=100.84.204.79"
@@ -135,7 +200,10 @@ and both SSH hops separately if downstream banner exchange times out.
 Stop on unexpected exposure, identity mismatch, owner access loss,
 wrong dispatch, failed isolation or restart exhaustion. From recovery
 access withdraw the approved new grant and stop and disable only
-lab-relay.service. Verify no listener remains on TCP 2222. Restore
+lab-relay.service. Verify no listener remains on TCP 2222. Then run
+`systemctl stop lab-relay-guard.service`, confirm only inet lab_relay
+disappeared and compare unrelated firewall state with the baseline.
+If cleanup fails, preserve the remaining table for owner review. Restore
 saved aliases, policy and any separately changed administrative files
 under their own recovery plan. Validate syntax before any approved
 reload. Quarantine new authorization files and host key privately,
@@ -167,6 +235,30 @@ No Tailscale, namespace entry, real connector, sudo policy, firewall,
 guest workloads or production keys participate. Ubuntu cloud-init and
 synthetic address ordering cannot establish Debian Proxmox service
 dependencies, package defaults, account eligibility or boot behavior.
+
+### Guard validation · 2026-12-29 UTC
+
+Run `python3 -IB tests/network/qemu_lab.py guard` as an ordinary user.
+This explicit scenario uses the pinned Ubuntu 24.04.5 image with nftables
+1.0.9. The existing Debian base lacks nft. The guest used a veth named
+tailscale0 and one client namespace with synthetic addressing, no external
+NIC, and wildcard sockets for the packet tests. The original `relay` and
+`debian` scenarios use a [loopback-only helper](../tests/network/loopback_guard.py)
+in the guard unit because their required TCP 2222 connections use loopback.
+They retain their original checkpoints and exercise no real guard rules.
+The `all` selection is unchanged.
+
+| Check | Observed in one offline boot |
+|---|---|
+| F1 | nft check and both unit verifications passed. Starting twice preserved the listing and handles. Restart succeeded before the interface existed. |
+| F2 | Approved tuple connected. Guard and later accept counters each increased by three packets. |
+| F3 | Wrong source, destination, IPv6, loopback and renamed interface each timed out and added one guard drop. Later counters stayed unchanged. |
+| F4 | TCP 2223 connected without changing guard counters. A source-port-specific later drop blocked an otherwise permitted connection. Both guard accept and later drop counted it. The separate priority-zero table retained its structure and handles. |
+| F5 | The candidate SSH service bound with a synthetic key. Its stop hook still saw the table when stopping the guard. Both socket and table then disappeared. Invalid configuration and an empty foreign table each prevented startup. The foreign table and neighbor survived unchanged until fixture teardown. |
+
+The driver removed the overlay and seed and verified the Ubuntu SHA-256
+before and after. Packet counts describe this run only. The fixture
+does not model Tailscale identity, PVE rules or a production firewall reload.
 
 ## D5.4 Debian compatibility · 2026-12-29 UTC
 

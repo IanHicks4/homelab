@@ -1,0 +1,12 @@
+[Unit]
+Description=Restrict inbound lab relay TCP 2222
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=lab-relay-guard
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/lab-relay-guard.py start
+ExecStop=/usr/bin/python3 -I /usr/local/sbin/lab-relay-guard.py stop
+TimeoutStartSec=30s
+TimeoutStopSec=30s

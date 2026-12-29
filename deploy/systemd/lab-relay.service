@@ -1,11 +1,13 @@
 [Unit]
 Description=Restricted P360 lab relay SSH
-After=network.target tailscaled.service
+After=network.target tailscaled.service lab-relay-guard.service
+BindsTo=lab-relay-guard.service
 StartLimitIntervalSec=120
 StartLimitBurst=6
 
 [Service]
 Type=exec
+ExecStartPre=/usr/bin/python3 -I /usr/local/sbin/lab-relay-guard.py verify
 # Debian OpenSSH needs this shared directory even without ssh.service.
 ExecStartPre=/usr/bin/mkdir -p -m 0755 /run/sshd
 ExecStartPre=/usr/sbin/sshd -t -f /etc/ssh/sshd_config.relay
