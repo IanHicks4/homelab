@@ -24,6 +24,11 @@ FILES = {
     "tests/network/test_automation_lab.py": "/root/tests/network/test_automation_lab.py",
     "tests/network/guest.sh": "/root/aut01.sh",
 }
+BACKUP_FILES = {
+    "scripts/network/backup-lab-network.py": "/usr/local/sbin/backup-lab-network.py",
+    "deploy/systemd/backup-lab-network.service": "/etc/systemd/system/backup-lab-network.service",
+    "tests/network/backup_namespace.sh": "/root/aut01.sh",
+}
 GUARD_UNIT = "deploy/systemd/lab-relay-guard.service"
 GUARD_HELPER = "/usr/local/sbin/lab-relay-guard.py"
 LISTENER_FILES = {
@@ -56,6 +61,7 @@ CASES = {
     ),
 }
 UBUNTU_CASES = tuple(CASES)
+CASES["backup"] = "B1 B2 B3 B4"
 CASES["guard"] = "F1 F2 F3 F4 F5"
 CASES["debian"] = "D1 D2 D3 D4 D5 D6"
 REBOOT_CASES = {"service", "relay"}
@@ -83,6 +89,8 @@ write_files:
         files = RELAY_FILES if name in {"relay", "debian"} else FILES
         if name == "guard":
             files = GUARD_FILES
+        elif name == "backup":
+            files = BACKUP_FILES
         for src, dest in files.items():
             data = (ROOT / src).read_bytes()
             seed += f"""  - path: {dest}

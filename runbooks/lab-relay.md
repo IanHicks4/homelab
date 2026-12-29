@@ -43,6 +43,146 @@ sshd PAM stack. Review its includes, environment sources, session hooks
 and expiry policy. Keep user-controlled startup files out of the execution
 path. Do not unlock the account or relax PAM on failure.
 
+## Change 9A backup namespace persistence
+
+**Repository candidate only.** The owner reports both backup paths work
+through TCP 2222. The existing connector enters `backup-lab-access` and
+runs `socat STDIO TCP4:<approved-guest>:22,connect-timeout=10`. It cannot
+create the namespace. The persistent ifupdown2 bridge fragment
+`/etc/network/interfaces.d/backup-lab` brings up vmbr1 without physical
+ports, with STP off and a two-second forward delay. Leave it untouched.
+See the [owner baseline and validation limits](../docs/homelab-v2/phase-3-network-validation.md#change-9a-backup-namespace).
+
+### Stage without activation
+
+With separate owner approval, use a protected P360 root console. Record
+the working topology, routes (all tables), guest
+ports, current relay access and management access. Check for competing
+startup mechanisms, existing units, overrides, paths and symlinks. Stop on
+conflict. Verify the two reviewed files from the repository root against
+the approved revision and preserve prior state. Require trusted parents,
+isolated system Python 3, iproute2, sysctl and writable /run. Check the
+unit graph and drop-ins. Stop before installation if another unit could
+start this service on the current boot.
+
+The helper expects an independent, up, addressless Linux bridge with
+STP off and its existing IPv6 disable setting active. Confirm that policy
+will apply at bridge creation. Confirm only VM 150/151 ports belong there.
+The candidate recognizes tap devices named tap150iN or tap151iN and
+firewall veth ports named fwpr150pN or fwpr151pN, where N is a decimal
+interface index. These are assumed naming patterns. Verify actual types,
+names and peer destinations with the owner before staging. Names cannot
+prove isolation. Reject host routes overlapping 10.50.10.0/24 except
+the default route. Require no per-namespace /etc/netns overrides.
+
+```sh
+install -o root -g root -m 0644 scripts/network/backup-lab-network.py /usr/local/sbin/backup-lab-network.py
+install -o root -g root -m 0644 deploy/systemd/backup-lab-network.service /etc/systemd/system/backup-lab-network.service
+systemd-analyze verify /etc/systemd/system/backup-lab-network.service
+systemctl daemon-reload
+systemctl enable backup-lab-network.service
+systemctl is-enabled backup-lab-network.service
+systemctl show backup-lab-network.service -p ActiveState -p After -p Before -p DropInPaths
+```
+
+Stop on any failure. Require enabled and inactive with unchanged live
+namespace and veth identities. [Enablement](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html)
+without `--now` stages the next multi-user boot. Do not start, restart,
+reload or invoke the helper against the current unmanaged namespace.
+No marker should exist for it.
+
+### Cold boot and ownership
+
+During a separately authorized cold boot, volatile links, namespace
+handles and /run state should start clean. The oneshot orders after
+networking.service and systemd-sysctl.service and before pve-guests.service.
+[Ordering](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html)
+applies when those jobs are queued. It cannot guarantee bridge readiness
+or prevent guest startup on failure. There is no dependency on automation,
+the listener or the guard. A healthy listener can still have a broken
+backup path. Hold backup use until both connectors pass owner checks.
+
+```sh
+systemctl status backup-lab-network.service --no-pager
+journalctl -b -u backup-lab-network.service --no-pager
+systemctl reload backup-lab-network.service
+ip -br link show master vmbr1
+ip -n backup-lab-access -br address
+ip -n backup-lab-access -4 route show table all
+ip -n backup-lab-access -6 route show table all
+```
+
+Require active (exited) and successful verification. Recheck both guest
+identities through the approved relay, namespace forwarding and IPv6,
+unchanged guest ports, firewall defaults, host routes, administration and
+automation access. Preserve sanitized evidence outside Git.
+
+Helper start on owned state and service reload verify without rebuilding.
+A nonblocking lock serializes this helper. The private 0600
+`/run/backup-lab-network.json` records bridge index, namespace device and
+inode and reciprocal veth indices. Stop checks topology and ownership,
+refuses namespace processes and removes only the pair, namespace and
+marker. Drain clients first. Open file descriptors and concurrent external
+changes are outside this protection. Failed creation attempts scoped
+cleanup using identified resources. Interruptions and unidentified or
+changed objects can require manual reconciliation. Never fabricate a marker.
+
+### Recovery after failed initialization
+
+Use only with maintenance approval after the cold boot. Inspect the
+journal, unit state, /run marker and namespace handle, both link names,
+bridge membership and routes. Disable future starts with
+`systemctl disable backup-lab-network.service`. Ensure the service is
+inactive or failed and no job or other manager can race recovery. If the
+topology is already correct, preserve it. For partial resources stop and
+establish ownership before owner-directed cleanup. Preserve any unrelated ports and
+verify both peer indices and namespace identity. Never delete by name
+or overwrite an existing namespace. Do not change vmbr1 to force recovery.
+
+For a clean absence of resources, after confirming the bridge and route
+prerequisites above, run this manual fallback as root in Bash. It leaves
+the result unmanaged. Stop on failure and inspect any partial state.
+
+```bash
+(
+    set -eu
+    ns=backup-lab-access
+    for path in /run/netns/"$ns" /run/backup-lab-network.json /etc/netns/"$ns" /sys/class/net/bl-{host,ns}; do
+        [[ ! -e $path && ! -L $path ]] || exit 1
+    done
+    ip netns add "$ns"
+    ip link add bl-host type veth peer name bl-ns netns "$ns"
+    sysctl -w net.ipv6.conf.bl-host.disable_ipv6=1
+    ip netns exec "$ns" sysctl -w net.ipv4.ip_forward=0 net.ipv6.conf.all.forwarding=0 \
+        net.ipv6.conf.default.disable_ipv6=1 net.ipv6.conf.all.disable_ipv6=1
+    ip link set bl-host master vmbr1
+    ip -n "$ns" addr add 10.50.10.30/24 dev bl-ns
+    ip -n "$ns" link set lo up
+    ip -n "$ns" link set bl-ns up
+    ip link set bl-host up
+    ip -n "$ns" -br address
+    ip -n "$ns" -4 route show
+    ip -n "$ns" -6 route show table all
+    ip netns exec "$ns" sysctl net.ipv4.ip_forward net.ipv6.conf.all.forwarding net.ipv6.conf.all.disable_ipv6
+)
+```
+
+Require loopback and both peers up, only the connected 10.50.10.0/24
+route via bl-ns, no IPv6 routes, forwarding zero and IPv6 disabled.
+Repeat the owner connectivity and isolation checks. Manual recovery lasts
+only until teardown or reboot. Keep the service disabled pending review.
+
+### Backup namespace rollback
+
+Before activation, disable without stopping and remove only the matching
+staged files, then run `systemctl daemon-reload`. Preserve the unmanaged
+topology. After activation, plan an interruption and drain connector
+clients. Disable the service, stop it and verify owned resources are gone
+before removing the files. On refusal preserve the evidence and remaining
+resources for owner review. Restore the previous files if applicable,
+reload systemd and use the clean manual fallback if access is needed.
+Recheck both paths. Never tear down vmbr1 or other bridge members.
+
 ## D5.5 ingress guard candidate
 
 The owner observed that P360's iptables INPUT visits ts-input before
