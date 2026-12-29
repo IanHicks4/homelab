@@ -24,11 +24,24 @@ FILES = {
     "tests/network/test_automation_lab.py": "/root/tests/network/test_automation_lab.py",
     "tests/network/guest.sh": "/root/aut01.sh",
 }
-RELAY_FILES = {
+GUARD_UNIT = "deploy/systemd/lab-relay-guard.service"
+GUARD_HELPER = "/usr/local/sbin/lab-relay-guard.py"
+LISTENER_FILES = {
+    GUARD_UNIT: "/etc/systemd/system/lab-relay-guard.service",
     "configs/proxmox/p360/ssh/sshd_config.relay": "/etc/ssh/sshd_config.relay",
     "deploy/systemd/lab-relay.service": "/etc/systemd/system/lab-relay.service",
+}
+RELAY_FILES = {
+    **LISTENER_FILES,
+    "tests/network/loopback_guard.py": GUARD_HELPER,
     "tests/network/relay.sh": "/root/aut01.sh",
     "tests/network/relay_fixture.py": "/root/relay_fixture.py",
+}
+GUARD_FILES = {
+    **LISTENER_FILES,
+    "configs/proxmox/p360/nftables/lab-relay.nft": "/etc/lab-relay.nft",
+    "scripts/network/lab-relay-guard.py": GUARD_HELPER,
+    "tests/network/relay_guard.sh": "/root/aut01.sh",
 }
 CASES = {
     "normal": "mocks capabilities topology repeat cleanup recreate",
@@ -43,6 +56,7 @@ CASES = {
     ),
 }
 UBUNTU_CASES = tuple(CASES)
+CASES["guard"] = "F1 F2 F3 F4 F5"
 CASES["debian"] = "D1 D2 D3 D4 D5 D6"
 REBOOT_CASES = {"service", "relay"}
 
@@ -67,6 +81,8 @@ package_upgrade: false
 write_files:
 """
         files = RELAY_FILES if name in {"relay", "debian"} else FILES
+        if name == "guard":
+            files = GUARD_FILES
         for src, dest in files.items():
             data = (ROOT / src).read_bytes()
             seed += f"""  - path: {dest}

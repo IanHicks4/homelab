@@ -139,6 +139,23 @@ owner-reviewed P360 PAM settings. The cloud guest used a synthetic
 dispatcher on loopback. P360 integration, live policy, production readiness
 and backup recovery remain unverified. AUT-01 and NET-03a remain open.
 
+## D5.5 restricted relay firewall candidate
+
+The owner reported PVE 9.2.11 with iptables ts-input ahead of PVEFW-INPUT,
+accepting tailscale0 traffic. No nftables tables or TCP 2222 listener
+were observed and IPv4 nonlocal binding was disabled. LAN SSH, Tailnet
+administration and console recovery were available. Reconfirm before
+any separately authorized deployment. No P360 access occurred here.
+
+On December 29, 2026 the [guard scenario](../../runbooks/lab-relay.md#d55-ingress-guard-candidate)
+passed F1–F5 on offline Ubuntu. The earlier inet input hook restricted
+TCP 2222 to the designated IPv4 tuple on tailscale0, preserved later
+denials and left unrelated traffic alone. The listener now requires the
+guard. Its address readiness and retry settings are unchanged. Verify
+live hook ordering, identity, firewall refresh, recovery and startup
+before acceptance. The guard and grant 16 remain candidates. AUT-01
+and NET-03a remain open.
+
 ## Original bridge recovery boundary
 
 The deployed service now depends on vmbr2. Resolve those dependencies

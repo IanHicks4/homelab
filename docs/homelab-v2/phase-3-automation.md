@@ -78,7 +78,9 @@ Rollback alone cannot establish recovery.
 The [D5.2 listener candidate](../../runbooks/lab-relay.md) retains the
 backup password lock, enables PAM account and session checks and selects
 the existing backup dispatcher path. Authentication remains public-key
-only. Live dispatcher integration, administrative restrictions, policy
+only. The [D5.5 guard](phase-3-network-validation.md#d55-restricted-relay-firewall-candidate)
+requires independent host filtering before the listener starts.
+Live dispatcher integration, administrative restrictions, policy
 promotion and alias migration require separate review.
 AUT-01 and NET-03a remain open.
 

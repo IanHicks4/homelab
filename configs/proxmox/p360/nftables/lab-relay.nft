@@ -1,0 +1,5 @@
+# One exclusive transaction. Refuse a pre-existing table, even if empty.
+create table inet lab_relay
+add chain inet lab_relay input { type filter hook input priority -10; policy accept; }
+add rule inet lab_relay input iifname "tailscale0" ip saddr 100.84.204.79 ip daddr 100.91.173.7 tcp dport 2222 counter accept
+add rule inet lab_relay input tcp dport 2222 counter drop
