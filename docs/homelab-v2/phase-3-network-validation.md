@@ -128,6 +128,17 @@ address the D3.1 locked-account failure without changing account policy.
 The owner observations do not establish the target PAM module chain,
 relay session behavior or live backup recovery. AUT-01 and NET-03a remain open.
 
+## D5.4 Debian relay compatibility
+
+On December 29, 2026 the [offline Debian 13 scenario](../../runbooks/lab-relay.md#d54-debian-compatibility--2026-12-29-utc)
+passed D1–D6 in one boot. OpenSSH 10.0p1 admitted the locked synthetic
+account by key for both backup selectors. PAM enforced expiry and
+sessions drained after disconnect. Both streams matched their direct
+Debian references. No material difference emerged against the
+owner-reviewed P360 PAM settings. The cloud guest used a synthetic
+dispatcher on loopback. P360 integration, live policy, production readiness
+and backup recovery remain unverified. AUT-01 and NET-03a remain open.
+
 ## Original bridge recovery boundary
 
 The deployed service now depends on vmbr2. Resolve those dependencies

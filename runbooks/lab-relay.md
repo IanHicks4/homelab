@@ -1,7 +1,7 @@
 # Restricted P360 SSH relay candidate
 
 Phase 3.3D5.2 revises the listener portion of [ADR-025](../docs/homelab-v2/phase-3-automation.md#restricted-relay-design).
-Repository and isolated Ubuntu testing only. AUT-01 and NET-03a remain open.
+Repository and isolated Ubuntu and Debian testing only. AUT-01 and NET-03a remain open.
 No downtime is expected from this work. Any live action below needs
 separate owner approval, console recovery and a preserved working owner
 session. The [D4 policy candidate](../docs/homelab-v2/net-03-access-matrix.md#relay-exception-under-review)
@@ -167,6 +167,74 @@ No Tailscale, namespace entry, real connector, sudo policy, firewall,
 guest workloads or production keys participate. Ubuntu cloud-init and
 synthetic address ordering cannot establish Debian Proxmox service
 dependencies, package defaults, account eligibility or boot behavior.
+
+## D5.4 Debian compatibility · 2026-12-29 UTC
+
+Run `python3 -IB tests/network/qemu_lab.py debian` as an ordinary user
+on codex-lab. Only this explicit choice selects Debian. `all` still runs
+the Ubuntu scenarios. The guest has loopback only, a private temporary
+overlay and a 15-minute limit. It uses the same relay configuration, unit
+and synthetic dispatcher as the Ubuntu fixture. Keep serial logs outside Git.
+
+### Image verification
+
+The owner accepted [Debian's current cloud image verification method](https://cloud.debian.org/images/cloud/)
+only for this disposable validation of Debian 13 generic amd64 release
+`20261217-2695`. Independent artifact signatures were unavailable.
+This acceptance does not extend to other artifacts or production.
+
+- Downloaded [SHA512SUMS](https://cloud.debian.org/images/cloud/trixie/20261217-2695/SHA512SUMS) directly from Debian over HTTPS.
+- The [versioned image](https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2) returned HTTP 302.
+  After explicit owner approval, fetched the [exact mirror file](https://chuangtzu.ftp.acc.umu.se/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2)
+  directly. TLS certificate checks remained enabled and automatic redirects
+  were disabled throughout.
+- Required one exact filename match in the manifest and verified it with
+  `sha512sum --strict -c`. Stored the base at
+  `~/labs/aut01-validation/images/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2`
+  with mode 0444. The driver checks this pinned SHA-512 before and after execution.
+
+```text
+9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96
+```
+
+### Guest and evidence boundaries
+
+The Debian scenario masks the guest serial login for this boot to keep
+the test's serial output available during cloud-final. With no NIC or
+virtual socket device, the image reported a network-online timeout and
+an AF_VSOCK lookup failure in systemd-ssh-generator. The dedicated
+listener uses TCP on guest loopback. Leave the guest offline.
+
+The first attempt stopped at an overly specific version display check.
+The guest now checks the Debian server package version. The next guest
+script stopped when the serial login appeared after D1. The agent
+terminated that disposable QEMU process by matching its workspace and
+serial log. A third attempt passed D1–D4 and drained the relay processes, but
+the session counter expected a space after the login. Debian appended
+`(uid=…)` directly. The counter now matches the whole login at a word
+boundary. Each incomplete run failed result validation, removed its
+temporary workspace and verified the unchanged base digest.
+
+### Compatibility evidence
+
+The final run passed D1–D6 in order in one boot on December 29 UTC.
+
+| Check | Observation |
+|---|---|
+| D1 · Platform | Debian 13 trixie, openssh-client and openssh-server `1:10.0p1-7+deb13u4`, libpam0g and libpam-modules `1.7.0-5`, systemd and libpam-systemd `257.13-1~deb13u1`, cloud-init `25.1.4-1+deb13u1`. |
+| D2 · Policy | The unit and original configuration validated. Effective settings retained the allowlist, separate forced commands, PAM, public-key-only authentication and restrictions on forwarding, PTY, startup and environment. Only the listener address changed in the guest copy for loopback execution. |
+| D3 · Lock | The synthetic account used /bin/sh, an empty root-owned 0755 home, no lingering and a locked password. The restricted key reached both backup selectors. Password and keyboard-interactive clients received publickey-only refusals. |
+| D4 · Account | Expiry produced exit 255, empty stdout and explicit pam_unix and PAM account denials. Clearing only expiry restored both paths with the lock intact. |
+| D5 · Sessions | Four pam_unix opens and four closes through D4. The user manager started and stopped. The runtime directory and relay processes disappeared and the manager was inactive after 11 one-second waits, then 12 after the stream checks, within the 60-retry limit. |
+| D6 · Streams | Both `validation` and `target` matched their direct 41-byte SSH greetings through EOF. Nested SSH returned each exact selector plus newline. Both stages had empty stderr. The lock remained and the listener stopped. |
+
+Stock Debian used pam_unix account and session processing, optional
+pam_systemd, pam_motd and pam_env including /etc/default/locale without
+explicit user_readenv enablement. These settings agree with the owner's
+P360 observations. Neither MOTD nor environment handling added visible
+stream output. The test did not compare individual environment values.
+The driver verified the read-only base again and removed the overlay and
+seed. Live P360 PAM side effects and the real connector remain untested.
 
 ## D5.2 PAM and dispatcher validation · 2026-12-26 UTC
 
