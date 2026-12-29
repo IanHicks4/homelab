@@ -46,15 +46,14 @@ The IPv4-only publications and IPv4 subnet use IPv4 packet sources. Dual-stack d
 
 ## Relay exception under review
 
-Both backup aliases require `codex-lab-v4` to reach `p360-v4` on TCP 22.
+Both backup aliases formerly required `codex-lab-v4` to reach `p360-v4` on TCP 22.
 The current grants omit that flow and a negative TCP assertion expects
 denial. The assertion tests policy intent and does not measure a live connection.
-
-[ADR-025](phase-3-automation.md#restricted-relay-design) proposes one
-dedicated relay port on P360’s Tailnet IPv4 address for codex-lab only.
-**Candidate grant 16 · not deployed.** The [policy](../../configs/tailscale/net-03-policy.json)
-adds `codex-lab-v4` → `p360-v4` on TCP 2222 for the dedicated OpenSSH
-listener. Port availability and owner promotion remain pending. Tailscale
+[ADR-025](phase-3-automation.md#restricted-relay-design) reserves the dedicated relay for codex-lab.
+**Grant 16 approved, permitted path verified.** The [policy](../../configs/tailscale/net-03-policy.json)
+adds `codex-lab-v4` → `p360-v4` on TCP 2222. The owner verified the
+[live connection](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery).
+The exact saved policy and native assertion results were not independently captured. Tailscale
 also permits ping to that destination under its [grant semantics](https://tailscale.com/docs/features/access-control/grants/grants-explained).
 This change grants no SSH identity or downstream authorization.
 

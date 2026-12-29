@@ -1,5 +1,25 @@
 # Phase 3.3 network validation
 
+## P360 cold boot and backup relay recovery
+
+The owner reported these results on December 29, 2026. This section supersedes earlier deployment status. The earlier entries describe the evidence available at each stage.
+
+| Change | Owner observations |
+|---|---|
+| 1–2 | Installed the guard and dedicated listener from `4d72a96`. The guard verified its rules and the listener bound only to P360 Tailnet IPv4 TCP 2222. Administrative SSH stayed on TCP 22. |
+| 3–4 | The owner authorized grant 16. The codex-lab connection matched the independently obtained host fingerprint and incremented the ingress counter. The daemon accepted the source-restricted backup key. An invalid selector returned 64 with empty stdout. Both real selectors reached the expected guests. |
+| 5 | Migrated the permanent backup aliases through `p360-backup-relay` with strict host checking and separate transport and guest keys. Removed the temporary client configuration. |
+| 6 | The administrative drop-in `90-lab-relay-separation.conf` denies both relay users. The SSH journal attributed the LAN refusal for `codex-relay` to DenyUsers. Fresh owner access and backup access succeeded. The automation identity has no live denial result. |
+| 7–8 | Enabled the listener with its static guard dependency. Configured CT 200 first and VM 130 second. Disabled Home Assistant autostart. VMs 150 and 151 remain manual. |
+| 9A–9B | Installed the backup helper and unit from `f0557c5` and enabled without starting. The existing namespace and links were unchanged and no ownership marker was created before shutdown. |
+| 10 | All running guests shut down gracefully. After physical power cycling, all three storage targets were active and no units were failed. Pi-hole and codex-lab started automatically. Home Assistant and both backup guests stayed stopped. |
+
+Both namespace services passed verification after boot. Each had its expected connected IPv4 route and forwarding disabled for IPv4 and IPv6. The backup service created a root-only ownership record and verified again with both guest tap interfaces attached after manual startup.
+
+The relay could not bind the Tailnet address on its first two attempts. It bound on the third attempt after 11 seconds without intervention. The guard verified successfully. Both permanent aliases returned the expected guest hostname and `codex-runner` with exit zero. Secondary DNS answered both queries. The owner confirmed web and fresh Tailnet administrative access.
+
+**Remaining evidence.** This establishes backup management connectivity. Application restores were outside scope. Confirm native policy results and outstanding [access matrix](net-03-access-matrix.md#relay-exception-under-review) denials, firewall refresh behavior and remaining relay restrictions before full acceptance. Automation guest access, filtering and reset remain separate. AUT-01 and NET-03a stay open.
+
 ## 3.3B.1 · P360 bridge
 
 On December 24, 2026 the owner activated `vmbr2` with targeted `ifup` on

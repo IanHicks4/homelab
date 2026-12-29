@@ -2,7 +2,7 @@
 
 **Deployed on December 25, 2026.** The owner verified the running topology
 and enabled the service. [Deployment evidence and outstanding checks](../docs/homelab-v2/phase-3-network-validation.md)
-cover Stages A–C. P360 cold-boot behavior remains unverified.
+cover Stages A–C. The owner verified [cold-boot recovery](../docs/homelab-v2/phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery) on December 29, 2026.
 Do not attach a guest, install a relay or grant Codex access in this stage.
 
 ## Ownership and layout
@@ -78,7 +78,7 @@ and before the enabled candidate. Another runs after the candidate and
 cloud-final to check the changed kernel boot ID, service, topology and
 cleanup without manually starting the candidate. This substitutes for
 ifupdown2 and leaves Proxmox ordering and automatic policy application
-on bridge creation unverified.
+on bridge creation unverified at that stage.
 
 ### Isolated results · 2026-12-24 UTC
 
