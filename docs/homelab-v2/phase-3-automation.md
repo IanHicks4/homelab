@@ -55,7 +55,7 @@ but would expose the hypervisor's general SSH listener to the controller.
 A separate OpenSSH service adds a unit and startup dependency while
 preserving the existing management boundary.
 
-- Bind the proposed listener only to P360's Tailnet IPv4 address. Confirm
+- Bind the dedicated listener only to P360's Tailnet IPv4 address. Confirm
   port availability before selecting TCP 2222. Test delayed Tailscale
   readiness and bounded recovery with no wildcard fallback.
 - Admit only dedicated relay accounts using separate keys and forced
@@ -66,23 +66,9 @@ preserving the existing management boundary.
   Give automation a separate identity, namespace and fixed destination
   on guest TCP 22. Authenticate the guest independently with a verified
   host key. Existing backup authorization does not transfer to automation.
+The owner deployed the [restricted backup relay](../../runbooks/lab-relay.md) and verified both permanent backup aliases through the real dispatcher after a cold boot. The existing backup password lock was retained. The listener requires the independent ingress guard and uses PAM with public-key authentication.
 
-This is design approval only. Validate in disposable guests before seeking
-approval for a listener, policy amendment or alias migration. Restore and
-verify both backup paths first. Require negative tests for administrative
-access, forwarding and cross-lab selectors. For a failed rollout, restore
-the prior aliases and policy, withdraw the new listener and recheck owner
-access. The prior state includes the [backup connectivity failure](phase-3-network-validation.md#relay-dependency-check).
-Rollback alone cannot establish recovery.
-
-The [D5.2 listener candidate](../../runbooks/lab-relay.md) retains the
-backup password lock, enables PAM account and session checks and selects
-the existing backup dispatcher path. Authentication remains public-key
-only. The [D5.5 guard](phase-3-network-validation.md#d55-restricted-relay-firewall-candidate)
-requires independent host filtering before the listener starts.
-Live dispatcher integration, administrative restrictions, policy
-promotion and alias migration require separate review.
-AUT-01 and NET-03a remain open.
+The automation account and connector require separate approval. See the [live evidence and remaining checks](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery). AUT-01 and NET-03a remain open. Follow the relay runbook for rollback. The prior aliases had a [connectivity failure](phase-3-network-validation.md#relay-dependency-check), so verify recovery independently.
 
 ## Sequence and gates
 
@@ -102,7 +88,7 @@ settings before first boot. [Change 9A](phase-3-network-validation.md#change-9a-
 proposes independent boot-time creation of the backup namespace. It
 leaves the existing automation lifecycle and relay dependencies unchanged.
 
-The owner verified [P360 bridge and namespace deployment](phase-3-network-validation.md) through systemd enablement on December 25, 2026. Phase 3.3 remains open pending P360 cold-boot validation, guest port review, filtering, permitted management, denied paths and disposable guest reset.
+The owner verified [P360 cold-boot recovery](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery) on December 29, 2026. Phase 3.3 remains open for automation guest port review, filtering, permitted management, denied paths and disposable guest reset.
 
 Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. Guest selection and desktop execution details remain open.
 

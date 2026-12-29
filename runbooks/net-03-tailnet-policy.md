@@ -6,9 +6,7 @@ The owner accepted the December 15, 2026 deployment with documented exceptions. 
 
 ## Grant 16 relay candidate
 
-Repository review only. No live grant or client change is authorized.
-Use the existing pre-change and recovery gates below for any later
-owner-approved promotion.
+The owner authorized grant 16 and verified the [backup path](../docs/homelab-v2/phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery). Retain the checks below for future changes and any outstanding denial evidence. No additional live change is authorized by this record.
 
 1. Confirm alias ownership and port availability. Require the [listener
    checks](lab-relay.md#validation-and-fault-handling), ingress filtering,

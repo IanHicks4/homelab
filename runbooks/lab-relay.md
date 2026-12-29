@@ -1,11 +1,8 @@
-# Restricted P360 SSH relay candidate
+# Restricted P360 SSH relay
 
-Phase 3.3D5.5 adds an ingress guard to the listener portion of [ADR-025](../docs/homelab-v2/phase-3-automation.md#restricted-relay-design).
-The guard has isolated Ubuntu coverage only. AUT-01 and NET-03a remain open.
-No downtime is expected from this work. Any live action below needs
-separate owner approval, console recovery and a preserved working owner
-session. The [D4 policy candidate](../docs/homelab-v2/net-03-access-matrix.md#relay-exception-under-review)
-proposes grant 16 for the first hop. Live promotion remains unverified.
+The owner verified [backup relay recovery after a cold boot](../docs/homelab-v2/phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery) on December 29, 2026. The guard, listener and backup path are deployed. The automation connector is pending. See [grant 16](../docs/homelab-v2/net-03-access-matrix.md#relay-exception-under-review) for the intended access boundary.
+
+AUT-01 and NET-03a remain open. The procedures below require separate owner approval, console recovery and a preserved working owner session. Do not repeat installation against active resources.
 
 ## Trust boundaries
 
@@ -45,7 +42,7 @@ path. Do not unlock the account or relax PAM on failure.
 
 ## Change 9A backup namespace persistence
 
-**Repository candidate only.** The owner reports both backup paths work
+**Deployed and cold-boot verified in Changes 9B and 10.** Both backup paths work
 through TCP 2222. The existing connector enters `backup-lab-access` and
 runs `socat STDIO TCP4:<approved-guest>:22,connect-timeout=10`. It cannot
 create the namespace. The persistent ifupdown2 bridge fragment
@@ -261,7 +258,7 @@ including after a firewall reload, and revalidate before restart.
    path. Reconcile existing rules, keys, Includes and Match blocks.
    Verify syntax, effective policy, fresh owner access and both actual
    denials under console protection. Coordinate with backup migration
-   because the current aliases still depend on TCP 22.
+   if restoring the legacy TCP 22 aliases.
 3. Generate a dedicated host key locally as root only after verifying
    the new path is unused. Never copy the administrative host identity.
 
