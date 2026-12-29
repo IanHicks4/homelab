@@ -9,8 +9,14 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-BASE = Path.home() / "labs/aut01-validation/images/ubuntu-24.04-server-cloudimg-amd64.img"
+IMAGES = Path.home() / "labs/aut01-validation/images"
+BASE = IMAGES / "ubuntu-24.04-server-cloudimg-amd64.img"
 SHA = "ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2"
+DEBIAN = IMAGES / "20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2"
+DEBIAN_SHA512 = (
+    "9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4"
+    "d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96"
+)
 FILES = {
     "scripts/network/automation-lab-network.py": "/usr/local/sbin/automation-lab-network.py",
     "deploy/systemd/automation-lab-network.service": "/etc/systemd/system/automation-lab-network.service",
@@ -36,17 +42,20 @@ CASES = {
         "exhausted no-auto-restart manual reboot cleanup"
     ),
 }
+UBUNTU_CASES = tuple(CASES)
+CASES["debian"] = "D1 D2 D3 D4 D5 D6"
 REBOOT_CASES = {"service", "relay"}
 
 
-def check_base():
-    with BASE.open("rb") as image:
-        if hashlib.file_digest(image, "sha256").hexdigest() != SHA:
+def check_base(base):
+    algorithm, expected = ("sha512", DEBIAN_SHA512) if base == DEBIAN else ("sha256", SHA)
+    with base.open("rb") as image:
+        if hashlib.file_digest(image, algorithm).hexdigest() != expected:
             raise RuntimeError("Base image mismatch")
-    print("Base SHA256 verified", SHA, flush=True)
+    print("Base", algorithm.upper(), "verified", expected, flush=True)
 
 
-def scenario(name, evidence):
+def scenario(name, evidence, base):
     log = evidence / f"{name}.log"
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="aut01-") as work:
         seed = f"""#cloud-config
@@ -57,7 +66,7 @@ package_update: false
 package_upgrade: false
 write_files:
 """
-        files = RELAY_FILES if name == "relay" else FILES
+        files = RELAY_FILES if name in {"relay", "debian"} else FILES
         for src, dest in files.items():
             data = (ROOT / src).read_bytes()
             seed += f"""  - path: {dest}
@@ -71,7 +80,7 @@ write_files:
         subprocess.run(["genisoimage", "-quiet", "-output", "seed.iso", "-volid", "cidata",
                         "-joliet", "-rock", "user-data", "meta-data"], cwd=work, check=True, timeout=30)
         subprocess.run(["qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b",
-                        BASE, "disk.qcow2", "6G"], cwd=work, check=True, timeout=30)
+                        base, "disk.qcow2", "6G"], cwd=work, check=True, timeout=30)
         print(name, log, flush=True)
         subprocess.run(["qemu-system-x86_64", "-machine", "q35,accel=tcg", "-cpu", "max",
                         "-smp", "2", "-m", "1536", "-nic", "none", "-display", "none",
@@ -106,10 +115,11 @@ if __name__ == "__main__":
     if os.getuid() == 0 or os.geteuid() == 0:
         parser.error("Use an unprivileged account")
     os.umask(0o077)
-    check_base()
+    base = DEBIAN if choice == "debian" else BASE
+    check_base(base)
     evidence = Path(tempfile.mkdtemp(dir="/tmp", prefix="aut01-evidence-"))
     try:
-        for name in CASES if choice == "all" else [choice]:
-            scenario(name, evidence)
+        for name in UBUNTU_CASES if choice == "all" else [choice]:
+            scenario(name, evidence, base)
     finally:
-        check_base()
+        check_base(base)

@@ -2,7 +2,13 @@
 set -Eeuo pipefail
 [[ $EUID == 0 && $0 == /root/aut01.sh && $(hostname) == aut01 &&
    $(systemd-detect-virt) == qemu && $(ls /sys/class/net) == lo ]] || exit 1
+# Debian can start a serial login during cloud-final and hang up the script.
+if [[ $1 == debian ]]; then
+    systemctl mask --runtime --now serial-getty@ttyS0.service
+    export SYSTEMD_COLORS=0 SYSTEMD_PAGER=cat
+fi
 exec >/dev/ttyS0 2>&1
+scenario=$1
 unit=lab-relay.service
 config=/etc/ssh/sshd_config.relay
 dir=/etc/ssh/lab-relay
@@ -46,11 +52,21 @@ for tool in sshd ssh ssh-keygen; do command -v "$tool"; done
 dpkg-query -W openssh-server openssh-client systemd libpam-modules
 # Record module names only. Leave the image's PAM policy untouched.
 awk '/^(account|session)/ {print $1, $3} /^@include/ {print $1, $2}' /etc/pam.d/sshd
-pass tools
+if [[ $scenario == debian ]]; then
+    . /etc/os-release
+    [[ $ID == debian && $VERSION_ID == 13 ]]
+    echo "$PRETTY_NAME"
+    dpkg-query -W cloud-init libpam0g libpam-systemd
+    [[ $(dpkg-query -W -f='${Version}' openssh-server) == 1:10.0p1-* ]]
+    grep -E '^[^#].*pam_(unix|systemd|motd|env)\.so' /etc/pam.d/{sshd,common-account,common-session}
+    pass D1
+else
+    pass tools
+fi
 systemctl mask --now ssh.socket ssh.service
 systemctl daemon-reload
 systemd-analyze verify "/etc/systemd/system/$unit"
-pass unit
+if [[ $scenario == relay ]]; then pass unit; fi
 
 cd /root
 umask 022
@@ -59,6 +75,16 @@ for user in codex-relay automation-relay operatorlab runner; do
     useradd -M -d /var/empty -s /bin/sh -p '*' "$user"
 done
 mkdir -p /var/empty
+locked() {
+    awk -F: '$1 == "codex-relay" && $2 ~ /^!/ {found=1} END {exit !found}' /etc/shadow
+}
+if [[ $scenario == debian ]]; then
+    echo "Checking disposable account"
+    usermod -L codex-relay
+    locked
+    [[ $(stat -c '%u:%g:%a' /var/empty) == 0:0:755 ]]
+    [[ -z $(ls -A /var/empty) && ! -e /var/lib/systemd/linger/codex-relay ]]
+fi
 install -D -m 755 relay_fixture.py "$backup"
 install -D -m 755 relay_fixture.py "$automation"
 key() { ssh-keygen -q -t ed25519 -N '' -f "$1"; }
@@ -95,46 +121,57 @@ for user in codex-relay automation-relay operatorlab root absent; do
     grep "^allowusers " policy
     [[ $(sed -n 's/^allowusers //p' policy | xargs) == 'codex-relay automation-relay' ]]
 done
-pass policy
 
-# Type=exec can report success before bind. Wait for an actual failed attempt.
-systemctl start "$unit"
-for attempt in {1..20}; do
-    if [[ $(systemctl show -p SubState --value "$unit") == auto-restart ]]; then break; fi
-    sleep 0.5
-done
-journalctl -b -u "$unit" --no-pager | grep -i 'cannot assign requested address'
-[[ -z $(listeners) ]]
-pass absent
-ip address add "$addr/32" dev lo
-ready
-pass delayed
-systemctl reset-failed
-systemctl start "$unit"
-systemctl restart "$unit"
-ready
-stop
-stop
-pass lifecycle
-
-bad_start() {
+ubuntu_startup() {
+    # Type=exec can report success before bind. Wait for an actual failed attempt.
+    systemctl start "$unit"
+    for attempt in {1..20}; do
+        if [[ $(systemctl show -p SubState --value "$unit") == auto-restart ]]; then break; fi
+        sleep 0.5
+    done
+    journalctl -b -u "$unit" --no-pager | grep -i 'cannot assign requested address'
+    [[ -z $(listeners) ]]
+    pass absent
+    ip address add "$addr/32" dev lo
+    ready
+    pass delayed
     systemctl reset-failed
-    if systemctl start "$unit"; then return 1; fi
-    journalctl -b -u "$unit" --no-pager | grep -i "$1"
+    systemctl start "$unit"
+    systemctl restart "$unit"
+    ready
     stop
+    stop
+    pass lifecycle
+
+    bad_start() {
+        systemctl reset-failed
+        if systemctl start "$unit"; then return 1; fi
+        journalctl -b -u "$unit" --no-pager | grep -i "$1"
+        stop
+    }
+    mv "$dir/host_ed25519" saved
+    bad_start 'no hostkeys available'
+    mv saved "$dir/host_ed25519"
+    pass missing-key
+    cp "$config" original
+    echo InvalidDirective >>"$config"
+    bad_start 'bad configuration option'
+    cp original "$config"
+    pass invalid-config
+    systemctl reset-failed
+    systemctl start "$unit"
+    ready
 }
-mv "$dir/host_ed25519" saved
-bad_start 'no hostkeys available'
-mv saved "$dir/host_ed25519"
-pass missing-key
-cp "$config" original
-echo InvalidDirective >>"$config"
-bad_start 'bad configuration option'
-cp original "$config"
-pass invalid-config
-systemctl reset-failed
-systemctl start "$unit"
-ready
+
+if [[ $scenario == debian ]]; then
+    ip address add "$addr/32" dev lo
+    systemctl start "$unit"
+    ready
+    pass D2
+else
+    pass policy
+    ubuntu_startup
+fi
 
 # Separate guest-local servers. Give the admin fixture valid relay keys too,
 # so the DenyUsers check cannot pass just because a key is missing.
@@ -163,10 +200,10 @@ CFG
     fi
     /usr/sbin/sshd -f "/root/$name.conf"
 }
-server admin 20
+if [[ $scenario == relay ]]; then server admin 20; fi
 server validation 11
 server target 12
-server test 13
+if [[ $scenario == relay ]]; then server test 13; fi
 
 cat >client <<CFG
 Host *
@@ -193,6 +230,102 @@ expect() {
     [[ $rc == "$code" && ! -s stdout ]]
     grep -Fq "$reason" stderr
 }
+deny_auth() { expect 255 'Permission denied (publickey)' "$@"; }
+# Compare the complete unauthenticated server greeting through each
+# forced command with a direct guest-local connection using the same EOF.
+# Normal nested SSH tolerates pre-banner lines, so login alone is insufficient.
+stream() {
+    local user=$1 selector=$2 ip=192.0.2.$3
+    python3 -I - "$ip" >direct <<'PY'
+import socket
+import sys
+
+with socket.create_connection((sys.argv[1], 22), timeout=10) as peer:
+    peer.shutdown(socket.SHUT_WR)
+    greeting = peer.makefile("rb").read()
+    if not greeting.startswith(b"SSH-2.0-"):
+        sys.exit("Missing direct SSH greeting")
+    sys.stdout.buffer.write(greeting)
+PY
+    client -T -p 2222 -i "$user" "$user@$addr" "$selector" >stdout 2>stderr
+    cmp direct stdout
+    echo "$selector matched $(wc -c <stdout) bytes, stderr $(wc -c <stderr) bytes"
+    if [[ $scenario == debian ]]; then [[ ! -s stderr ]]; fi
+    via "$user" "$selector" "$3" "$selector" >stdout 2>stderr
+    if [[ $scenario == debian ]]; then [[ ! -s stderr ]]; fi
+    printf '%s\n' "$selector" | cmp - stdout
+}
+
+publickey_only() {
+    for method in password keyboard-interactive; do
+        deny_auth relay codex-relay codex-relay -T -o "PreferredAuthentications=$method"
+    done
+}
+expire_backup() {
+    # PAM account denial can close the connection after the key is accepted.
+    chage -E 1 codex-relay
+    rc=0
+    relay codex-relay codex-relay -T >stdout 2>stderr || rc=$?
+    cat stderr
+    [[ $rc == 255 && ! -s stdout ]]
+    journalctl -b -o cat --no-pager | grep -Ei 'account codex-relay has expired|denied for user codex-relay by PAM account configuration'
+}
+
+if [[ $scenario == debian ]]; then
+    printf "Host %s\n    BindAddress 127.0.0.1\n" "$addr" >>client
+    printf 'restrict,from="127.0.0.1" ' >"$keys/codex-relay"
+    cat codex-relay.pub >>"$keys/codex-relay"
+    uid=$(id -u codex-relay)
+    backup_access() {
+        locked
+        [[ $(via codex-relay validation 11 validation) == validation ]]
+        [[ $(via codex-relay target 12 target) == target ]]
+    }
+    backup_access
+    publickey_only
+    pass D3
+    expire_backup
+    locked
+    chage -E -1 codex-relay
+    backup_access
+    pass D4
+
+    # logind can keep the per-user manager alive after the last disconnect.
+    drained() {
+        local waited
+        for waited in {0..60}; do
+            if [[ ! -d /run/user/$uid ]] && ! pgrep -u "$uid" >/dev/null &&
+                [[ $(systemctl show -P ActiveState "user@$uid.service") == inactive ]]; then
+                echo "Relay cleanup after $waited polls"
+                return
+            fi
+            sleep 1
+        done
+        ps -u "$uid" -o pid,comm
+        return 1
+    }
+    command -v pgrep
+    drained
+    journalctl -b -o cat --no-pager >journal
+    grep -F 'pam_unix(sshd:session)' journal >sessions
+    opened=$(grep -Fcw 'session opened for user codex-relay' sessions)
+    closed=$(grep -Fcw 'session closed for user codex-relay' sessions)
+    echo "Relay sessions opened=$opened closed=$closed"
+    [[ $opened == 4 && $closed == "$opened" ]]
+    grep -E "^Started .*User Manager for UID $uid([.]|$)" journal
+    grep -E "^Stopped .*User Manager for UID $uid([.]|$)" journal
+    pass D5
+    stream codex-relay validation 11
+    stream codex-relay target 12
+    drained
+    locked
+    stop
+    pass D6
+    echo 'AUT01 COMPLETE debian'
+    systemctl --no-block poweroff
+    exit 0
+fi
+
 controls() {
     [[ $(via codex-relay validation 11 validation) == validation ]]
     [[ $(via automation-relay test 13 test) == test ]]
@@ -210,7 +343,6 @@ sed -i '/^192\.0\.2\.13 /d' known
 expect 255 'Host key verification failed' via automation-relay test 13 test
 cp saved-pins known
 pass host-pins
-deny_auth() { expect 255 'Permission denied (publickey)' "$@"; }
 expect 255 "runner@192.0.2.11: Permission denied (publickey)" via codex-relay validation 11 codex-relay
 expect 255 "runner@192.0.2.13: Permission denied (publickey)" via automation-relay test 13 validation
 pass downstream-auth
@@ -256,22 +388,14 @@ pass controls
 
 # Keep the conventional password lock through expiry, key and recovery tests.
 usermod -L codex-relay
-awk -F: '$1 == "codex-relay" && $2 ~ /^!/ {found=1} END {exit !found}' /etc/shadow
+locked
 controls
 [[ $(via codex-relay target 12 target) == target ]]
 pass locked
-for method in password keyboard-interactive; do
-    deny_auth relay codex-relay codex-relay -T -o "PreferredAuthentications=$method"
-done
+publickey_only
 pass publickey-only
 
-# PAM account denial can close the connection after the key is accepted.
-chage -E 1 codex-relay
-rc=0
-relay codex-relay codex-relay -T >stdout 2>stderr || rc=$?
-cat stderr
-[[ $rc == 255 && ! -s stdout ]]
-journalctl -b -o cat --no-pager | grep -Ei 'account codex-relay has expired|denied for user codex-relay by PAM account configuration'
+expire_backup
 [[ $(via automation-relay test 13 test) == test ]]
 chage -E -1 codex-relay
 controls
@@ -306,28 +430,6 @@ forwarding
 controls
 pass restricted
 
-# Compare the complete unauthenticated server greeting through each
-# forced command with a direct guest-local connection using the same EOF.
-# Normal nested SSH tolerates pre-banner lines, so login alone is insufficient.
-stream() {
-    local user=$1 selector=$2 ip=192.0.2.$3
-    python3 -I - "$ip" >direct <<'PY'
-import socket
-import sys
-
-with socket.create_connection((sys.argv[1], 22), timeout=10) as peer:
-    peer.shutdown(socket.SHUT_WR)
-    greeting = peer.makefile("rb").read()
-    if not greeting.startswith(b"SSH-2.0-"):
-        sys.exit("Missing direct SSH greeting")
-    sys.stdout.buffer.write(greeting)
-PY
-    client -T -p 2222 -i "$user" "$user@$addr" "$selector" >stdout 2>stderr
-    cmp direct stdout
-    echo "$selector matched $(wc -c <stdout) bytes, stderr $(wc -c <stderr) bytes"
-    via "$user" "$selector" "$3" "$selector" >stdout 2>stderr
-    printf '%s\n' "$selector" | cmp - stdout
-}
 stream codex-relay validation 11
 stream codex-relay target 12
 stream automation-relay test 13
