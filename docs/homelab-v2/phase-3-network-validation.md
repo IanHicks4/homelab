@@ -156,6 +156,56 @@ live hook ordering, identity, firewall refresh, recovery and startup
 before acceptance. The guard and grant 16 remain candidates. AUT-01
 and NET-03a remain open.
 
+## Change 9A backup namespace
+
+**Candidate only.** The owner reports that both backup guests currently
+work through the restricted TCP 2222 listener on P360 (PVE 9.2.11).
+This updates the historical TCP 22 failure record. VM 150 is
+`backup-validation-01` at 10.50.10.10 and VM 151 is `backup-target-01` at
+10.50.10.20. The connector enters an existing namespace to reach guest
+TCP 22. Owner discovery found persistence for vmbr1 but none for that
+namespace. A cold boot could leave both paths unavailable.
+
+The [helper](../../scripts/network/backup-lab-network.py) and
+[unit](../../deploy/systemd/backup-lab-network.service) target the
+owner-observed `vmbr1 → bl-host ↔ bl-ns` topology. Only bl-ns receives
+10.50.10.30/24 inside backup-lab-access. Loopback is up. The connected
+10.50.10.0/24 route has no gateway. IPv4 and IPv6 forwarding are off,
+and IPv6 is disabled in the namespace. The helper additionally disables
+IPv6 on its own host veth before link-up.
+The owner observed no namespace nftables rules and ACCEPT iptables
+policies. The helper leaves firewall defaults alone and adds no DNS,
+NAT, host-wide sysctls or external path.
+
+Follow the [staging, recovery and rollback procedure](../../runbooks/lab-relay.md#change-9a-backup-namespace-persistence).
+Keep the current unmanaged namespace intact. Confirm actual bridge ports,
+IPv6 policy timing and unit ordering before approving staging. First
+activation, P360 persistence and both post-boot identities require
+separate owner verification. AUT-01 and NET-03a remain open.
+
+### Change 9A offline evidence · 2026-12-29 UTC
+
+On codex-lab, `python3 -IB tests/network/qemu_lab.py backup` passed in
+one disposable Ubuntu boot with TCG and no NIC. An initial run stopped
+at an exact route text comparison after helper verification passed.
+The fixture now compares JSON route fields independently of display
+whitespace. Neither run rebooted. Both workspaces were removed and the
+pinned base SHA-256 matched before and after each invocation.
+
+| Check | Observation |
+|---|---|
+| B1 | Unit verification and startup passed on a synthetic vmbr1 with one guest-like veth. The namespace had the expected peers, address, loopback, connected route and forwarding and IPv6 settings. |
+| B2 | Repeated helper start and service reload verified the same identities and unchanged 0600 ownership record. |
+| B3 | A matching unmarked topology blocked start and stop. An added default route blocked start and stop. An unexpected device blocked teardown and survived. |
+| B4 | Stop and repeated stop cleaned up. A colliding dummy bl-host survived refusal. Recreation produced a new pair and clean stop preserved the original port, synthetic automation namespace, host routes and global settings. |
+
+Five [mock tests](../../tests/network/test_backup_lab.py) covered route
+and port conflicts, invalid ownership, injected startup failure, an
+unidentified partial pair and busy or replaced resources. The guest
+supplied the bridge and its IPv6 setting before service start. This
+exercise did not test ifupdown2, Proxmox boot, manual recovery, guest
+connectivity or a backup workload.
+
 ## Original bridge recovery boundary
 
 The deployed service now depends on vmbr2. Resolve those dependencies

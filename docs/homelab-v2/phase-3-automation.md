@@ -97,7 +97,10 @@ AUT-01 and NET-03a remain open.
 | 3.6 | With separate approval, reconcile selected production paths and perform an audit-only pilot. |
 | 3.7 | For any approved adoption, record the exact revision, targets, expected impact, recovery point, rollback triggers and operator. Verify health and access afterward. Record exceptions and request owner acceptance. |
 
-The owner observed a LAN-connected DHCP template and an existing backup namespace. Verify inherited settings before first boot.
+The owner observed a LAN-connected DHCP template. Verify inherited
+settings before first boot. [Change 9A](phase-3-network-validation.md#change-9a-backup-namespace)
+proposes independent boot-time creation of the backup namespace. It
+leaves the existing automation lifecycle and relay dependencies unchanged.
 
 The owner verified [P360 bridge and namespace deployment](phase-3-network-validation.md) through systemd enablement on December 25, 2026. Phase 3.3 remains open pending P360 cold-boot validation, guest port review, filtering, permitted management, denied paths and disposable guest reset.
 
