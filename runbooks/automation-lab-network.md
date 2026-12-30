@@ -3,9 +3,8 @@
 **Original lifecycle deployed on December 25, 2026.** The owner verified the running topology
 and enabled the service. [Deployment evidence and outstanding checks](../docs/homelab-v2/phase-3-network-validation.md)
 cover Stages A–C. The owner verified [cold-boot recovery](../docs/homelab-v2/phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery) on December 29, 2026.
-The VM 160 membership change below is a repository candidate with mocked
-coverage only. VM 160 has not been provisioned. This change grants no
-authority to attach a guest or enable automation access.
+The owner deployed the VM 160 membership update and firewall on P360.
+See the December 30 [limited acceptance](../docs/homelab-v2/phase-3-network-validation.md#vm-160-limited-acceptance) for scope and deferred checks.
 
 ## Ownership and layout
 
@@ -72,9 +71,8 @@ leaving unmarked resources for owner review.
 ## VM 160 firewall candidate
 
 [160.fw](../configs/proxmox/p360/firewall/160.fw) targets
-`/etc/pve/firewall/160.fw` on P360 under separate approval. It is
-undeployed and limited to the traditional backend. **Keep VM 160 stopped
-until the following prerequisites are verified.**
+`/etc/pve/firewall/160.fw` on P360 and is limited to the traditional backend.
+**For a new deployment, keep VM 160 stopped until the following prerequisites are verified.**
 
 1. Confirm the effective backend from node firewall options (including
    `nftables`), active hooks and generated rules. On December 30, 2026
@@ -335,3 +333,4 @@ Manual Stage B restoration only, after the C to B checks above:
 Stop on any refusal. Recheck fresh management access, routes, backup
 connectivity and existing guests after recovery. A Git revert cannot
 undo live changes.
+
