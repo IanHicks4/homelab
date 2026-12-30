@@ -1,19 +1,45 @@
 #!/usr/bin/python3 -IS
 """Join the managed network, permanently shed privilege, then relay SSH."""
+from contextlib import suppress
 import json
 import os
 import pwd
 import select
 import socket
+import stat
 import sys
+
+
+def marker_namespace():
+    def open_marker(path, flags):
+        # Refuse symlinks and avoid blocking on a FIFO before checking its type.
+        return os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY)
+
+    with open("/run/automation-lab-network.json", encoding="ascii", opener=open_marker) as marker:
+        info = os.fstat(marker.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+            raise ValueError
+        owner = json.load(marker)
+
+    # Match the complete on-disk record required by automation-lab-network.py.
+    def positive(value):
+        return type(value) is int and value > 0
+
+    def identity(value):
+        return isinstance(value, list) and len(value) == 2 and all(map(positive, value))
+
+    if not (isinstance(owner, dict) and set(owner) == {"bridge", "namespace", "pair"}
+            and positive(owner["bridge"]) and identity(owner["namespace"])
+            and identity(owner["pair"])):
+        raise ValueError
+    return owner["namespace"]
 
 
 def enter_network():
     account = pwd.getpwnam("automation-relay")
     if not account.pw_uid or not account.pw_gid:
         raise ValueError
-    with open("/run/automation-lab-network.json", encoding="ascii") as marker:
-        expected = json.load(marker)["namespace"]
+    expected = marker_namespace()
     fd = os.open("/run/netns/automation-lab-access", os.O_RDONLY | os.O_NOFOLLOW)
     try:
         info = os.fstat(fd)
@@ -46,24 +72,32 @@ def relay(peer):
         elif peer_open:
             readers.append(peer)
         readable, writable, _ = select.select(readers, writers, [])
+        # Readiness can change. Retry only on the next select, keeping both buffers.
         if 0 in readable:
-            sending = os.read(0, 32768)
-            if not sending:
-                stdin_open = False
-                peer.shutdown(socket.SHUT_WR)
+            try:
+                sending = os.read(0, 32768)
+            except BlockingIOError:
+                pass
+            else:
+                if not sending:
+                    stdin_open = False
+                    peer.shutdown(socket.SHUT_WR)
         if peer in readable:
-            receiving = peer.recv(32768)
-            peer_open = bool(receiving)
+            with suppress(BlockingIOError):
+                receiving = peer.recv(32768)
+                peer_open = bool(receiving)
         if peer in writable:
-            sent = peer.send(sending)
-            if not sent:
-                raise ConnectionError
-            sending = sending[sent:]
+            with suppress(BlockingIOError):
+                sent = peer.send(sending)
+                if not sent:
+                    raise ConnectionError
+                sending = sending[sent:]
         if 1 in writable:
-            written = os.write(1, receiving)
-            if not written:
-                raise BrokenPipeError
-            receiving = receiving[written:]
+            with suppress(BlockingIOError):
+                written = os.write(1, receiving)
+                if not written:
+                    raise BrokenPipeError
+                receiving = receiving[written:]
 
 
 def main():

@@ -1,9 +1,11 @@
 """Offline only. Never invoke sudo, setns or an IP socket."""
 import contextlib
+import errno
 import importlib.util
 import io
 import os
 from pathlib import Path
+import stat
 import sys
 import unittest
 from unittest.mock import MagicMock, call, patch
@@ -60,11 +62,49 @@ class RelayTests(unittest.TestCase):
                 self.assertEqual(connector.main(), 64)
             enter.assert_not_called()
 
+    def test_missing_or_symlink_marker(self):
+        with patch.object(connector.os, "open") as acquire:
+            for error in (errno.ENOENT, errno.ELOOP):
+                acquire.side_effect = OSError(error, "marker unavailable")
+                with self.assertRaises(OSError):
+                    connector.marker_namespace()
+                path, flags = acquire.call_args.args
+                self.assertEqual(path, "/run/automation-lab-network.json")
+                self.assertTrue(flags & os.O_NOFOLLOW)
+                self.assertTrue(flags & os.O_NONBLOCK)
+
+    def test_marker_trust(self):
+        with (patch.object(connector, "open", create=True) as acquire,
+              patch.object(connector.os, "fstat") as inspect):
+            marker = acquire.return_value.__enter__.return_value
+            marker.fileno.return_value = 42
+            info = inspect.return_value
+            for uid, mode in ((1, stat.S_IFREG | 0o600), (0, stat.S_IFIFO),
+                              (0, stat.S_IFDIR), (0, stat.S_IFLNK),
+                              (0, stat.S_IFREG | 0o640), (0, stat.S_IFREG | 0o601)):
+                info.st_uid, info.st_mode = uid, mode
+                with self.assertRaises(ValueError):
+                    connector.marker_namespace()
+            marker.read.assert_not_called()
+            info.st_mode = stat.S_IFREG | 0o600
+            valid = '{"bridge":3,"namespace":[1,2],"pair":[4,5]}'
+            marker.read.return_value = valid
+            self.assertEqual(connector.marker_namespace(), [1, 2])
+            inspect.assert_called_with(42)
+            for invalid in ('{', 'null', '{"namespace":[1,2]}', valid.replace('3', '0'),
+                            valid.replace('[4,5]', '[]'), valid.replace('}', ',"extra":0}')):
+                marker.read.return_value = invalid
+                with self.assertRaises(ValueError):
+                    connector.marker_namespace()
+            for identity in ('[true,2]', '[1,2.0]', '[0,2]', '[1,-2]', '[1]', '[1,2,3]', '"12"'):
+                marker.read.return_value = valid.replace('[1,2]', identity)
+                with self.assertRaises(ValueError):
+                    connector.marker_namespace()
+
     def test_network_boundary(self):
         with (patch.object(connector, "os") as system, patch.object(connector, "pwd") as users,
-              patch.object(connector, "open", create=True) as marker,
+              patch.object(connector, "marker_namespace", return_value=[1, 2]) as marker,
               patch.object(connector, "socket") as net, patch.object(connector, "relay") as pump):
-            marker.return_value.__enter__.return_value.read.return_value = '{"namespace":[1,2]}'
             users.getpwnam.return_value.pw_uid = 101
             users.getpwnam.return_value.pw_gid = 102
             system.fstat.return_value = os.stat_result((0, 2, 1, 0, 0, 0, 0, 0, 0, 0))
@@ -77,9 +117,9 @@ class RelayTests(unittest.TestCase):
             system.path.samestat.return_value = True
             self.assertEqual(connector.main(), 1)
             system.path.samestat.return_value = False
-            marker.return_value.__enter__.return_value.read.return_value = '{"namespace":[1,3]}'
+            marker.return_value = [1, 3]
             self.assertEqual(connector.main(), 1)
-            marker.return_value.__enter__.return_value.read.return_value = '{"namespace":[1,2]}'
+            marker.return_value = [1, 2]
             net.socket.assert_not_called()
             order = MagicMock()
             for name in ("setns", "setgroups", "setresgid", "setresuid"):
@@ -100,6 +140,36 @@ class RelayTests(unittest.TestCase):
             peer.connect.side_effect = None
             self.assertEqual(connector.main(), 0)
             pump.assert_called_once_with(peer)
+
+    def test_transient_io(self):
+        peer = MagicMock()
+        with (patch.object(connector, "os") as system,
+              patch.object(connector.select, "select") as wait):
+            # Simultaneous readiness, then staggered stalls after partial writes.
+            wait.side_effect = [
+                ([0, peer], [], []), ([0, peer], [], []),
+                ([], [peer, 1], []), ([], [peer, 1], []),
+                ([], [peer, 1], []), ([0], [1], []), ([peer], [], []),
+            ]
+            system.read.side_effect = [BlockingIOError, b"abc", b""]
+            peer.recv.side_effect = [BlockingIOError, b"xyz", b""]
+            peer.send.side_effect = [1, BlockingIOError, 2]
+            system.write.side_effect = [BlockingIOError, 1, BlockingIOError, 2]
+            connector.relay(peer)
+            self.assertEqual(peer.send.call_args_list, [call(b"abc"), call(b"bc"), call(b"bc")])
+            self.assertEqual(system.write.call_args_list,
+                             [call(1, b"xyz"), call(1, b"xyz"), call(1, b"yz"), call(1, b"yz")])
+            self.assertEqual(wait.call_count, 7)
+            peer.shutdown.assert_called_once_with(connector.socket.SHUT_WR)
+
+    def test_connection_reset(self):
+        with (patch.object(connector, "enter_network"), patch.object(connector, "socket") as net,
+              patch.object(connector.os, "set_blocking"), patch.object(connector.select, "select") as wait):
+            peer = net.socket.return_value.__enter__.return_value
+            wait.return_value = ([peer], [], [])
+            peer.recv.side_effect = ConnectionResetError
+            self.assertEqual(connector.main(), 1)
+            wait.assert_called_once()
 
     def test_binary_half_close(self):
         data = bytes(range(256)) * 512
