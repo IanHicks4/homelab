@@ -1,5 +1,17 @@
 # Phase 3.3 network validation
 
+## NET-03a owner acceptance
+
+On December 30, 2026 the owner closed NET-03a with residual checks. This decision supersedes earlier open status below. AUT-01 and Phase 3.3 remain open. The owner chose to finish Phase 3.3 before router migration.
+
+The owner confirmed saving the reviewed grant 16 candidate without subsequent changes and reported native validation passed based on save enforcement. Individual assertion results and private policy parity were not independently captured. Preserve the private SSH assertion.
+
+Owner-supplied checks on December 30 showed codex-lab reached the relay while administrative SSH and web connections timed out. Desktop administrative SSH worked over Tailnet and Ethernet while relay connections failed. The guard drop counter increased during the loopback test and across the LAN test interval. Desktop Tailnet failure produced no counter change. These observations do not identify every upstream enforcement point.
+
+The backup dispatcher rejected automation and empty selectors. SSH refused PTY allocation and direct TCP forwarding. Together with both guest identities and cold-boot recovery below, this met the owner's backup management objective.
+
+**Residual checks.** Live coverage remains partial for other sources, routed LAN, IPv6, adjacent ports, UDP and forwarding modes beyond direct TCP. Verify guard survival across PVE and Tailscale rule refreshes during separately approved maintenance. No refresh was performed for acceptance. Automation identity, filtering and guest reset remain separate.
+
 ## P360 cold boot and backup relay recovery
 
 The owner reported these results on December 29, 2026. This section supersedes earlier deployment status. The earlier entries describe the evidence available at each stage.

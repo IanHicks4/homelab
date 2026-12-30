@@ -2,7 +2,7 @@
 
 The owner verified [backup relay recovery after a cold boot](../docs/homelab-v2/phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery) on December 29, 2026. The guard, listener and backup path are deployed. The automation connector is pending. See [grant 16](../docs/homelab-v2/net-03-access-matrix.md#relay-exception-under-review) for the intended access boundary.
 
-AUT-01 and NET-03a remain open. The procedures below require separate owner approval, console recovery and a preserved working owner session. Do not repeat installation against active resources.
+The owner [closed NET-03a with residual checks](../docs/homelab-v2/phase-3-network-validation.md#net-03a-owner-acceptance) on December 30, 2026. AUT-01 remains open. The procedures below require separate owner approval, console recovery and a preserved working owner session. Do not repeat installation against active resources.
 
 ## Trust boundaries
 

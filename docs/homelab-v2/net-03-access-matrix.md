@@ -50,7 +50,7 @@ Both backup aliases formerly required `codex-lab-v4` to reach `p360-v4` on TCP 2
 The current grants omit that flow and a negative TCP assertion expects
 denial. The assertion tests policy intent and does not measure a live connection.
 [ADR-025](phase-3-automation.md#restricted-relay-design) reserves the dedicated relay for codex-lab.
-**Grant 16 approved, permitted path verified.** The [policy](../../configs/tailscale/net-03-policy.json)
+**Grant 16 approved.** [Owner acceptance with residual checks](phase-3-network-validation.md#net-03a-owner-acceptance) on December 30, 2026 covers the backup relay. The owner observed codex-lab reach TCP 2222 while TCP 22 and 8006 timed out. Desktop SSH succeeded and relay connections failed over Tailnet and Ethernet. The [policy](../../configs/tailscale/net-03-policy.json)
 adds `codex-lab-v4` → `p360-v4` on TCP 2222. The owner verified the
 [live connection](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery).
 The exact saved policy and native assertion results were not independently captured. Tailscale

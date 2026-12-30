@@ -68,7 +68,7 @@ preserving the existing management boundary.
   host key. Existing backup authorization does not transfer to automation.
 The owner deployed the [restricted backup relay](../../runbooks/lab-relay.md) and verified both permanent backup aliases through the real dispatcher after a cold boot. The existing backup password lock was retained. The listener requires the independent ingress guard and uses PAM with public-key authentication.
 
-The automation account and connector require separate approval. See the [live evidence and remaining checks](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery). AUT-01 and NET-03a remain open. Follow the relay runbook for rollback. The prior aliases had a [connectivity failure](phase-3-network-validation.md#relay-dependency-check), so verify recovery independently.
+The automation account and connector require separate approval. See the [live evidence and remaining checks](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery). The owner [closed NET-03a with residual checks](phase-3-network-validation.md#net-03a-owner-acceptance) on December 30, 2026. AUT-01 remains open. Follow the relay runbook for rollback. The prior aliases had a [connectivity failure](phase-3-network-validation.md#relay-dependency-check), so verify recovery independently.
 
 ## Sequence and gates
 
