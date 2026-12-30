@@ -1,9 +1,11 @@
 # P360 automation network lifecycle
 
-**Deployed on December 25, 2026.** The owner verified the running topology
+**Original lifecycle deployed on December 25, 2026.** The owner verified the running topology
 and enabled the service. [Deployment evidence and outstanding checks](../docs/homelab-v2/phase-3-network-validation.md)
 cover Stages A–C. The owner verified [cold-boot recovery](../docs/homelab-v2/phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery) on December 29, 2026.
-Do not attach a guest, install a relay or grant Codex access in this stage.
+The VM 160 membership change below is a repository candidate with mocked
+coverage only. VM 160 has not been provisioned. This change grants no
+authority to attach a guest or enable automation access.
 
 ## Ownership and layout
 
@@ -28,9 +30,44 @@ new listener, DHCP server or credentials are supplied.
 frames. A missing default route does not enforce host access policy.
 Before guest use require separate firewall design and deny tests for
 P360, namespace input, LAN, backup peers, IPv6 and internet paths.
-This version deliberately requires an empty bridge before creation and
-only al-host during verification. Review explicit guest port handling
-before any tap attachment. Do not relax the check to arbitrary members.
+
+## VM 160 bridge membership candidate
+
+The planned offline guest is `automation-lab-01` (VM 160), with only
+`net0` on `vmbr2`, address `10.50.20.10/24` and no default gateway.
+Keep startup manual. The helper manages only the namespace and management
+pair. It never creates, adopts, detaches or deletes a guest port.
+
+| Operation | Required membership on vmbr2 |
+|---|---|
+| Fresh start | Empty before creation, then only `al-host` before writing the ownership marker |
+| Verify, service reload or repeated helper start with a valid marker | `al-host` alone, or with exactly one of the two ports below |
+| Stop or failed-start cleanup | No guest or foreign ports. An owned management pair may already be detached. All existing cleanup identity and idle checks still apply. |
+
+The helper cross-checks the bridge's sysfs member list against the
+`master` fields in detailed iproute2 link data. Disagreement blocks the
+operation. The [backup helper](../scripts/network/backup-lab-network.py)
+provides the port conventions. Only these exact names qualify here.
+
+- `tap160i0` is the direct TAP representation. Require link kind `tun`
+  and, when reported, `info_data.type` equal to `tap`. Without that
+  subtype the name and kind alone cannot distinguish a renamed TUN.
+- `fwpr160p0` is the firewall bridge's vmbr2-facing `veth`. A TAP
+  behind a separate firewall bridge is outside vmbr2 membership.
+
+Neither representation proves guest identity, correct peer wiring or
+firewall enforcement. Confirm actual names, kinds, TAP subtype, peer
+destinations and filtering independently under separate authorization.
+Never infer that the firewall is active from a port name.
+
+For a future approved exercise, verify the management namespace before
+manual guest startup. Verify again after attachment. Before stop, restart
+or rollback, drain clients, stop the guest under its own authorization
+and confirm that Proxmox has removed its port from vmbr2. Verify again
+with only `al-host` present. Do not manually remove a guest port to
+clear a refusal. The helper lock cannot serialize Proxmox operations.
+A port appearing during creation can block both startup and cleanup,
+leaving unmarked resources for owner review.
 
 ## Review without privileges
 
@@ -132,7 +169,12 @@ No automatic promotion follows a passing test.
    and refusal on active clients, unexpected links and replacement.
    Verify all unrelated state before and after. Recreate the bridge and
    verify sysctl application before startup. Verify boot separately.
-5. Record exact revision, platform, allowed and denied tests, observed
+5. In a separately approved guest test, exercise the supported direct
+   and firewall port layouts, conflict refusal, stop refusal while
+   attached, detachment and subsequent cleanup. Compare guest interfaces
+   and ownership records before and after each refusal. Verify actual
+   isolation separately. The original empty-bridge tests do not cover this.
+6. Record exact revision, platform, allowed and denied tests, observed
    cleanup and remaining exceptions. Obtain independent approval for any
    P360 rollout with recovery access and bounded rollback.
 
@@ -150,7 +192,8 @@ journalctl -u automation-lab-network.service -n 30 --no-pager
 
 Confirm `verify successful` for this invocation. If the unit is inactive
 or verification fails, investigate before starting or restarting it.
-A restart tears down the network and recreates it. Drain clients first.
+A restart tears down the network and recreates it. Drain clients and
+confirm that no guest ports remain first.
 Do not run manual lifecycle mutations alongside systemd.
 
 

@@ -70,6 +70,29 @@ def ports():
     return {entry.name for entry in (SYS / BR / "brif").iterdir()}
 
 
+def members(inventory):
+    attached = {name for name, link in inventory.items() if link.get("master") == BR}
+    require(attached == ports(), "Inconsistent vmbr2 membership")
+    return attached
+
+
+def check_membership(inventory, creating):
+    attached = members(inventory)
+    if attached == {HOST}:
+        return
+    require(not creating and HOST in attached and len(attached) == 2,
+            "Unexpected vmbr2 membership")
+    # Only an existing management link may coexist with VM 160 net0.
+    name, = attached - {HOST}
+    info = inventory[name].get("linkinfo", {})
+    kind = info.get("info_kind")
+    data = info.get("info_data", {})
+    require((name == "tap160i0" and kind == "tun"
+             and ("type" not in data or data["type"] == "tap"))
+            or (name == "fwpr160p0" and kind == "veth"),
+            f"Unexpected vmbr2 port: {name}")
+
+
 def check_routes(routes):
     for route in routes:
         dest = route.get("dst", "default")
@@ -90,9 +113,10 @@ def check_idle(owner):
 
 
 def pair_id():
-    outer, inner = links()[HOST], links(True)[PEER]
+    outer, inner = links().get(HOST, {}), links(True).get(PEER, {})
     for item in (outer, inner):
-        require(item["linkinfo"]["info_kind"] == "veth", "Unexpected link type")
+        require(item.get("linkinfo", {}).get("info_kind") == "veth",
+                "Missing or unexpected management veth")
     require(int((SYS / HOST / "iflink").read_text()) == inner["ifindex"]
             and int(ip("netns", "exec", NS, "/usr/bin/cat",
                        str(SYS / PEER / "iflink"))) == outer["ifindex"],
@@ -100,10 +124,10 @@ def pair_id():
     return [outer["ifindex"], inner["ifindex"]]
 
 
-def verify(owner):
+def verify(owner, *, creating=False):
     require(namespace_id() == owner["namespace"], "Unrecognized namespace")
-    require(bridge() == owner["bridge"] and ports() == {HOST},
-            "Unexpected bridge identity or membership")
+    require(bridge() == owner["bridge"], "Unexpected bridge identity")
+    check_membership(links(), creating)
     require(pair_id() == owner["pair"], "Veth identity changed")
     outer, inner = links()[HOST], links(True)
     require(set(inner) == {"lo", PEER} and outer.get("master") == BR,
@@ -135,8 +159,9 @@ def verify(owner):
 def remove(owner):
     # Never infer ownership from names alone, including on failed start.
     check_idle(owner)
-    require(links()[BR]["ifindex"] == owner["bridge"]
-            and ports() <= {HOST}, "Bridge changed or has other members")
+    inventory = links()
+    require(inventory[BR]["ifindex"] == owner["bridge"]
+            and members(inventory) <= {HOST}, "Bridge changed or has other members")
     devices = set(links(True))
     if "pair" in owner:
         require(devices == {"lo", PEER} and pair_id() == owner["pair"]
@@ -152,8 +177,9 @@ def remove(owner):
 
 def start():
     owner = {"bridge": bridge()}
-    require(not ports() and not os.path.lexists(HANDLE)
-            and not {HOST, PEER}.intersection(links()), "Resource collision")
+    inventory = links()
+    require(not members(inventory) and not os.path.lexists(HANDLE)
+            and not {HOST, PEER}.intersection(inventory), "Resource collision")
     check_routes(rows("-4", "route", "show", "table", "all"))
     ip("netns", "add", NS)
     owner["namespace"] = namespace_id()
@@ -169,7 +195,7 @@ def start():
         ip("link", "set", "lo", "up", inside=True)
         ip("link", "set", PEER, "up", inside=True)
         ip("link", "set", HOST, "up")
-        verify(owner)
+        verify(owner, creating=True)
         with STATE.open("x") as marker:
             json.dump(owner, marker)
     except Exception:
