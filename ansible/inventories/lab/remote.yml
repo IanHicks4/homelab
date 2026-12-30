@@ -1,0 +1,5 @@
+---
+automation_remote:
+  hosts:
+    automation-lab-01:
+      ansible_connection: ssh
