@@ -57,6 +57,28 @@ can use user and system directories. Environment variables, command options
 and local files can change behavior. Inspect these before running trusted
 code with the current user's permissions.
 
+## Inspect the remote inventory offline
+
+The default inventory (`inventories/lab/hosts.yml`) and all existing
+playbooks remain localhost-only. On codex-lab, select the remote file
+explicitly with `-i`. Selecting the whole directory would combine both
+inventories. Remote execution requires separate owner approval.
+
+These commands inspect inventory and list targets without connecting.
+
+```bash
+ansible-inventory -i inventories/lab/remote.yml --graph
+ansible-inventory -i inventories/lab/remote.yml --host automation-lab-01
+ansible automation_remote -i inventories/lab/remote.yml --list-hosts
+ansible all -i inventories/lab/remote.yml --list-hosts
+ansible all --list-hosts
+ansible automation_lab --list-hosts
+```
+
+Both remote lists should show only the existing SSH alias
+`automation-lab-01`, with `ansible_connection` set to `ssh` in the host
+inspection. Both default lists should show only `localhost`.
+
 ## Validate localhost
 
 Proceed only if the graph and preview show exactly one host, `localhost`
@@ -206,7 +228,7 @@ runtime health, rendered templates or real Compose deployments.
 ## Disposable Ubuntu managed node
 
 For SSH practice on codex-lab, use the [foreground launcher](../tests/ansible/qemu_node.py).
-The repository inventory and playbooks still require localhost. This
+The default inventory and playbooks still require localhost. This
 exercise creates no inventory and uses no relay, production credentials,
 host sudo, bridge or host network reconfiguration.
 
