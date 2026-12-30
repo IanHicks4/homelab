@@ -68,7 +68,7 @@ preserving the existing management boundary.
   host key. Existing backup authorization does not transfer to automation.
 The owner deployed the [restricted backup relay](../../runbooks/lab-relay.md) and verified both permanent backup aliases through the real dispatcher after a cold boot. The existing backup password lock was retained. The listener requires the independent ingress guard and uses PAM with public-key authentication.
 
-The automation account and connector require separate approval. See the [live evidence and remaining checks](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery). The owner [closed NET-03a with residual checks](phase-3-network-validation.md#net-03a-owner-acceptance) on December 30, 2026. AUT-01 remains open. Follow the relay runbook for rollback. The prior aliases had a [connectivity failure](phase-3-network-validation.md#relay-dependency-check), so verify recovery independently.
+The owner deployed the automation account and connector under separate approval. See the [live evidence and remaining checks](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery). The owner [closed NET-03a with residual checks](phase-3-network-validation.md#net-03a-owner-acceptance) on December 30, 2026. AUT-01 remains open. Follow the relay runbook for rollback. The prior aliases had a [connectivity failure](phase-3-network-validation.md#relay-dependency-check), so verify recovery independently.
 
 ## Sequence and gates
 
@@ -88,8 +88,9 @@ settings before first boot. [Change 9A](phase-3-network-validation.md#change-9a-
 proposes independent boot-time creation of the backup namespace. It
 leaves the existing automation lifecycle and relay dependencies unchanged.
 
-The owner verified [P360 cold-boot recovery](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery) on December 29, 2026. Phase 3.3 remains open for automation guest port review, filtering, permitted management, denied paths and disposable guest reset.
+The owner verified [P360 cold-boot recovery](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery) on December 29, 2026. On December 30 the owner recorded [limited acceptance of VM 160](phase-3-network-validation.md#vm-160-limited-acceptance). Phase 3.3 remains open for deferred isolation evidence and a clean guest reset.
 
-Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. Guest selection and desktop execution details remain open.
+Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. The next proposed Ansible task is to define a single lab inventory target using the verified `automation-lab-01` SSH alias on codex-lab and check target selection offline. Remote execution requires separate approval.
 
 Keep runtime evidence outside Git. Follow [change control](../change-control.md) and the [review checklist](../pr-review-checklist.md). DNS modernization stays in Phase 4 and general guest lifecycle work in Phase 5.
+
