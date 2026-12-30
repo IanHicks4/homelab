@@ -13,6 +13,7 @@ IMAGES = Path.home() / "labs/aut01-validation/images"
 BASE = IMAGES / "ubuntu-24.04-server-cloudimg-amd64.img"
 SHA = "ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2"
 DEBIAN = IMAGES / "20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2"
+SUDO_SHA256 = "890f4df01c8d753988a4a11a950a34f7e8537e5406605b5451f6293efa4f94af"
 DEBIAN_SHA512 = (
     "9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4"
     "d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96"
@@ -84,7 +85,7 @@ def check_base(base):
     print("Base", algorithm.upper(), "verified", expected, flush=True)
 
 
-def scenario(name, evidence, base):
+def scenario(name, evidence, base, sudo_deb=None):
     log = evidence / f"{name}.log"
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="aut01-") as work:
         seed = f"""#cloud-config
@@ -112,8 +113,15 @@ write_files:
         seed += f"runcmd:\n  - [/bin/bash, /root/aut01.sh, {name}]\n"
         Path(work, "user-data").write_text(seed)
         Path(work, "meta-data").write_text(f"instance-id: aut01-{name}\nlocal-hostname: aut01\n")
+        artifacts = ["user-data", "meta-data"]
+        if name == "automation-relay":
+            package = sudo_deb.read_bytes()
+            if hashlib.sha256(package).hexdigest() != SUDO_SHA256:
+                raise RuntimeError("Unexpected sudo package")
+            Path(work, "sudo.deb").write_bytes(package)
+            artifacts.append("sudo.deb")
         subprocess.run(["genisoimage", "-quiet", "-output", "seed.iso", "-volid", "cidata",
-                        "-joliet", "-rock", "user-data", "meta-data"], cwd=work, check=True, timeout=30)
+                        "-joliet", "-rock", *artifacts], cwd=work, check=True, timeout=30)
         subprocess.run(["qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b",
                         base, "disk.qcow2", "6G"], cwd=work, check=True, timeout=30)
         print(name, log, flush=True)
@@ -146,7 +154,11 @@ def check_results(name, log):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", choices=[*CASES, "all"])
-    choice = parser.parse_args().scenario
+    parser.add_argument("--sudo-deb", type=Path, help="Authenticated offline Debian sudo package")
+    args = parser.parse_args()
+    choice = args.scenario
+    if (choice == "automation-relay") != (args.sudo_deb is not None):
+        parser.error("--sudo-deb is required exclusively for automation-relay")
     if os.getuid() == 0 or os.geteuid() == 0:
         parser.error("Use an unprivileged account")
     os.umask(0o077)
@@ -155,6 +167,6 @@ if __name__ == "__main__":
     evidence = Path(tempfile.mkdtemp(dir="/tmp", prefix="aut01-evidence-"))
     try:
         for name in UBUNTU_CASES if choice == "all" else [choice]:
-            scenario(name, evidence, base)
+            scenario(name, evidence, base, args.sudo_deb)
     finally:
         check_base(base)

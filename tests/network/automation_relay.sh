@@ -12,6 +12,15 @@ cd /root
 . /etc/os-release
 [[ $ID == debian && $VERSION_ID == 13 ]]
 dpkg-query -W sudo openssh-server openssh-client libpam-modules python3 iproute2
+[[ $(dpkg-query -W -f='${Version}' sudo) == 1.9.16p2-3+deb13u5 ]]
+mount -t iso9660 -o ro,nodev,nosuid,noexec /dev/sr0 /mnt
+echo '890f4df01c8d753988a4a11a950a34f7e8537e5406605b5451f6293efa4f94af  /mnt/sudo.deb' | sha256sum -c -
+[[ $(dpkg-deb -W --showformat='${Package} ${Version} ${Architecture}' /mnt/sudo.deb) == 'sudo 1.9.16p2-3+deb13u9 amd64' ]]
+DEBIAN_FRONTEND=noninteractive dpkg -i /mnt/sudo.deb
+umount /mnt
+dpkg-query -W sudo
+[[ $(dpkg-query -W -f='${Status} ${Version} ${Architecture}' sudo) == 'install ok installed 1.9.16p2-3+deb13u9 amd64' ]]
+visudo -c
 systemctl mask --now ssh.socket ssh.service
 umask 022
 export LC_ALL=C

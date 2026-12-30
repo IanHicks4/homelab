@@ -665,6 +665,14 @@ Termination uses ordinary process signals and kernel descriptor cleanup.
 
 ### Owner-gated staging and checks
 
+Before enabling automation, require a separately approved and verified
+P360 sudo update that includes the empty-environment fix for
+[Debian #1154725](https://bugs.debian.org/1154725). Debian identifies
+`1.9.16p2-3+deb13u5` as affected and `1.9.16p2-3+deb13u6` as the first
+fixed trixie revision. Keep the dispatcher's empty environment. Verify
+the installed version and full sudoers policy on the target under separate
+authorization. An available update alone does not satisfy this gate.
+
 1. Retain console recovery and record existing paths, grants and checksums.
    Stop on collisions. Verify the unchanged listener, guard, Tailnet source,
    both administrative DenyUsers entries and backup separation. Confirm
@@ -708,17 +716,29 @@ Retain sanitized evidence outside Git.
 
 ### G.3 isolated automation relay procedure
 
-With separate owner approval, run as an ordinary user on codex-lab.
+With separate owner approval, use a private directory outside Git. Authenticate
+the [Debian Security release](https://deb.debian.org/debian-security/dists/trixie-security/InRelease)
+against an independently trusted Debian Security archive keyring. Require
+Debian-Security, stable-security, trixie-security, version 13 and current
+Date and Valid-Until. Verify the size and SHA-256 of
+`main/binary-amd64/Packages.xz` against the signed release, then the
+[sudo package](https://deb.debian.org/debian-security/pool/updates/main/s/sudo/sudo_1.9.16p2-3+deb13u9_amd64.deb)
+against the index. Check its control fields for sudo, amd64 and
+`1.9.16p2-3+deb13u9`. Require SHA-256
+`890f4df01c8d753988a4a11a950a34f7e8537e5406605b5451f6293efa4f94af`.
+Stop for review if unavailable. The driver's pin supplements repository
+authentication. Set `SUDO_DEB` to the verified file and run unprivileged.
 
 ```bash
-bash -n tests/network/automation_relay.sh
-python3 -IB tests/network/qemu_lab.py automation-relay
+python3 -IB tests/network/qemu_lab.py automation-relay --sudo-deb "$SUDO_DEB"
 ```
 
 Never execute the guest script directly. The [driver](../tests/network/qemu_lab.py)
 uses the exact Debian 13 release and SHA-512 pin recorded under D5.4,
 checks it before and after execution, and creates a fresh overlay and
-NoCloud seed in a private temporary directory. The 15-minute TCG run has
+NoCloud seed in a private temporary directory. The guest checks the package
+on the read-only seed CD, upgrades only sudo using dpkg and checks installed
+status and complete sudoers syntax before G1. The 15-minute TCG run has
 no external NIC, forwarding or monitor. Require a successful driver exit,
 ordered G1–G6 checkpoints and completion. Inspect the private serial log
 under the reported `/tmp/aut01-evidence-*` directory. Keep sanitized
@@ -733,7 +753,7 @@ The listener runs directly under sshd. This exercise excludes the service
 guard, Tailnet, P360, production PAM customizations, real backups and VM 160.
 It cannot establish Proxmox firewall enforcement or live acceptance.
 
-### G.3 results · 2026-12-30 UTC · blocked at G3
+### G.3 initial results · 2026-12-30 UTC · deb13u5 blocked at G3
 
 The disposable run exercised candidate `4f0934797ceea6d502d4a88ad79b9d6eeb9d8133`
 on Debian 13 with sudo 1.9.16p2-3+deb13u5, OpenSSH 1:10.0p1-7+deb13u4,
@@ -753,6 +773,38 @@ and exercised a denied invocation.
 The audit hook ran the installed connector directly under isolated Python.
 It does not establish ordering in a successful SSH-launched process.
 Direct sudo and the dispatcher's empty-environment exec path differ.
-The crash cause remains undetermined. Hold promotion for owner review
-before changing the candidate or resuming integration. The failure trap
+The initial run did not isolate the cause. The failure trap
 now writes directly to the serial console even when a probe redirects stdout.
+
+### G.3 corrected dependency · 2026-12-30 UTC
+
+The controller's existing Ubuntu archive keyring authenticated the Ubuntu
+26.04 resolute release. Its signed universe index authenticated
+`debian-archive-keyring_2025.1ubuntu1_all.deb`, extracted without installation.
+Both Bookworm and Trixie Debian Security signatures verified on the release
+dated December 30 at 16:42:52 UTC, valid until January 6, 2027 at 16:42:52 UTC.
+The verified amd64 index and independent pin agreed on the package above.
+
+The fresh overlay upgraded only sudo from `1.9.16p2-3+deb13u5` to
+`1.9.16p2-3+deb13u9` before testing. The driver exited successfully with
+G1–G6 in order. The previous G3 crash was resolved in this replica with
+the dispatcher, empty environment, connector and sudoers policy unchanged
+from `4f0934797ceea6d502d4a88ad79b9d6eeb9d8133`. This result is consistent
+with the Debian fix. The affected build was not retested.
+
+| Gate | Observations on deb13u9 |
+| --- | --- |
+| G1 | Full policy parsing passed before and after candidate installation. The locked automation account reached the SSH banner through the argument-free sudo grant. Alternate arguments, other commands and backup use of the grant failed. |
+| G2 | Invalid marker cases and the initial-namespace fallback probe passed. The separate socket audit observed UID and GID 1000 for real, effective and saved IDs, empty groups and zero effective and permitted capabilities before socket creation. |
+| G3 | PAM opened the automation session. The synthetic runner authenticated through ProxyCommand from 10.50.20.30 to 10.50.20.10 TCP 22. Wrong identities, missing pins, empty and malformed selectors, backup selectors, PTY and forwarding requests were denied. |
+| G4 | A 1 MiB SSH round trip compared byte-for-byte. A separate direct sudo probe used 4 KiB pipes and a 256 KiB reversed reply after EOF. Refusal, unanswered SYN (11 seconds including invocation), client interruption and downstream disconnect checks passed. |
+| G5 | Backup substitute permitted its own selector and rejected automation. The unrelated namespace snapshot matched and the helper verified the management network. |
+| G6 | The connector drained, test namespaces and marker disappeared, QEMU powered off, the temporary seed and overlay were removed and the base SHA-512 matched before and after. |
+
+During the interruption probe, independent inspection of the SSH-launched
+connector in `automation-lab-access` found real, effective, saved and filesystem
+UIDs and GIDs all 1000, no supplementary groups and zero CapEff and CapPrm.
+This live process sample complements the separate pre-socket audit.
+Backpressure checks compared stream contents without counting individual
+short writes. Live P360 dependency verification, account and key staging,
+VM 160 authentication and packet enforcement remain owner-gated.
