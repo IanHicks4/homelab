@@ -82,6 +82,21 @@ class Lifecycle(unittest.TestCase):
         mock.start()
         self.addCleanup(mock.stop)
 
+    def attach(self, name, kind, master=lab.BR):
+        self.members.add(name)
+        self.hosts[name] = {"master": master, "linkinfo": {"info_kind": kind}}
+
+    def assert_refused(self, actions):
+        marker = lab.STATE.read_bytes()
+        before = len(self.calls)
+        for action in actions:
+            with self.subTest(action=action), self.assertRaises(RuntimeError):
+                lab.operate(action)
+            self.assertEqual(lab.STATE.read_bytes(), marker)
+            self.assertTrue(lab.HANDLE.exists())
+        for call in self.calls[before:]:
+            self.assertIn(call[:2], (("netns", "pids"), ("netns", "exec")))
+
     def test_invalid_persisted_markers(self):
         self.launch()
         original = lab.STATE.read_text()
@@ -122,11 +137,118 @@ class Lifecycle(unittest.TestCase):
                 lab.start()
         self.assertFalse(self.calls)
 
-    def test_foreign_member(self):
-        self.members.add("tap160i0")
-        with self.assertRaisesRegex(RuntimeError, "collision"):
-            lab.start()
+    def test_fresh_start_requires_empty_bridge(self):
+        for name, kind in (("tap161i0", "tun"), ("tap160i0", "tun"), ("fwpr160p0", "veth")):
+            with self.subTest(name=name):
+                self.attach(name, kind)
+                with self.assertRaisesRegex(RuntimeError, "collision"):
+                    lab.operate("start")
+                self.members.remove(name)
+                del self.hosts[name]
         self.assertFalse(self.calls)
+
+    def test_direct_tap(self):
+        self.guest_lifecycle("tap160i0", "tun")
+
+    def test_firewall_veth(self):
+        self.guest_lifecycle("fwpr160p0", "veth")
+
+    def guest_lifecycle(self, name, kind):
+        self.launch()
+        marker = lab.STATE.read_bytes()
+        self.attach(name, kind)
+        lab.operate("verify")
+        lab.operate("start")
+        self.assertEqual(lab.STATE.read_bytes(), marker)
+        self.assert_refused(["stop"])
+        self.assertEqual(self.members, {lab.HOST, name})
+        self.members.remove(name)
+        self.hosts[name].pop("master")
+        lab.operate("verify")
+        lab.operate("stop")
+        self.assertIn(name, self.hosts)
+        self.assertFalse(lab.HANDLE.exists() or lab.STATE.exists())
+
+    def test_foreign_or_mistyped_port(self):
+        self.launch()
+        for name, kind in (("tap161i0", "tun"), ("fwpr150p0", "veth"),
+                           ("tap160i1", "tun"), ("fwpr160p1", "veth"),
+                           ("tap160i0", "veth"), ("fwpr160p0", "tun"),
+                           ("enp1s0", None), ("unrelated", "veth")):
+            with self.subTest(name=name, kind=kind):
+                self.attach(name, kind)
+                if kind is None:
+                    del self.hosts[name]["linkinfo"]
+                self.assert_refused(["verify", "start", "stop"])
+                self.members.remove(name)
+                del self.hosts[name]
+
+    def test_tap_subtype_and_conflicting_ports(self):
+        self.launch()
+        self.attach("tap160i0", "tun")
+        data = {"type": "tun"}
+        self.hosts["tap160i0"]["linkinfo"]["info_data"] = data
+        self.assert_refused(["verify", "start", "stop"])
+        data["type"] = "tap"
+        lab.operate("verify")
+        self.attach("fwpr160p0", "veth")
+        self.assert_refused(["verify", "start", "stop"])
+
+    def test_inconsistent_bridge_attachment(self):
+        self.launch()
+        self.attach("fwpr160p0", "veth", master="vmbr1")
+        self.assert_refused(["verify", "start", "stop"])
+        self.hosts["fwpr160p0"]["master"] = lab.BR
+        self.members.remove("fwpr160p0")
+        self.assert_refused(["verify", "start", "stop"])
+
+    def test_guest_cannot_replace_management_pair(self):
+        self.launch()
+        self.attach("tap160i0", "tun")
+        # Even a reciprocal pair must still match the recorded interface IDs.
+        self.inner[lab.PEER]["ifindex"] = 3
+        (lab.SYS / lab.HOST / "iflink").write_text("3")
+        self.assert_refused(["verify", "start"])
+        self.members.remove(lab.HOST)
+        del self.hosts[lab.HOST]
+        self.assert_refused(["verify", "start", "stop"])
+
+    def test_detached_management_link(self):
+        self.launch()
+        self.members.remove(lab.HOST)
+        del self.hosts[lab.HOST]["master"]
+        self.assert_refused(["verify", "start"])
+        # A detached but still owned pair remains eligible for cleanup.
+        lab.operate("stop")
+        self.assertFalse(lab.STATE.exists() or lab.HANDLE.exists())
+
+    def test_missing_management_peer(self):
+        self.launch()
+        del self.inner[lab.PEER]
+        self.assert_refused(["verify", "start", "stop"])
+
+    def test_guest_does_not_mask_route_or_bridge_drift(self):
+        self.launch()
+        self.attach("fwpr160p0", "veth")
+        self.route["gateway"] = "10.50.20.1"
+        self.assert_refused(["verify", "start"])
+        del self.route["gateway"]
+        self.hosts[lab.BR]["ifindex"] += 1
+        self.assert_refused(["verify", "start", "stop"])
+
+    def test_guest_arriving_during_creation_blocks_cleanup(self):
+        def late_attach(*args, **kwargs):
+            result = self.ip(*args, **kwargs)
+            if args == ("link", "set", lab.HOST, "up"):
+                self.attach("fwpr160p0", "veth")
+            return result
+
+        with patch.object(lab, "ip", late_attach):
+            with self.assertRaisesRegex(RuntimeError, "other members"):
+                lab.start()
+        self.assertEqual(self.members, {lab.HOST, "fwpr160p0"})
+        self.assertTrue(lab.HANDLE.exists())
+        self.assertFalse(lab.STATE.exists())
 
     def test_foreign_handle(self):
         lab.HANDLE.touch()
@@ -153,10 +275,11 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "drain"):
             lab.operate("stop")
         self.busy = False
-        self.members.add("tap160i0")
+        self.attach("tap161i0", "tun")
         with self.assertRaisesRegex(RuntimeError, "other members"):
             lab.operate("stop")
-        self.members.remove("tap160i0")
+        self.members.remove("tap161i0")
+        del self.hosts["tap161i0"]
         self.inner[lab.PEER]["ifindex"] = 5
         with self.assertRaisesRegex(RuntimeError, "peer mismatch"):
             lab.operate("stop")
