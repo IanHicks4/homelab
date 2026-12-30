@@ -1,7 +1,8 @@
-# Phase 3 · Local Ansible development
+# Phase 3 · Ansible lab development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. The checked-in plays target only localhost. Keep
+check on codex-lab. Plays 01–05 target only localhost. Play 06 targets
+the remote automation lab. Keep
 production inventory and credentials off this controller. Production work
 requires separate owner approval and independent validation on the owner's
 workstation.
@@ -59,8 +60,8 @@ code with the current user's permissions.
 
 ## Inspect the remote inventory offline
 
-The default inventory (`inventories/lab/hosts.yml`) and all existing
-playbooks remain localhost-only. On codex-lab, select the remote file
+The default inventory (`inventories/lab/hosts.yml`) and playbooks 01–05
+remain localhost-only. On codex-lab, select the remote file
 explicitly with `-i`. Selecting the whole directory would combine both
 inventories. Remote execution requires separate owner approval.
 
@@ -78,6 +79,38 @@ ansible automation_lab --list-hosts
 Both remote lists should show only the existing SSH alias
 `automation-lab-01`, with `ansible_connection` set to `ssh` in the host
 inspection. Both default lists should show only `localhost`.
+
+## AUT-01 Exercise 3 · Manage remote configuration
+
+[Play 06](playbooks/06-manage-remote-config.yml) uses the controller's
+[`application.conf` fixture](../tests/ansible/fixtures/application.conf)
+as the desired content for `~/aut01-config-lab/application.conf` on
+`automation-lab-01`. The home directory comes from remote user facts.
+The play runs without escalation and requires `ansible-runner` to own
+both the directory (`0700`) and file (`0640`).
+
+Validate offline from `ansible/` with the project environment active.
+
+```bash
+ansible-playbook -i inventories/lab/remote.yml playbooks/06-manage-remote-config.yml --syntax-check
+ansible-playbook -i inventories/lab/remote.yml playbooks/06-manage-remote-config.yml --list-hosts
+ansible-playbook -i inventories/lab/remote.yml playbooks/06-manage-remote-config.yml --list-tasks
+ansible-playbook playbooks/06-manage-remote-config.yml --list-hosts
+yamllint playbooks/06-manage-remote-config.yml
+ansible-lint --offline playbooks/06-manage-remote-config.yml
+```
+
+Expect only `automation-lab-01` with the remote inventory and zero hosts
+with the default inventory. The unmatched group warning is expected.
+
+Remote execution and deliberate drift each require separate owner approval.
+On a clean first run, expect both resources to be created. An unchanged
+repeat should report `changed=0`. Later runs should correct content and
+mode drift when inspection succeeds. These outcomes remain unverified.
+
+Keep the workspace free of concurrent writers. If cleanup is authorized,
+verify ownership, types and contents again. Remove only the known exercise
+file and then the empty directory. Stop on links or unexpected entries.
 
 ## Validate localhost
 
@@ -228,7 +261,7 @@ runtime health, rendered templates or real Compose deployments.
 ## Disposable Ubuntu managed node
 
 For SSH practice on codex-lab, use the [foreground launcher](../tests/ansible/qemu_node.py).
-The default inventory and playbooks still require localhost. This
+The default inventory and playbooks 01–05 still require localhost. This
 exercise creates no inventory and uses no relay, production credentials,
 host sudo, bridge or host network reconfiguration.
 
