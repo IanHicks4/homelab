@@ -1,5 +1,22 @@
 # Phase 3.3 network validation
 
+## VM 160 limited acceptance
+
+On December 30, 2026 the owner accepted the restricted relay, remote management, tested IPv4 restrictions and guest stop/start behavior for trusted automation exercises. This decision supersedes earlier deployment status below. Phase 3.3 and AUT-01 remain open.
+
+The owner reported deploying the bridge helper, VM firewall and restricted automation relay on P360 after updating sudo to `1.9.16p2-3+deb13u9`. The controller and guest use separate transport and guest credentials with independently verified host keys. VMs 150 and 151 stayed stopped during the lifecycle test.
+
+| Check | Owner and codex-lab observations |
+| --- | --- |
+| Management | From codex-lab, SSH to `automation-lab-01` authenticated as `ansible-runner`. The guest saw the management namespace at `10.50.20.30` connecting to `10.50.20.10:22`. Python 3.12.3 was available. Neither IP family had a default route. |
+| IPv4 filtering | Before shutdown, TCP 18080 timed out in both directions between the namespace and guest. Each corresponding terminal DROP counter increased by three packets. Established SSH remained usable. |
+| Lifecycle | Graceful shutdown removed the guest ports and left only `al-host` on `vmbr2`. Manual startup restored the firewall bridge. The namespace ownership record, guest host identity and SSH policy checksum were unchanged. |
+| After startup | SSH succeeded again and the SSH ACCEPT counter rose by one. The guest-initiated TCP 18080 check timed out and the outbound DROP counter rose by three. The inbound denial was tested before shutdown only. |
+
+**Deferred evidence.** IPv6 drops were observed, but protocol-specific denial, other source addresses, off-lab paths and spoofed IP, MAC and ARP filtering remain unverified. Neighbor resolution worked. Guest Ethernet counters stayed at zero and some parent counters decreased between samples. The cause is unknown. No global firewall change was approved. Retain the [full acceptance checks](../../runbooks/automation-lab-network.md#future-acceptance-and-rollback) for separate review.
+
+A stop/start preserves guest state. A clean guest reset remains outstanding. The owner paused further infrastructure testing. The [automation plan](phase-3-automation.md) remains the guide for separately scoped Ansible work.
+
 ## NET-03a owner acceptance
 
 On December 30, 2026 the owner closed NET-03a with residual checks. This decision supersedes earlier open status below. AUT-01 and Phase 3.3 remain open. The owner chose to finish Phase 3.3 before router migration.
@@ -251,3 +268,4 @@ rely on vmbr2. Stop on discrepancies. Bring down only vmbr2 with the reviewed
 configuration still present. Verify removal before removing the matching
 fragment. Recheck routes, both management paths and existing guest health.
 Never use a global network reload for this rollback.
+
