@@ -608,12 +608,11 @@ another start. Check the journal as well as Result when diagnosing
 exhaustion. Keep the manual recovery procedure above pending owner
 review of acceptable startup delay and recovery expectations.
 
-## AUT-01 Phase 3.3G.1 automation relay candidate (undeployed)
+## AUT-01 Phase 3.3G.1 automation relay
 
-Repository review only. Account, transport credential, policy and connector
-installation require separate owner approval, as do integration and acceptance.
-The December 30 owner report describes VM 160 and its firewall as installed.
-Guest authentication through this path and packet enforcement remain unverified.
+The owner deployed the restricted automation relay on P360 and verified
+SSH to VM 160 from codex-lab. See the December 30 [limited acceptance](../docs/homelab-v2/phase-3-network-validation.md#vm-160-limited-acceptance).
+The installation procedure below applies to separately approved changes.
 Neither AUT-01 nor Phase 3.3 is complete.
 
 | Candidate | P360 destination | Owner and mode |
@@ -806,5 +805,5 @@ connector in `automation-lab-access` found real, effective, saved and filesystem
 UIDs and GIDs all 1000, no supplementary groups and zero CapEff and CapPrm.
 This live process sample complements the separate pre-socket audit.
 Backpressure checks compared stream contents without counting individual
-short writes. Live P360 dependency verification, account and key staging,
-VM 160 authentication and packet enforcement remain owner-gated.
+short writes. The later owner-reported deployment and scoped live checks are recorded above.
+
