@@ -400,7 +400,7 @@ does not model Tailscale identity, PVE rules or a production firewall reload.
 ## D5.4 Debian compatibility · 2026-12-29 UTC
 
 Run `python3 -IB tests/network/qemu_lab.py debian` as an ordinary user
-on codex-lab. Only this explicit choice selects Debian. `all` still runs
+on codex-lab. Both `debian` and `automation-relay` explicitly select Debian. `all` still runs
 the Ubuntu scenarios. The guest has loopback only, a private temporary
 overlay and a 15-minute limit. It uses the same relay configuration, unit
 and synthetic dispatcher as the Ubuntu fixture. Keep serial logs outside Git.
@@ -705,3 +705,54 @@ candidate paths and disable any newly provisioned account under owner
 control. Verify administrative access and unchanged backup configuration.
 Leave the shared listener, guard, network services and existing keys intact.
 Retain sanitized evidence outside Git.
+
+### G.3 isolated automation relay procedure
+
+With separate owner approval, run as an ordinary user on codex-lab.
+
+```bash
+bash -n tests/network/automation_relay.sh
+python3 -IB tests/network/qemu_lab.py automation-relay
+```
+
+Never execute the guest script directly. The [driver](../tests/network/qemu_lab.py)
+uses the exact Debian 13 release and SHA-512 pin recorded under D5.4,
+checks it before and after execution, and creates a fresh overlay and
+NoCloud seed in a private temporary directory. The 15-minute TCG run has
+no external NIC, forwarding or monitor. Require a successful driver exit,
+ordered G1–G6 checkpoints and completion. Inspect the private serial log
+under the reported `/tmp/aut01-evidence-*` directory. Keep sanitized
+observations outside Git and check that the workspace and QEMU process
+are gone even on failure.
+
+The [guest scenario](../tests/network/automation_relay.sh) installs the
+repository dispatcher, connector and sudoers file unchanged. Only the
+listener address changes in the standalone SSH configuration. All keys,
+accounts, endpoints, bridge ports and backup substitutes are disposable.
+The listener runs directly under sshd. This exercise excludes the service
+guard, Tailnet, P360, production PAM customizations, real backups and VM 160.
+It cannot establish Proxmox firewall enforcement or live acceptance.
+
+### G.3 results · 2026-12-30 UTC · blocked at G3
+
+The disposable run exercised candidate `4f0934797ceea6d502d4a88ad79b9d6eeb9d8133`
+on Debian 13 with sudo 1.9.16p2-3+deb13u5, OpenSSH 1:10.0p1-7+deb13u4,
+libpam-modules 1.7.0-5 and Python 3.13.5. The first attempt stopped at a
+fixture assumption about the exit status of a successful sudo privilege
+listing for a user without grants. The second checked the explicit denial
+and exercised a denied invocation.
+
+| Gate | Observation |
+| --- | --- |
+| G1 passed | Full sudoers parse, locked accounts, path modes, role separation and negative command probes passed. Direct noninteractive sudo under the automation account returned the downstream SSH greeting. |
+| G2 passed | Missing, symlinked, exposed, non-root-owned, malformed and stale records failed closed with a listening fallback probe in the initial namespace. A separate Python audit hook observed the managed namespace, real/effective/saved UID and GID all 1000, no supplementary groups and zero effective and permitted capabilities at the IPv4 socket creation event. |
+| G3 failed | The automation SSH session opened. The kernel reported a sudo segmentation fault in sudoers.so on the first ProxyCommand attempt. The downstream connection closed before authentication could be established. |
+| G4–G5 pending | Stream, disconnect, live process inspection and remaining isolation probes were not reached. |
+| G6 partial | The guest powered down, the driver rejected incomplete results, both temporary workspaces disappeared and both post-run base hashes matched. The in-guest teardown checkpoint was not reached. |
+
+The audit hook ran the installed connector directly under isolated Python.
+It does not establish ordering in a successful SSH-launched process.
+Direct sudo and the dispatcher's empty-environment exec path differ.
+The crash cause remains undetermined. Hold promotion for owner review
+before changing the candidate or resuming integration. The failure trap
+now writes directly to the serial console even when a probe redirects stdout.

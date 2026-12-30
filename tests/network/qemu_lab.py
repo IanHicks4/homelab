@@ -42,6 +42,14 @@ RELAY_FILES = {
     "tests/network/relay.sh": "/root/aut01.sh",
     "tests/network/relay_fixture.py": "/root/relay_fixture.py",
 }
+AUTOMATION_RELAY_FILES = {
+    "configs/proxmox/p360/ssh/sshd_config.relay": "/etc/ssh/sshd_config.relay",
+    "configs/proxmox/p360/sudoers/automation-relay": "/root/policy",
+    "scripts/network/automation-relay.py": "/root/dispatcher",
+    "scripts/network/automation-connect.py": "/root/connector",
+    "scripts/network/automation-lab-network.py": "/root/network.py",
+    "tests/network/automation_relay.sh": "/root/aut01.sh",
+}
 GUARD_FILES = {
     **LISTENER_FILES,
     "configs/proxmox/p360/nftables/lab-relay.nft": "/etc/lab-relay.nft",
@@ -64,6 +72,7 @@ UBUNTU_CASES = tuple(CASES)
 CASES["backup"] = "B1 B2 B3 B4"
 CASES["guard"] = "F1 F2 F3 F4 F5"
 CASES["debian"] = "D1 D2 D3 D4 D5 D6"
+CASES["automation-relay"] = "G1 G2 G3 G4 G5 G6"
 REBOOT_CASES = {"service", "relay"}
 
 
@@ -89,6 +98,8 @@ write_files:
         files = RELAY_FILES if name in {"relay", "debian"} else FILES
         if name == "guard":
             files = GUARD_FILES
+        elif name == "automation-relay":
+            files = AUTOMATION_RELAY_FILES
         elif name == "backup":
             files = BACKUP_FILES
         for src, dest in files.items():
@@ -139,7 +150,7 @@ if __name__ == "__main__":
     if os.getuid() == 0 or os.geteuid() == 0:
         parser.error("Use an unprivileged account")
     os.umask(0o077)
-    base = DEBIAN if choice == "debian" else BASE
+    base = DEBIAN if choice in {"debian", "automation-relay"} else BASE
     check_base(base)
     evidence = Path(tempfile.mkdtemp(dir="/tmp", prefix="aut01-evidence-"))
     try:
