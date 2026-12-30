@@ -1,0 +1,2 @@
+Defaults:automation-relay env_reset, !env_keep, !env_check, secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+automation-relay ALL=(root:root) NOPASSWD: NOSETENV: /usr/local/libexec/lab-relay/automation-connect ""

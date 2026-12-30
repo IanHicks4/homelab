@@ -607,3 +607,101 @@ The interval limits the rate of starts. Its expiry did not schedule
 another start. Check the journal as well as Result when diagnosing
 exhaustion. Keep the manual recovery procedure above pending owner
 review of acceptable startup delay and recovery expectations.
+
+## AUT-01 Phase 3.3G.1 automation relay candidate (undeployed)
+
+Repository review only. Account, transport credential, policy and connector
+installation require separate owner approval, as do integration and acceptance.
+The December 30 owner report describes VM 160 and its firewall as installed.
+Guest authentication through this path and packet enforcement remain unverified.
+Neither AUT-01 nor Phase 3.3 is complete.
+
+| Candidate | P360 destination | Owner and mode |
+| --- | --- | --- |
+| [Dispatcher](../scripts/network/automation-relay.py) | `/usr/local/libexec/lab-relay/automation` | root:root 0755 |
+| [Connector](../scripts/network/automation-connect.py) | `/usr/local/libexec/lab-relay/automation-connect` | root:root 0755 |
+| [Policy](../configs/proxmox/p360/sudoers/automation-relay) | `/etc/sudoers.d/automation-relay` | root:root 0440 |
+
+### Transport and privilege boundary
+
+The existing forced command runs as automation-relay. Only the literal
+`automation` selects the connector. Rejection returns 64. The dispatcher
+replaces itself with `/usr/bin/sudo -n -- /usr/local/libexec/lab-relay/automation-connect`
+with an empty environment. No client text enters argv. Sudo relays the
+command status or fails noninteractively. Keep diagnostics on stderr.
+
+[Debian 13 sudoers(5)](https://manpages.debian.org/trixie/sudo/sudoers.5.en.html)
+allows arbitrary arguments when only a command path is listed. The trailing
+`""` restricts this grant to zero arguments. The connector separately rejects
+any extra argv element with 64, including an empty one. The host field ALL
+applies only where installed. Install solely on P360. The sole run-as pair
+is root:root. NOPASSWD covers only this command. NOSETENV, environment
+reset, cleared keep/check lists and fixed PATH limit environment inheritance.
+Review effective defaults, PAM environment, command logging and all other
+grants before enabling access. Stop if callers can influence privileged
+execution, capture stream contents via I/O logging or obtain broader rights.
+
+Require trusted Debian Linux `/usr/bin/python3` 3.12+ with
+[os.setns](https://docs.python.org/3/library/os.html#os.setns), procfs,
+normal Linux UID capability clearing and local account lookup. Both
+shebangs use isolated mode and disable site initialization. Direct setns
+avoids a privileged child, shell, ip wrapper or additional forwarding tool.
+This retains Python and its standard library in the trusted computing base.
+The connector checks the opened namespace against the network helper's
+device/inode record and refuses the current network. It joins only
+`automation-lab-access`, closes the handle, clears supplementary groups
+and sets real, effective and saved GID and UID to the relay account before
+creating any socket. It binds 10.50.20.30 and connects once to VM 160 at
+10.50.20.10 TCP 22 with a ten-second establishment timeout. No DNS,
+retry, namespace creation or host fallback. The stream carries arbitrary
+bytes to that one endpoint. Guest SSH enforces the guest identity.
+
+Bounded buffers allow simultaneous traffic and partial writes. Client EOF
+half-closes TCP and allows a final reply. Peer EOF ends the session after
+pending writes. No idle timer interrupts long jobs. A silent peer can
+hold a session open. Check disconnect cleanup and resource limits before
+acceptance. Normal EOF returns zero. Setup and I/O errors fail nonzero.
+Termination uses ordinary process signals and kernel descriptor cleanup.
+
+### Owner-gated staging and checks
+
+1. Retain console recovery and record existing paths, grants and checksums.
+   Stop on collisions. Verify the unchanged listener, guard, Tailnet source,
+   both administrative DenyUsers entries and backup separation. Confirm
+   [network verification](automation-lab-network.md), including the protected
+   `/run/automation-lab-network.json` and `/run/netns/automation-lab-access`,
+   al-ns address, no gateway or forwarding and the VM 160 firewall.
+2. Provision only a dedicated local automation-relay with unique nonzero
+   UID and private nonzero GID, no extra groups, protected home and trusted
+   `/bin/sh`. Preserve password lock and review PAM account, environment,
+   expiry and session handling as above. Leave authorization absent.
+3. Stage connector then dispatcher. Require root-owned parents throughout
+   (0755 or stricter with required traversal), trusted interpreter, libraries,
+   sudo binary and configuration, no untrusted writes via modes or ACLs,
+   no file capabilities on candidates. Check installed hashes and modes.
+   Validate the staged policy with `/usr/sbin/visudo -cf /path/to/staged-policy`.
+   Confirm the includedir, install atomically and check the complete policy
+   with `/usr/sbin/visudo -c`. Inspect effective privileges for both identities.
+4. In a separately approved disposable replica, prove the exact invocation,
+   denied arguments, environment overrides, shells, namespace tools and
+   cross-role requests. Verify post-drop IDs and capabilities, namespace
+   identity, missing or stale handle refusal, timeout, EOF, signal cleanup
+   and absence of host traffic. Recheck effective sshd policy for both users.
+5. Only after those gates and explicit owner release, authorize a distinct
+   automation transport public key last in
+   `/etc/ssh/lab-relay/authorized_keys/automation-relay` (root:root 0644)
+   with `restrict` and `from="100.84.204.79"`. Keep the private identity
+   on codex-lab, separate from backup and ansible-runner keys. Independently
+   verify and pin both [100.91.173.7]:2222 and VM 160 as described above.
+   Validate the literal ProxyCommand selector and downstream ansible-runner
+   authentication, swapped keys, wrong pins, source restrictions, forwarding
+   denials and firewall counters in isolation before owner acceptance.
+   Keep VMs 150 and 151 stopped. Use substitutes for backup regression tests.
+
+On failure stop promotion. Remove only the new key authorization first,
+drain or terminate identified automation sessions, withdraw the candidate
+grant and recheck full syntax and effective rights. Restore only recorded
+candidate paths and disable any newly provisioned account under owner
+control. Verify administrative access and unchanged backup configuration.
+Leave the shared listener, guard, network services and existing keys intact.
+Retain sanitized evidence outside Git.
