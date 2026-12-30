@@ -1,0 +1,100 @@
+---
+- name: Manage the remote lab configuration
+  hosts: automation_remote
+  gather_facts: false
+  become: false
+
+  vars:
+    lab_dir: "{{ ansible_facts.user_dir }}/aut01-config-lab"
+
+  module_defaults:
+    ansible.builtin.stat:
+      follow: false
+      get_checksum: false
+      get_mime: false
+      get_attributes: false
+
+  tasks:
+    - name: Restrict execution to the approved SSH target
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['automation-lab-01']
+          - inventory_hostname == 'automation-lab-01'
+          - ansible_connection == 'ssh'
+          - not (ansible_become | default(false) | bool)
+
+    - name: Gather only remote user facts
+      ansible.builtin.setup:
+        gather_subset:
+          - "!all"
+          - "!min"
+          - user
+        filter:
+          - ansible_user_id
+          - ansible_user_uid
+          - ansible_effective_user_id
+          - ansible_user_dir
+
+    - name: Verify the effective account and workspace path
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.user_id == 'ansible-runner'
+          - ansible_facts.effective_user_id == ansible_facts.user_uid
+          - ansible_facts.user_uid > 0
+          - ansible_facts.user_dir is match('^/[^/]')
+          - lab_dir == ansible_facts.user_dir ~ '/aut01-config-lab'
+
+    - name: Inspect the remote home directory
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.user_dir }}"
+      register: home
+
+    - name: Require an existing account-owned home directory
+      ansible.builtin.assert:
+        that:
+          - home.stat.exists and home.stat.isdir and not home.stat.islnk
+          - home.stat.uid == ansible_facts.user_uid
+
+    - name: Inspect the workspace before accessing its contents
+      ansible.builtin.stat:
+        path: "{{ lab_dir }}"
+      register: workspace
+
+    - name: Allow only an absent or account-owned workspace directory
+      ansible.builtin.assert:
+        that:
+          - >-
+            not workspace.stat.exists or
+            (workspace.stat.isdir and not workspace.stat.islnk
+             and workspace.stat.uid == ansible_facts.user_uid)
+
+    - name: Inspect the configuration before changing either resource
+      ansible.builtin.stat:
+        path: "{{ lab_dir }}/application.conf"
+      register: config_file
+
+    - name: Allow only an absent or singly linked account-owned regular file
+      ansible.builtin.assert:
+        that:
+          - >-
+            not config_file.stat.exists or
+            (config_file.stat.isreg and not config_file.stat.islnk
+             and config_file.stat.nlink == 1
+             and config_file.stat.uid == ansible_facts.user_uid)
+
+    - name: Ensure the remote workspace is private
+      ansible.builtin.file:
+        path: "{{ lab_dir }}"
+        state: directory
+        owner: ansible-runner
+        mode: "0700"
+        follow: false
+        recurse: false
+
+    - name: Deploy the controller fixture to the remote workspace
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../tests/ansible/fixtures/application.conf"
+        dest: "{{ lab_dir }}/application.conf"
+        owner: ansible-runner
+        mode: "0640"
+        follow: false
