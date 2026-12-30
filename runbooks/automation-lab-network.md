@@ -28,7 +28,7 @@ new listener, DHCP server or credentials are supplied.
 
 **Isolation is incomplete.** Disabling bridge IPv6 does not filter Ethernet
 frames. A missing default route does not enforce host access policy.
-Before guest use require separate firewall design and deny tests for
+Before guest use require firewall review and deny tests for
 P360, namespace input, LAN, backup peers, IPv6 and internet paths.
 
 ## VM 160 bridge membership candidate
@@ -69,13 +69,94 @@ clear a refusal. The helper lock cannot serialize Proxmox operations.
 A port appearing during creation can block both startup and cleanup,
 leaving unmarked resources for owner review.
 
+## VM 160 firewall candidate
+
+[160.fw](../configs/proxmox/p360/firewall/160.fw) targets
+`/etc/pve/firewall/160.fw` on P360 under separate approval. It is
+undeployed and limited to the traditional backend. **Keep VM 160 stopped
+until the following prerequisites are verified.**
+
+1. Confirm the effective backend from node firewall options (including
+   `nftables`), active hooks and generated rules. On December 30, 2026
+   the owner observed both daemons active, datacenter enablement, both
+   bridge netfilter sysctls enabled and an ACCEPT forwarding policy with
+   `ts-forward`, `DOCKER-USER` and `DOCKER-FORWARD` before `PVEFW-FORWARD`.
+   Recheck both IP families, ebtables, host-local paths and earlier verdicts.
+   Stop for architectural review on any bypass or uncertainty.
+2. Separately deploy and verify the PR #121 lifecycle helper on P360.
+   Start the namespace with an empty bridge and verify only `al-host`
+   remains on vmbr2 before guest attachment.
+3. Preserve the stopped clone's VM configuration and any prior guest
+   firewall state. Review the Ubuntu 24.04 full clone of template 999
+   (2 vCPU, 2 GiB RAM, 32 GiB disk, `onboot=0`). Replace inherited vmbr0
+   and DHCP **before first boot**. Check exactly one VirtIO `net0` with
+   its assigned MAC, `bridge=vmbr2,firewall=1`, plus VM `enable: 1` and
+   datacenter firewall enabled. Inspect generated cloud-init data for
+   static 10.50.20.10/24, no gateway, DNS dependency, IPv6 configuration
+   or extra routes. Require native parsing and generated rule review
+   without warnings, ignored options or missing rules before use.
+
+### Expected policy and limits
+
+Under the [Proxmox VM firewall model](https://raw.githubusercontent.com/proxmox/pve-docs/master/pve-firewall.adoc),
+IN enters the guest and OUT leaves it. Only automation-lab-access
+(10.50.20.30/32) may initiate TCP to 10.50.20.10 port 22 via net0.
+The address alone cannot authenticate the peer. Both policies drop.
+The guest rules permit no new outbound connections to the namespace,
+P360, household LAN, backup network, Tailnet or internet. This includes
+SSH, DNS, web and NTP.
+
+- [pve-firewall 6.0.5](https://git.proxmox.com/?p=pve-firewall.git;a=blob;f=src/PVE/Firewall.pm;hb=8a1b22c9c40da0112b40c4723edeba1181fb239e)
+  accepts ESTABLISHED and RELATED traffic before VM chains. This permits
+  SSH replies without an OUT allow. Check stale flows and related traffic
+  because these verdicts also precede guest source checks. Explicit IN
+  and OUT drops cover both families before the default DROP path can
+  accept selected ICMP errors such as time exceeded and IPv6 packet too big.
+- `ipfilter` and the guest-local `ipfilter-net0` restrict outgoing IPv4
+  sources to 10.50.20.10. No cluster set is needed. Proxmox adds the
+  MAC-derived IPv6 link-local source implicitly. Membership grants no
+  connection permission. Disable DHCPv4/v6 and NDP exceptions and router
+  advertisements. No IPv6 allow precedes the terminal guest drops.
+- `macfilter` checks the outgoing source MAC. Traditional ebtables hands
+  IPv4/IPv6 filtering to the IP chains. Its separate guest egress path
+  limits remaining EtherTypes to ARP via `layer2_protocols` and checks
+  ARP sender IPv4 against the set. Confirm native recognition of `ARP`
+  and the generated rules. Probes from 0.0.0.0 may fail. Ordinary ARP
+  remains possible and does not authenticate peers or restrict targets.
+- [proxmox-firewall 1.2.7](https://git.proxmox.com/?p=proxmox-firewall.git;a=blob;f=proxmox-firewall/resources/proxmox-firewall.nft;hb=06203bb9c57512822d076fa75da2cbe4f8e0a4bf)
+  jumps to `allow-icmp` before either VM map. Selected unsolicited ICMP
+  and ICMPv6 errors can bypass guest rules. **Block use on this backend**
+  and refer the gap to the owner. Do not switch backends or alter global policy.
+
+### Future acceptance and rollback
+
+Under separate authorization use a controlled manual boot with console
+access. Verify helper membership, actual TAP and firewall bridge wiring,
+both IP chain paths, MAC and ARP filters, source sets and drop counters
+before trusting the guest. Verify ordinary ARP and authenticated SSH
+with replies from the guest. Use isolated controlled peers and counters
+to confirm denial of other sources, other ports, new guest connections
+(including to the namespace), spoofed IP/MAC/ARP, DHCP, IPv6 link-local,
+NDP, RA and unsolicited ICMP errors. Trace host and off-lab paths without
+probing real infrastructure. A missing route or closed service cannot
+prove filtering. Recheck after a manual stop and start.
+
+On failure obtain owner approval to stop VM 160 immediately. Confirm
+Proxmox detached its port and verify the namespace with only `al-host`.
+Restore saved VM-specific state offline if needed. Keep the guest stopped
+and disconnected pending review. Never disable filtering on a connected
+guest. Preserve management access, namespace, relay guard and global rules.
+
 ## Review without privileges
 
 From the repository root use these checks. The tests replace process and
 network operations with in-memory doubles and private temporary files.
+The VM 160 check compares static policy invariants only. Native syntax
+and enforcement still require Proxmox validation.
 
 ```sh
 python3 -IB tests/network/test_automation_lab.py -v
+python3 -IB tests/network/test_vm160_firewall.py -v
 systemd-analyze verify deploy/systemd/automation-lab-network.service
 git diff --check
 ```
