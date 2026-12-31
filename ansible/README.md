@@ -4,8 +4,8 @@
 check on codex-lab. Plays 01–05, 07 and 09–11 target only localhost. Plays 06 and 08
 target the remote automation lab. Keep
 production inventory and credentials off this controller. Production work
-requires separate owner approval and independent validation on the owner's
-workstation.
+requires separate owner approval and independent workstation validation
+until the owner accepts the [planned operational controller](../docs/homelab-v2/phase-3-automation.md#operational-controller).
 
 ## Set up from the repository root
 
