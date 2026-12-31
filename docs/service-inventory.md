@@ -422,6 +422,7 @@ Status:
 
 - Configured in repo: yes.
 - Confirmed running in production: yes.
+- The owner confirmed Immich Server and Machine Learning v4.0.1 on December 30, 2026. Both use an explicit `IMMICH_VERSION` pin in the protected production environment file. [Upgrade and pending backup checks](homelab-v2/backup-production-validation.md#immich-v401-upgrade)
 
 Main services:
 
