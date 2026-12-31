@@ -133,44 +133,53 @@ support during initialization, even locally. Keep the warning visible and
 recheck compatibility on updates. Local success says nothing about SSH
 or compatibility after DSA removal.
 
-## Read-only Linux host assessment
+## Linux maintenance assessment
 
-With the project environment active, run from `ansible/` on codex-lab.
+On codex-lab with the project environment active, run from `ansible/`.
 
 ```bash
 ansible-playbook playbooks/07-assess-linux-host.yml --list-hosts
 ansible-playbook playbooks/07-assess-linux-host.yml --limit localhost
+reports="$HOME/.local/state/homelab/assessments/codex-lab"
+less "$reports/latest.md"
+python -m json.tool "$reports/latest.json" | less
+python -B ../tests/ansible/test_linux_assessment.py
 ```
 
-Play 07 checks the local target and effective user before gathering selected
-Ubuntu, kernel, architecture and UTC facts. It prints one terminal report.
-It never refreshes indexes, installs updates or reboots the host.
+Play 07 verifies local unprivileged execution, gathers selected Ubuntu facts
+and invokes [one collector](../scripts/ansible/linux_assessment.py) with
+system Python for `apt_pkg`. The project interpreter lacks those bindings
+and remains unchanged. Ansible uses the same schema v1 result for the
+terminal, JSON and Markdown. Assessment never refreshes APT, runs Pro,
+installs packages or reboots.
 
-- **Installed** counts dpkg records with current status `i`, including held
-  packages and excluding residual configuration. The project Python lacks
-  APT bindings for package facts. Only the local probe uses Ubuntu's
-  `/usr/bin/python3`, which has `apt_pkg` for in-memory APT queries.
-- **Candidates** counts installed packages with a newer APT policy candidate.
-  Holds and dependency resolution can change an actual upgrade transaction.
-- **Security** counts distinct package/architecture pairs with newer versions
-  in Ubuntu security and the separate Ubuntu Pro ESM Apps and Infra security
-  indexes. Counts can overlap and do not establish subscription entitlement.
-  The local Pro cache here has Apps only. Reading indexes directly avoids
-  Pro's JSON command, which can recreate missing cache directories.
-- **Freshness** uses the periodic APT success stamp. A missing, future or
-  24-hour-old stamp makes the report partial. The one-day threshold is a
-  review convention. The stamp cannot verify individual repositories or ESM
-  freshness. Even zero means only that no matches appeared in loaded indexes.
-- **Reboot** checks for `/run/reboot-required`. Absence only describes the
-  marker. Root capacity uses `statvfs('/')` in GiB. Percent used is
-  `100 × used / (used + available)`, excluding reserved free blocks.
+- **Packages** count installed dpkg records (including held packages,
+  excluding residual configuration). Findings list each name/architecture
+  with a newer policy candidate or security version. Debian version ordering
+  applies. Security columns show the highest newer version per local pocket,
+  including Pro's separate ESM Apps and Infra indexes. A package can appear
+  in multiple counts. Policy can select a different version. Holds and
+  dependency resolution may change a future transaction.
+- **Evidence** uses JSON null for unknown counts and states. A null security
+  version means no newer match when coverage is true, otherwise unknown.
+  Coverage records index presence only. The periodic APT success stamp must
+  be less than 24 hours old before rounding. It cannot establish individual
+  index freshness, completeness or subscription entitlement.
+- **Readiness** checks for `/run/reboot-required`. Absence describes only the
+  marker. Root capacity uses `statvfs('/')` with bytes displayed in GiB and
+  `100 × used / (used + available)` excluding reserved free blocks.
+- **COMPLETE** requires all measured sources and a recent stamp. **PARTIAL**
+  retains findings with gaps or stale metadata. **UNKNOWN** marks missing
+  evidence. **FAILED** stops execution on prerequisite or publication errors.
 
-**COMPLETE** requires all reported sources and a recent stamp. **PARTIAL**
-retains usable findings when evidence is missing or stale. **UNKNOWN**
-indicates unavailable evidence, such as missing bindings or an absent
-security pocket. **FAILED** stops the play on a failed prerequisite or
-unexpected execution error. Review coverage and versions before separately
-authorizing maintenance.
+Only publication reports a change. The helper resolves the account home
+from the effective UID, checks destination ownership and rejects links.
+Dedicated directories use 0700 and reports use 0600. Both files are staged
+before separate atomic replacements. After interruption or failure, check
+both UTC timestamps against the run before using either file. Treat package
+versions as private. Keep files outside Git and share only after review.
+Each run replaces the pair. The owner can remove just these two files when
+no longer needed. Maintenance requires separate approval.
 
 ## Update, recreate or roll back
 
