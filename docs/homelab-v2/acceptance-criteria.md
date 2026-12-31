@@ -110,6 +110,7 @@ On December 20, 2026 the owner accepted Phase 2 with the [documented limitations
 - [ ] Codex/CI uses isolated credentials and scoped permissions; no uncontrolled production changes.
 - [ ] Each retained workload has an owner-approved placement, service access class and recovery policy.
 - [ ] Performance and energy measurements support changes where claimed; optional optimizations deferred when benefit is unproven.
+- [ ] For adopted resources in Phase 10, demonstrate reconstruction from reviewed definitions and authorized secret sources, restore state from verified backups where applicable and show that an operator can maintain the rebuilt service and validate readiness using its runbook.
 - [ ] Final current-state inventories, ADRs, runbooks, alerts and rollback records reflect deployed evidence.
 - [ ] Owner reviews residual risks and accepts final state.
 
