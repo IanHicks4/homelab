@@ -7,9 +7,17 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/ansible"))
-import linux_assessment as lab
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/ansible"))
+sys.path.insert(0, str(ROOT / "ansible/roles/linux_assessment/files"))
+import collect_linux as lab
+from linux_assessment import publish
+
+
+def sample(host="codex-lab", run=1):
+    return {"host": host, "status": "PARTIAL", "run": run}
 
 
 def compare(left, right):
@@ -49,6 +57,13 @@ class AssessmentTests(unittest.TestCase):
                                                 esm_apps=None, esm_infra=None))
         self.assertEqual(result["findings"], [])
 
+    def test_missing_apt_bindings(self):
+        with patch.dict(sys.modules, {"apt_pkg": None}):
+            result = lab.updates("noble")
+        self.assertTrue(all(value is None for value in result["counts"].values()))
+        self.assertFalse(any(result["coverage"].values()))
+        self.assertEqual(result["findings"], [])
+
     def test_exact_freshness_boundary(self):
         self.assertTrue(lab.freshness(0.1, 86400)["fresh"])
         self.assertFalse(lab.freshness(0, 86400)["fresh"])
@@ -58,8 +73,8 @@ class AssessmentTests(unittest.TestCase):
     def test_private_replacement_and_unsafe_second_destination(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            directory = lab.publish(home, {"run": 1}, "first")
-            lab.publish(home, {"run": 2}, "second")
+            directory = publish(home, "localhost", sample(run=1), "first")
+            publish(home, "localhost", sample(run=2), "second")
             report = directory / "latest.json"
             md = directory / "latest.md"
             self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
@@ -68,16 +83,41 @@ class AssessmentTests(unittest.TestCase):
             md.unlink()
             md.symlink_to(report)
             with self.assertRaises(PermissionError):
-                lab.publish(home, {"run": 3}, "third")
-            self.assertEqual(json.loads(report.read_text()), {"run": 2})
+                publish(home, "localhost", sample(run=3), "third")
+            self.assertEqual(json.loads(report.read_text()), sample(run=2))
             self.assertEqual(set(directory.iterdir()), {report, md})
+
+    def test_separate_destinations_and_failed_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            guest = "automation-lab-01"
+            local = publish(home, "localhost", sample(), "local")
+            remote = publish(home, guest, sample(guest), "guest")
+            base = home / ".local/state/homelab/assessments"
+            self.assertEqual(local, base / "codex-lab")
+            self.assertEqual(remote, base / guest)
+            with self.assertRaises(ValueError):
+                publish(home, guest, dict(sample(guest), status="FAILED"), "failed")
+            for directory, host, text in ((local, "codex-lab", "local"), (remote, guest, "guest")):
+                self.assertEqual(json.loads((directory / "latest.json").read_text()), sample(host))
+                self.assertEqual((directory / "latest.md").read_text(), text)
+
+    def test_reject_unknown_or_mismatched_target_before_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            for target in ("../codex-lab", "/tmp", "unknown", "codex-lab", "automation-lab-01"):
+                with self.subTest(target=target), self.assertRaises(ValueError):
+                    publish(home, target, sample(), "invalid")
+            with self.assertRaises(ValueError):
+                publish(home, "localhost", sample("automation-lab-01"), "invalid")
+            self.assertEqual(list(home.iterdir()), [])
 
     def test_reject_linked_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             (home / ".local").symlink_to(home)
             with self.assertRaises(OSError):
-                lab.publish(home, {}, "test")
+                publish(home, "localhost", sample(), "test")
             self.assertFalse((home / "state").exists())
 
 

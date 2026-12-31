@@ -1,0 +1,42 @@
+---
+- name: Assess Linux maintenance evidence over the restricted SSH alias
+  hosts: automation_remote
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Restrict execution before connecting
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['automation-lab-01']
+          - inventory_hostname == 'automation-lab-01'
+          - ansible_connection == 'ssh'
+          - (ansible_host | default(inventory_hostname)) == inventory_hostname
+          - lookup('ansible.builtin.config', 'HOST_KEY_CHECKING') | bool
+          - ansible_host_key_checking | default(true) | bool
+          - ansible_ssh_host_key_checking | default(true) | bool
+          - not (ansible_become | default(false) | bool)
+        fail_msg: FAILED - unapproved execution scope
+
+    - name: Check the managed hostname and effective account
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -IB
+          - -c
+          - |
+            import os, pwd
+            uid = os.geteuid()
+            print(os.uname().nodename, pwd.getpwuid(uid).pw_name, uid)
+      register: linux_assessment_identity
+      changed_when: false
+
+    - name: Require the unprivileged lab account on the expected guest
+      ansible.builtin.assert:
+        that: >-
+          linux_assessment_identity.stdout is
+          match('^automation-lab-01 ansible-runner [1-9][0-9]*$')
+        fail_msg: FAILED - unexpected SSH identity
+
+    - name: Assess the verified Ubuntu host
+      ansible.builtin.import_role:
+        name: linux_assessment

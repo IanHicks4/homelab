@@ -1,0 +1,119 @@
+---
+- name: Gather only system identity and time
+  ansible.builtin.setup:
+    gather_subset: ['!all', '!min', platform, distribution, date_time]
+    filter:
+      - ansible_hostname
+      - ansible_distribution
+      - ansible_distribution_version
+      - ansible_distribution_release
+      - ansible_architecture
+      - ansible_kernel
+      - ansible_date_time
+
+- name: Require the Ubuntu baseline
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.hostname == linux_assessment_identity.stdout.split()[0]
+    fail_msg: FAILED - expected verified Ubuntu host
+
+- name: Collect managed-node package and maintenance evidence
+  vars:
+    system:
+      host: "{{ ansible_facts.hostname }}"
+      timestamp_utc: "{{ ansible_facts.date_time.iso8601 }}"
+      distribution: "{{ ansible_facts.distribution }}"
+      version: "{{ ansible_facts.distribution_version }}"
+      release: "{{ ansible_facts.distribution_release }}"
+      architecture: "{{ ansible_facts.architecture }}"
+      kernel: "{{ ansible_facts.kernel }}"
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -IB
+      - "-"
+      - "{{ system | to_json }}"
+    expand_argument_vars: false
+    stdin: "{{ lookup('ansible.builtin.file', 'collect_linux.py') }}"
+  environment:
+    LC_ALL: C
+  register: linux_assessment_probe
+  changed_when: false
+
+- name: Decode the shared assessment
+  ansible.builtin.set_fact:
+    linux_assessment_result: "{{ linux_assessment_probe.stdout | from_json }}"
+
+- name: Require matching successful evidence before delegation
+  ansible.builtin.assert:
+    that:
+      - linux_assessment_result.host == ansible_facts.hostname
+      - linux_assessment_result.status in ['COMPLETE', 'PARTIAL']
+      - linux_assessment_result.timestamp_utc == ansible_facts.date_time.iso8601
+      - linux_assessment_result.schema_version == 1
+
+- name: Render and publish the private report pair
+  vars:
+    report: linux-host-assessment.md.j2
+  block:
+    # Render with the original host's variables before delegating the write.
+    - name: Prepare both formats from the verified result
+      ansible.builtin.set_fact:
+        linux_assessment_payload:
+          assessment: "{{ linux_assessment_result }}"
+          markdown: "{{ lookup('ansible.builtin.template', report) }}"
+      no_log: true
+
+    - name: Stage both reports and replace each destination atomically
+      delegate_to: localhost
+      connection: local
+      become: false
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -IB
+          - "{{ playbook_dir }}/../../scripts/ansible/linux_assessment.py"
+          - "{{ inventory_hostname }}"
+        stdin: >-
+          {{ hostvars[inventory_hostname].linux_assessment_payload | to_json }}
+      register: linux_assessment_publication
+      changed_when: linux_assessment_publication.rc == 0
+      no_log: true
+      diff: false
+  rescue:
+    - name: Flag possible incomplete publication
+      ansible.builtin.fail:
+        msg: >-
+          FAILED - report publication incomplete. Check destination safety
+          and both timestamps before using any existing reports.
+
+- name: Summarize the published Linux assessment
+  when: not ansible_check_mode
+  vars:
+    a: "{{ linux_assessment_result }}"
+    c: "{{ a.packages.counts }}"
+    age: "{{ a.apt_metadata.age_seconds }}"
+    reboot: >-
+      {{ 'UNKNOWN' if a.reboot_required is none else
+         ('required' if a.reboot_required else 'no indicator') }}
+  ansible.builtin.debug:
+    msg:
+      - "{{ a.host }} | {{ a.status }} | {{ a.timestamp_utc }}"
+      - >-
+        Candidates
+        {{ c.candidates if c.candidates is not none else 'UNKNOWN' }} |
+        Ubuntu security
+        {{ c.standard if c.standard is not none else 'UNKNOWN' }} |
+        ESM Apps
+        {{ c.esm_apps if c.esm_apps is not none else 'UNKNOWN' }} |
+        Infra
+        {{ c.esm_infra if c.esm_infra is not none else 'UNKNOWN' }}
+      - >-
+        APT stamp {{ '%.1f h' | format(age | float / 3600)
+        if age is not none else 'UNKNOWN' }} |
+        Reboot {{ reboot }} |
+        Root {{ (a.root.used_percent ~ '%') if a.root else 'UNKNOWN' }}
+      - "Next: {{ a.recommendations[0] }}"
+      - "{{ linux_assessment_publication.stdout }}/latest.json"
+      - "{{ linux_assessment_publication.stdout }}/latest.md"

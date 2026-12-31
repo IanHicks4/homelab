@@ -20,109 +20,15 @@
           - -IB
           - -c
           - import os; print(os.uname().nodename, os.geteuid())
-      register: identity
+      register: linux_assessment_identity
       changed_when: false
 
     - name: Require an unprivileged codex-lab process
       ansible.builtin.assert:
-        that: identity.stdout is match('^codex-lab [1-9][0-9]*$')
+        that: >-
+          linux_assessment_identity.stdout is match('^codex-lab [1-9][0-9]*$')
         fail_msg: FAILED - expected unprivileged execution on codex-lab
 
-    - name: Gather only system identity and time
-      ansible.builtin.setup:
-        gather_subset: ['!all', '!min', platform, distribution, date_time]
-        filter:
-          - ansible_hostname
-          - ansible_distribution
-          - ansible_distribution_version
-          - ansible_distribution_release
-          - ansible_architecture
-          - ansible_kernel
-          - ansible_date_time
-
-    - name: Require this assessment's Ubuntu baseline
-      ansible.builtin.assert:
-        that: ansible_facts.distribution == 'Ubuntu'
-        fail_msg: FAILED - expected Ubuntu
-
-    - name: Collect local package and maintenance evidence
-      vars:
-        system:
-          host: "{{ ansible_facts.hostname }}"
-          timestamp_utc: "{{ ansible_facts.date_time.iso8601 }}"
-          distribution: "{{ ansible_facts.distribution }}"
-          version: "{{ ansible_facts.distribution_version }}"
-          release: "{{ ansible_facts.distribution_release }}"
-          architecture: "{{ ansible_facts.architecture }}"
-          kernel: "{{ ansible_facts.kernel }}"
-      ansible.builtin.command:
-        argv:
-          - /usr/bin/python3
-          - -IB
-          - "{{ playbook_dir }}/../../scripts/ansible/linux_assessment.py"
-          - collect
-        stdin: "{{ system | to_json }}"
-      environment:
-        LC_ALL: C
-      register: probe
-      changed_when: false
-
-    - name: Decode the shared assessment
-      ansible.builtin.set_fact:
-        assessment: "{{ probe.stdout | from_json }}"
-
-    - name: Render and publish the private report pair
-      vars:
-        report: ../templates/linux-host-assessment.md.j2
-        payload:
-          assessment: "{{ assessment }}"
-          markdown: "{{ lookup('ansible.builtin.template', report) }}"
-      block:
-        - name: Stage both reports and replace each destination atomically
-          ansible.builtin.command:
-            argv:
-              - /usr/bin/python3
-              - -IB
-              - "{{ playbook_dir }}/../../scripts/ansible/linux_assessment.py"
-              - publish
-            stdin: "{{ payload | to_json }}"
-          register: publication
-          changed_when: publication.rc == 0
-          no_log: true
-          diff: false
-      rescue:
-        - name: Flag possible incomplete publication
-          ansible.builtin.fail:
-            msg: >-
-              FAILED - report publication incomplete. Check destination safety
-              and both timestamps before using any existing reports.
-
-    - name: Summarize the published Linux assessment
-      when: not ansible_check_mode
-      vars:
-        a: "{{ assessment }}"
-        c: "{{ a.packages.counts }}"
-        age: "{{ a.apt_metadata.age_seconds }}"
-        reboot: >-
-          {{ 'UNKNOWN' if a.reboot_required is none else
-             ('required' if a.reboot_required else 'no indicator') }}
-      ansible.builtin.debug:
-        msg:
-          - "{{ a.host }} | {{ a.status }} | {{ a.timestamp_utc }}"
-          - >-
-            Candidates
-            {{ c.candidates if c.candidates is not none else 'UNKNOWN' }} |
-            Ubuntu security
-            {{ c.standard if c.standard is not none else 'UNKNOWN' }} |
-            ESM Apps
-            {{ c.esm_apps if c.esm_apps is not none else 'UNKNOWN' }} |
-            Infra
-            {{ c.esm_infra if c.esm_infra is not none else 'UNKNOWN' }}
-          - >-
-            APT stamp {{ '%.1f h' | format(age | float / 3600)
-            if age is not none else 'UNKNOWN' }} |
-            Reboot {{ reboot }} |
-            Root {{ (a.root.used_percent ~ '%') if a.root else 'UNKNOWN' }}
-          - "Next: {{ a.recommendations[0] }}"
-          - "{{ publication.stdout }}/latest.json"
-          - "{{ publication.stdout }}/latest.md"
+    - name: Assess the verified Ubuntu host
+      ansible.builtin.import_role:
+        name: linux_assessment

@@ -1,8 +1,8 @@
 # Phase 3 · Ansible lab development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. Plays 01–05 and 07 target only localhost. Play 06 targets
-the remote automation lab. Keep
+check on codex-lab. Plays 01–05 and 07 target only localhost. Plays 06 and 08
+target the remote automation lab. Keep
 production inventory and credentials off this controller. Production work
 requires separate owner approval and independent validation on the owner's
 workstation.
@@ -146,12 +146,48 @@ python -m json.tool "$reports/latest.json" | less
 python -B ../tests/ansible/test_linux_assessment.py
 ```
 
-Play 07 verifies local unprivileged execution, gathers selected Ubuntu facts
-and invokes [one collector](../scripts/ansible/linux_assessment.py) with
-system Python for `apt_pkg`. The project interpreter lacks those bindings
-and remains unchanged. Ansible uses the same schema v1 result for the
-terminal, JSON and Markdown. Assessment never refreshes APT, runs Pro,
-installs packages or reboots.
+Play 07 requires unprivileged localhost execution on codex-lab. Play 08
+requires the existing verified SSH alias and the unprivileged
+`ansible-runner` account on `automation-lab-01`. Both check inventory
+scope before connecting and verify identity before importing the shared
+[linux_assessment role](roles/linux_assessment/tasks/main.yml).
+
+The role gathers selected Ubuntu facts and feeds its
+[collector](roles/linux_assessment/files/collect_linux.py) to the target's
+`/usr/bin/python3` on standard input. The target needs Ansible-compatible
+Python 3. Local dpkg data and system Python APT bindings supply package
+evidence. A disconnected guest can return partial results for stale or
+missing indexes or missing bindings. Assessment never refreshes APT,
+runs Pro, installs packages or reboots.
+
+The controller renders Markdown from the same schema v1 result as JSON
+and the terminal. Only the [publisher](../scripts/ansible/linux_assessment.py)
+runs with explicit localhost delegation. Under the controller account's
+`~/.local/state/homelab/assessments/`, `localhost` maps to `codex-lab/`
+and `automation-lab-01` maps to `automation-lab-01/`. Each holds
+`latest.json` and `latest.md`. Failed or unreachable targets leave prior
+reports in place. Check the timestamp before relying on them.
+
+Offline checks from `ansible/` should list one host with the matching
+inventory and zero with the other inventory.
+
+```bash
+for play in playbooks/07-assess-linux-host.yml playbooks/08-assess-remote-linux.yml; do
+  ansible-playbook "$play" --list-hosts
+  ansible-playbook -i inventories/lab/remote.yml "$play" --list-hosts
+done
+ansible-playbook playbooks/07-assess-linux-host.yml --syntax-check
+ansible-playbook -i inventories/lab/remote.yml playbooks/08-assess-remote-linux.yml --syntax-check
+```
+
+**Future owner exercise only.** Remote execution requires separate approval.
+Only offline checks and synthetic publication tests cover the remote path.
+Guest identity, collection and delegated publication over SSH remain unverified.
+
+```bash
+ansible-playbook -i inventories/lab/remote.yml \
+  playbooks/08-assess-remote-linux.yml --limit automation-lab-01
+```
 
 - **Packages** count installed dpkg records (including held packages,
   excluding residual configuration). Findings list each name/architecture
