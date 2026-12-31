@@ -1,0 +1,66 @@
+{% set a = release_assessment_result %}
+{% macro release(r) -%}
+{% if r %}[{{ r.tag }}]({{ r.url }}) · {{ r.published_utc or 'publication time unknown' }}{% else %}UNKNOWN{% endif %}
+{%- endmacro %}
+# Immich Release Assessment
+
+**{{ a.status }}** · {{ a.host }} · {{ a.timestamp_utc }}
+
+- Recorded deployment: **{{ a.baseline.version or 'UNKNOWN' }}** ({{ a.baseline.date }})
+- Evidence: {{ a.baseline.provenance }} in `{{ a.baseline.source }}`. Production was not inspected.
+- Upstream: `{{ a.baseline.repository }}`
+- GitHub latest: {{ release(a.latest) }}
+- Highest observed stable version: {{ release(a.highest) }}
+- Availability: **{{ a.availability }}** · Difference: {{ a.difference }} · Review: {{ a.review }}
+- Stable versions observed: {{ a.stable_count }} across {{ a.pages }} listing pages. Pagination complete: {{ 'yes' if a.listing_exhausted else 'no' }}.
+{% if a.excluded_tags %}
+- Nonstandard tags excluded: {{ a.excluded_tags }}. Latest known publication: {{ a.latest_excluded_utc or 'UNKNOWN' }}.
+{% endif %}
+
+## Releases above the recorded baseline
+
+{% if a.releases %}
+| Release | Published (UTC) | Step | Indicators |
+| --- | --- | --- | ---: |
+{% for r in a.releases %}
+| [{{ r.tag }}]({{ r.url }}) | {{ r.published_utc or 'UNKNOWN' }} | {{ r.step }} | {{ r.indicators | length if r.indicators is not none else 'UNKNOWN' }} |
+{% endfor %}
+{% elif a.availability == 'CURRENT' %}
+No newer stable release was observed.
+{% else %}
+No newer release was established. Check evidence coverage below.
+{% endif %}
+
+## Automated review indicators
+
+{% for r in a.releases %}
+### {{ r.tag }}
+
+{% if r.indicators is none %}
+Release notes unavailable.
+{% elif not r.indicators %}
+No matching indicators detected.
+{% else %}
+{% for finding in r.indicators %}
+- **{{ finding.topic }}** — `{{ finding.excerpt }}`
+{% endfor %}
+{% endif %}
+
+{% else %}
+No applicable release notes to review.
+
+{% endfor %}
+## Limitations
+
+{% for gap in a.limitations %}
+- {{ gap }}
+{% endfor %}
+- Comparison covers stable major.minor.patch releases. Drafts, prereleases and nonstandard tags are excluded.
+- Keyword matches can miss requirements or flag unrelated text. No matches cannot establish upgrade safety.
+- This assessment does not authorize maintenance. Every update requires owner review.
+
+## Recommended actions
+
+{% for action in a.recommendations %}
+{{ loop.index }}. {{ action }}
+{% endfor %}

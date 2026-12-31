@@ -1,0 +1,38 @@
+---
+- name: Assess Immich releases on codex-lab
+  hosts: automation_lab
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Restrict execution before connecting
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['localhost']
+          - inventory_hostname == 'localhost'
+          - >-
+            ansible_playbook_python ==
+            (playbook_dir | dirname | dirname) ~ '/.venv/bin/python'
+          - ansible_connection == 'local'
+          - not (ansible_become | default(false) | bool)
+        fail_msg: FAILED - unapproved execution scope
+
+    - name: Check the local hostname and effective user
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -IB
+          - -c
+          - import os; print(os.uname().nodename, os.geteuid())
+      register: release_assessment_identity
+      changed_when: false
+
+    - name: Require an unprivileged codex-lab process
+      ansible.builtin.assert:
+        that: >-
+          release_assessment_identity.stdout is
+          match('^codex-lab [1-9][0-9]*$')
+        fail_msg: FAILED - expected unprivileged execution on codex-lab
+
+    - name: Assess stable releases and review indicators
+      ansible.builtin.import_role:
+        name: release_assessment
