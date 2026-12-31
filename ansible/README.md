@@ -1,7 +1,7 @@
 # Phase 3 · Ansible lab development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. Plays 01–05 and 07 target only localhost. Plays 06 and 08
+check on codex-lab. Plays 01–05, 07 and 09 target only localhost. Plays 06 and 08
 target the remote automation lab. Keep
 production inventory and credentials off this controller. Production work
 requires separate owner approval and independent validation on the owner's
@@ -216,6 +216,51 @@ both UTC timestamps against the run before using either file. Treat package
 versions as private. Keep files outside Git and share only after review.
 Each run replaces the pair. The owner can remove just these two files when
 no longer needed. Maintenance requires separate approval.
+
+## Local Docker host assessment
+
+Play 09 inventories installed Docker state on codex-lab only. Docker group
+access is effectively root-level access. Use a trusted checkout and the
+existing unprivileged account. The role requires no `DOCKER_*` overrides,
+the existing CLI and a root:docker socket at `/var/run/docker.sock` (0660).
+Every query explicitly selects `--host unix:///var/run/docker.sock`.
+Stop on unexpected identity, socket or permission conditions.
+
+From `ansible/` with the project environment active, verify localhost only.
+
+```bash
+ansible-playbook playbooks/09-assess-docker-host.yml --list-hosts
+ansible-playbook playbooks/09-assess-docker-host.yml --limit localhost
+reports="$HOME/.local/state/homelab/assessments/codex-lab"
+less "$reports/docker-latest.md"
+python -m json.tool "$reports/docker-latest.json" | less
+python -B ../tests/ansible/test_docker_assessment.py
+```
+
+The role reads selected CLI fields into Docker schema v1. Only controller
+publication changes files. The private pair (0600) shares the Linux report
+directory (0700) with separate filenames. Check both timestamps after a
+failed run. Treat object names, labels and versions as private.
+
+- Counts include stopped (exited) containers. A stopped container can be
+  intentional. Health `none` means no configured check. `unknown` means a
+  check lacks usable status. Restart counts describe prior activity.
+- Containers link to full local image IDs. Multiple tags can name one image.
+  A moved tag now points elsewhere locally. A null comparison means there
+  was no comparable local tag. Repository digests record content identity
+  known locally and may be absent. No upstream manifest is requested.
+- Floating includes implicit latest, latest and release. Major, version
+  family, explicit version, digest pin, bare image ID and unknown styles
+  describe syntax. Actual application version evidence comes from a selected
+  OCI label when available. Tags alone cannot establish version or freshness.
+- Empty inventories are valid. Missing optional metadata can be null.
+  Detected inventory races or collection gaps produce PARTIAL results with
+  counts for inspected objects. Required query failures stop publication.
+  Dangling uses Docker’s filter. Other unassociated images are counted
+  separately. Neither observation authorizes removal.
+
+Registry updates and vulnerability applicability remain `NOT_ASSESSED`.
+No container operations or maintenance are performed.
 
 ## Update, recreate or roll back
 

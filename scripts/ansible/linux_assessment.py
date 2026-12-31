@@ -13,15 +13,23 @@ from pathlib import Path
 DESTINATIONS = {"localhost": "codex-lab", "automation-lab-01": "automation-lab-01"}
 
 
-def publish(home, target, assessment, markdown):
+def publish(home, target, assessment, markdown, category="linux"):
     """Pin directories by descriptor and stage both files before either rename."""
     destination = DESTINATIONS.get(target)
     if not destination or assessment.get("host") != destination:
         raise ValueError("Unknown target or mismatched assessment identity")
     if assessment.get("status") not in ("COMPLETE", "PARTIAL"):
         raise ValueError("Cannot publish a failed assessment")
-    outputs = {"latest.json": json.dumps(assessment, indent=2) + "\n",
-               "latest.md": markdown}
+    if category != assessment.get("category", "linux"):
+        raise ValueError("Mismatched report category")
+    if category == "docker" and target == "localhost":
+        stem = "docker-latest"
+    elif category == "linux":
+        stem = "latest"
+    else:
+        raise ValueError("Unsupported assessment destination")
+    outputs = {stem + ".json": json.dumps(assessment, indent=2) + "\n",
+               stem + ".md": markdown}
     directory = home
     fd = os.open(home, os.O_DIRECTORY | os.O_NOFOLLOW)
     staged = {}
@@ -71,4 +79,4 @@ if __name__ == "__main__":
     home = Path(pwd.getpwuid(uid).pw_dir)
     if home.resolve() != home or home.stat().st_uid != uid:
         sys.exit("Unsafe account home")
-    print(publish(home, sys.argv[1], payload["assessment"], payload["markdown"]))
+    print(publish(home, sys.argv[1], payload["assessment"], payload["markdown"], *sys.argv[2:]))

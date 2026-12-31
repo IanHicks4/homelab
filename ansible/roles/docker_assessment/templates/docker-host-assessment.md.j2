@@ -1,0 +1,70 @@
+{% macro code(text) -%}
+{{ ('`' ~ (text | regex_replace('[^A-Za-z0-9_.:/@+\\[\\]-]', '?')) ~ '`') if text else '—' }}
+{%- endmacro %}
+{% set a = docker_assessment_result %}
+{% set e = a.engine %}
+{% set c = a.counts %}
+# Docker Host Assessment
+
+**{{ a.status }}** · {{ code(a.host) }} · {{ a.timestamp_utc }}
+
+Containers: {{ c.containers }}. Unique local images: {{ c.images }}.
+{{ a.recommendations[0] }}
+
+## Docker Engine
+
+- Server {{ code(e.server) }}, client {{ code(e.client) }}, API {{ code(e.api) }}
+- Compose {{ code(e.compose or 'UNKNOWN') }}
+- Platform {{ code(e.os ~ '/' ~ e.architecture) }}, storage {{ code(e.driver) }}
+
+## Container summary
+
+- States: running {{ c.states.running }}, exited {{ c.stopped }}, created {{ c.states.created }}, paused {{ c.states.paused }}, restarting {{ c.states.restarting }}, removing {{ c.states.removing }}, dead {{ c.states.dead }}, other {{ c.states.other }}.
+- Health: healthy {{ c.health.healthy }}, unhealthy {{ c.health.unhealthy }}, starting {{ c.health.starting }}, none {{ c.health.none }}, unknown {{ c.health.unknown }}.
+
+## Container inventory
+
+| Container | Reference | OCI version | State | Health | Restarts | Image ID |
+| --- | --- | --- | --- | --- | ---: | --- |
+{% for r in a.containers %}
+| {{ code(r.name) }} | {{ code(r.reference) }} | {{ code(r.version) }} | {{ r.state }} | {{ r.health }} | {{ r.restarts }} | {{ code(r.image_id[7:19]) }} |
+{% endfor %}
+
+A dash indicates absent metadata. Health “none” means no configured check.
+A stopped container alone does not establish a fault.
+
+## Image reference strategy
+
+{% for r in a.containers %}
+- {{ code(r.name) }}: {{ code(r.style) }}{{ ' (local tag moved)' if r.tag_moved else '' }}
+{% endfor %}
+
+Floating including implicit latest: {{ c.floating }}. Major: {{ c.styles.get('major', 0) }}. Version family: {{ c.styles.get('version_family', 0) }}.
+Explicit version: {{ c.styles.get('explicit_version', 0) }}. Digest pinned: {{ c.styles.get('digest_pinned', 0) }}. Image ID: {{ c.styles.get('image_id', 0) }}. Unknown: {{ c.styles.get('unknown', 0) }}.
+
+## Local image inventory
+
+| Image ID | Tags | Repository digests | Container IDs | Dangling |
+| --- | --- | ---: | --- | --- |
+{% for i in a.images %}
+| {{ code(i.id[7:19]) }} | {% for tag in i.tags %}{{ code(tag) }} {% else %}—{% endfor %} | {{ i.digests | length }} | {% for id in i.containers %}{{ code(id[:12]) }} {% else %}—{% endfor %} | {{ 'yes' if i.dangling else 'no' }} |
+{% endfor %}
+
+## Maintenance observations
+
+- Unhealthy: {{ c.health.unhealthy }}. Restarting: {{ c.states.restarting }}. Containers with prior restarts: {{ c.with_restarts }}.
+- Without a health check: {{ c.health.none }}. Moved local tags: {{ c.moved }}.
+- Dangling images: {{ c.dangling }}. Other images without observed containers: {{ c.unassociated_non_dangling if c.unassociated_non_dangling is not none else 'UNKNOWN' }}.
+
+## Limitations
+
+{% for item in a.limitations %}
+- {{ item }}
+{% endfor %}
+- Reference styles are inferred. Tags do not establish application versions.
+
+## Recommended actions
+
+{% for action in a.recommendations %}
+{{ loop.index }}. {{ action }}
+{% endfor %}
