@@ -1,0 +1,72 @@
+---
+- name: Verify socket and environment before reading local Docker inventory
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -IB
+      - "{{ role_path }}/files/collect_docker.py"
+  register: docker_assessment_probe
+  changed_when: false
+  no_log: true
+
+- name: Decode the private Docker assessment
+  ansible.builtin.set_fact:
+    docker_assessment_result: "{{ docker_assessment_probe.stdout | from_json }}"
+  no_log: true
+
+- name: Require a successful Docker inventory from the approved host
+  ansible.builtin.assert:
+    that:
+      - docker_assessment_result.host == 'codex-lab'
+      - docker_assessment_result.category == 'docker'
+      - docker_assessment_result.schema_version == 1
+      - docker_assessment_result.status in ['COMPLETE', 'PARTIAL']
+
+- name: Publish the Docker report pair on the controller
+  block:
+    - name: Stage and replace only the protected Docker reports
+      delegate_to: localhost
+      connection: local
+      become: false
+      vars:
+        report: docker-host-assessment.md.j2
+        payload:
+          assessment: "{{ docker_assessment_result }}"
+          markdown: "{{ lookup('ansible.builtin.template', report) }}"
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -IB
+          - "{{ playbook_dir }}/../../scripts/ansible/linux_assessment.py"
+          - localhost
+          - docker
+        stdin: "{{ payload | to_json }}"
+      register: docker_assessment_publication
+      changed_when: docker_assessment_publication.rc == 0
+      no_log: true
+      diff: false
+  rescue:
+    - name: Flag incomplete Docker publication
+      ansible.builtin.fail:
+        msg: FAILED - check destination safety and both Docker timestamps.
+
+- name: Summarize the published inventory
+  vars:
+    a: "{{ docker_assessment_result }}"
+    c: "{{ a.counts }}"
+    path: "{{ docker_assessment_publication.stdout }}/docker-latest"
+  ansible.builtin.debug:
+    msg:
+      - "{{ a.host }} | {{ a.timestamp_utc }} | {{ a.status }}"
+      - "Engine {{ a.engine.server }} | Containers {{ c.containers }}"
+      - >-
+        Running {{ c.states.running }} | Stopped {{ c.stopped }} |
+        Paused {{ c.states.paused }} | Restarting {{ c.states.restarting }}
+      - >-
+        Healthy {{ c.health.healthy }} | Unhealthy {{ c.health.unhealthy }} |
+        Starting {{ c.health.starting }} | No check {{ c.health.none }} |
+        Unknown {{ c.health.unknown }}
+      - "Images {{ c.images }} | Floating references {{ c.floating }}"
+      - "Upstream {{ a.updates }} | Vulnerabilities {{ a.vulnerabilities }}"
+      - "{{ path }}.json"
+      - "{{ path }}.md"
