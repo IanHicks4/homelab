@@ -7,14 +7,54 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 | 0 | Complete. Reviewed requirements, architecture, findings and decisions | Planning baseline merged in PR #49 |
 | 1 | Accepted December 14, 2026 with documented residual risks. Recovery readiness: reconcile backups, verify coverage, correct runbooks, isolated restore tests, DNS and guest backups | Critical recovery points and rollback tested; unresolved recovery risks explicitly accepted or blocked |
 | 2 | [Network foundation](phase-2-network-planning.md). Owner accepted NET-01 through NET-04 with [residual risks and follow-ups](phase-2-network-planning.md#acceptance-evidence-and-follow-ups) on December 20, 2026. | Approved access matrix, local recovery path, successful positive/negative access tests |
-| 3 | [Infrastructure automation](phase-3-automation.md): Ansible baseline, inventory, safe secret references, drift checks and validation | Repeatable lab provisioning and human-controlled promotion |
-| 4 | DNS rebuild: Pi on spare media, secondary modernization, shared config, recursion and failover | Independent resolvers, boot recovery, matched intended filtering, preserved remote access |
-| 5 | Proxmox modernization: guest backups, package/daemon review, boot order, templates and archive decisions | Guest restore and provisioning tested; no unapproved removal |
-| 6 | Observability: staged independent monitoring, logging and alerting | Alerts and management access survive controlled production-host outage |
-| 7 | Production modernization: Compose, mounts, proxy and service isolation, image and update policy | Workload-by-workload security, health, integrity and rollback validated |
+| 3 | [Infrastructure automation](phase-3-automation.md): Reusable Ansible host baselines, inventory, safe secret references, drift checks, validation and foundations for assessment, safe deployment and controlled maintenance | Repeatable lab provisioning and human-controlled promotion |
+| 4 | DNS rebuild: Pi on spare media, secondary modernization, shared config, recursion and failover. Reuse automation where appropriate | Independent resolvers, boot recovery, matched intended filtering, preserved remote access |
+| 5 | Proxmox modernization: guest backups, package/daemon review, boot order, templates, end-to-end VM provisioning from code, guest lifecycle and archive decisions | Guest restore and provisioning tested; no unapproved removal |
+| 6 | Observability: staged independent monitoring, logging and alerting with visibility into update readiness, maintenance outcomes and configuration drift | Alerts and management access survive controlled production-host outage |
+| 7 | Production modernization: Compose, mounts, proxy and service isolation, image and update policy. Adopt Git-managed Compose and selected application settings with controlled container updates per workload | Workload-by-workload security, health, integrity and rollback validated |
 | 8 | Virtual networking lab: isolated bridge, firewall, policies | No unauthorized household/management access; intended egress works |
 | 9 | Engineering platform: isolated Git/CI/Codex, optional GPU inference | Scoped runner/agent access, test pipeline, measured optimization |
-| 10 | Operational acceptance: recovery drills, security and performance verification | Criteria in [acceptance criteria](acceptance-criteria.md) satisfied or exceptions approved |
+| 10 | Operational acceptance: reconstruction and recovery drills, maintainability, operational readiness, security and performance verification | Criteria in [acceptance criteria](acceptance-criteria.md) satisfied or exceptions approved |
+
+## Working priorities
+
+The owner approved this direction on December 30, 2026. Dependencies, phase gates and subsequent owner decisions govern the order. Phase 3 builds reusable capabilities. Later phases can proceed through their gates without automating every production service first.
+
+1. Reconcile modernization objectives and documentation.
+2. Assess Immich v4 upgrade readiness as the next operational priority.
+3. Define device and container update assessment requirements.
+4. Develop reusable Ansible assessment capabilities.
+5. Establish reusable Linux configuration baselines.
+6. Develop Docker host provisioning and controlled service deployment.
+7. Extend automation to maintenance and application configuration.
+
+**Immich v4.** The owner identified an available update with potential breaking changes. Use it as a container lifecycle case study. A separately authorized assessment should verify deployed versions, applicable upstream migration requirements, Compose and application settings, storage, database and client compatibility, backup freshness and recovery readiness. Propose sequencing and evaluate rollback options against that evidence. Compatibility remains unknown. Assessment neither authorizes an upgrade nor requires production Ansible adoption.
+
+## Long-term automation objectives
+
+These objectives guide future reviews. They grant no execution or deployment authority. Manual, owner-controlled runs are sufficient initially. VM provisioning technology, a centralized execution platform or web interface, update discovery tools, scheduling and reporting mechanisms, application API boundaries and individual adoption and promotion decisions remain open.
+
+### Provisioning and reconstruction
+
+Reproduce infrastructure from version-controlled definitions. Provision Proxmox VM resources from code, bootstrap guests with cloud-init and use Ansible for ongoing Linux configuration, Docker host setup and monitoring and logging enrollment. Extract roles where reuse justifies them.
+
+Demonstrate reconstruction progressively with a standard Ubuntu guest, a Docker host, a stateless Compose application, a stateful application and a multi-container stack such as the arr stack. Combine reviewed definitions with authorized secret sources and verified backups. Preserve Phase 1 backup ownership, release mechanisms, restore runbooks and [recovery requirements](recovery-objectives.md). Duplicating or replacing working backup systems requires separate review.
+
+### Services and applications
+
+Apply [configuration ownership](phase-3-automation.md#configuration-ownership) per resource. For explicitly adopted resources, use reviewed Git definitions for Compose lifecycle, environment-specific variables, protected secret references and application settings through managed files or supported APIs. Control deployment and recreation, detect drift and obtain approval before remediation.
+
+The owner prioritizes future arr stack reconstruction. Candidates include Sonarr, Radarr, Prowlarr, Bazarr, Seerr, qBittorrent, Gluetun and Recyclarr. Integrate existing tools and retain application ownership where appropriate. Assign one authority per setting. Recyclarr keeps control of its adopted resources unless a separate decision changes that boundary.
+
+### Centralized update assessment and maintenance
+
+Start with the OptiPlex production host, P360 Proxmox host, selected VMs beginning with codex-lab, and Docker workloads. Raspberry Pi, Pi-hole and other approved devices may follow. Use platform-specific methods and distinguish verified findings, unknowns and incomplete evidence at each step.
+
+- **Availability.** Identify available BIOS and firmware, OS releases and packages, kernels, Proxmox components, Docker Engine and Compose releases, container image versions and digests, and relevant application and development dependencies.
+- **Applicability.** Compare candidates with managed hardware, installed versions, deployed images and configuration. Identify affected workloads, breaking changes and migration requirements.
+- **Readiness.** Evaluate prerequisites, compatibility, health, backup and recovery implications, expected downtime and maintenance conditions.
+
+Keep assessment, recommendation, owner approval and execution separate. Discovery grants no installation authority. Develop reusable procedures to recheck health and recovery readiness, sequence selected package and application updates by dependency, account for reboots, validate services afterward, recover on failure and report sanitized outcomes. Exclude automatic production patching, unattended container recreation, firmware installation and automatic drift remediation.
 
 ## Phase 1 implementation sequence
 

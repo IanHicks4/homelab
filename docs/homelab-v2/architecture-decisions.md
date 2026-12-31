@@ -21,14 +21,14 @@ Date: 2026-12-02. This register distinguishes owner-confirmed requirements from 
 | ADR-015 | Continue Docker Compose; no Kubernetes or distributed storage in initial architecture. | Proposed |
 | ADR-016 | Use existing application-aware scripts and SMB target initially. See ADR-022 for desktop and local Restic policy and ADR-023 for independent protection. | Proposed implementation |
 | ADR-017 | Recovery-first sequencing; require evidence before disruptive changes. | Proposed |
-| ADR-018 | [Adopt Git, Ansible and cloud-init incrementally](phase-3-automation.md). Isolate lab execution and retain owner-controlled production promotion. | Design approved December 20, 2026. Implementation pending. |
+| ADR-018 | [Adopt Git, Ansible and cloud-init incrementally](phase-3-automation.md). Isolate lab execution and retain owner-controlled production promotion. | Design approved December 20, 2026. Lab implementation underway, AUT-01 open. |
 | ADR-019 | Retain/explore selected workloads; archive unnecessary lab workloads rather than automatically delete. | Confirmed scope / proposed lifecycle |
 | ADR-020 | Prioritize backup storage and power resilience over performance hardware if funding is allocated. | Proposed |
 | ADR-021 | Adopt scenario-specific RTOs and critical application RPOs of 6 hours for Vaultwarden and 24 hours each for Immich and Paperless. Validate against usable recovery points and timed restores. | Owner-approved policy in Phase 1.2 |
 | ADR-022 | Retain existing desktop power habits, add controlled retries and retain and improve local Restic initially. Desktop availability still limits off-host recovery-point currency. | Owner-approved policy in Phase 1.2 |
 | ADR-023 | Evaluate encrypted Restic backups to Backblaze B2 and to an offline/offsite external HDD. B2 leads on automation and low upfront cost. Offline drives offer isolation and require manual rotation. | Owner selected B2 for Immich and Vaultwarden at $5–10 per month. Broader selection remains open. [Offsite recovery policy](recovery-objectives.md#offsite-production-policy) |
 | ADR-024 | Evaluate backup cadences, an initial 30-minute retry interval, candidate retention and an online Vaultwarden database backup. Validate safety, capacity and recovery before deployment or pruning. | Proposed implementation |
-| ADR-025 | Centralize Ansible lab runs on codex-lab and use a [dedicated relay-only OpenSSH service](phase-3-automation.md#restricted-relay-design) on P360. Keep backup and automation identities separate. | Owner approved the design on December 25, 2026. Implementation and policy changes pending. |
+| ADR-025 | Centralize Ansible lab runs on codex-lab and use a [dedicated relay-only OpenSSH service](phase-3-automation.md#restricted-relay-design) on P360. Keep backup and automation identities separate. | Owner approved the design on December 25, 2026. Owner reported relay deployment with [limited VM 160 acceptance](phase-3-network-validation.md#vm-160-limited-acceptance). |
 
 These consolidated IDs supersede informal conversation numbering; no old operational ADR files are changed.
 

@@ -1,6 +1,6 @@
 # Homelab 2.0
 
-**Status:** Phase 1 accepted December 14, 2026 with residual risks and operational follow-ups. [Phase 2 accepted](acceptance-criteria.md#phase-2-owner-acceptance) December 20, 2026 with documented limitations. Phase 3 planning begins with AUT-01 infrastructure automation.
+**Status:** Phase 1 accepted December 14, 2026 with residual risks and operational follow-ups. [Phase 2 accepted](acceptance-criteria.md#phase-2-owner-acceptance) December 20, 2026 with documented limitations. Phase 3 is underway. [AUT-01 remote exercises 1–4](phase-3-automation.md#remote-exercises) are complete. AUT-01 remains open. See [working priorities](migration-roadmap.md#working-priorities).
 **Discovery baseline:** 2026-12-02
 **Change class:** Repository engineering and isolated synthetic validation
 

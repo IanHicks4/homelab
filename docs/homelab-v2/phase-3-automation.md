@@ -70,6 +70,17 @@ The owner deployed the [restricted backup relay](../../runbooks/lab-relay.md) an
 
 The owner deployed the automation account and connector under separate approval. See the [live evidence and remaining checks](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery). The owner [closed NET-03a with residual checks](phase-3-network-validation.md#net-03a-owner-acceptance) on December 30, 2026. AUT-01 remains open. Follow the relay runbook for rollback. The prior aliases had a [connectivity failure](phase-3-network-validation.md#relay-dependency-check), so verify recovery independently.
 
+## Remote exercises
+
+The owner reported completion of exercises 1–4. Execution results for exercises 2–4 are from codex-lab on December 30, 2026.
+
+1. **Inventory.** PR #125 (`21463c8`) added a [static remote inventory](../../ansible/inventories/lab/remote.yml) with only `automation-lab-01` in `automation_remote`. Localhost remained the default. The owner reported that offline selection and lint checks passed.
+2. **Connectivity.** With the project virtual environment and configuration active, ansible-core 2.21.7 used host-key checking and the explicit remote inventory. Only `automation-lab-01` was selected. Ansible discovered `/usr/bin/python3.12` and `ansible.builtin.ping` returned `pong` with `changed=false`.
+3. **Configuration.** [Playbook 06](../../ansible/playbooks/06-manage-remote-config.yml) (PR #126, `2d96957`) ran on that guest as unprivileged `ansible-runner`. Initial result was `ok=11 changed=2 unreachable=0 failed=0`. Independent SSH inspection confirmed that the account owned both the disposable directory `~/aut01-config-lab` (0700) and its `application.conf` (0640), with expected file content. Owner review independently matched the reported deployed SHA-256 to the [merged fixture](../../tests/ansible/fixtures/application.conf).
+4. **Idempotency.** Two consecutive repeats of playbook 06 each returned `ok=11 changed=0 unreachable=0 failed=0` with no reported configuration differences.
+
+Cleanup of the remote workspace was not reported. Current guest state is unknown. Deliberate drift detection and remediation were demonstrated locally on synthetic files only and remain deferred remotely. Formal Phase 3.4 acceptance and AUT-01 remain open.
+
 ## Sequence and gates
 
 | Stage | Evidence needed to advance |
@@ -90,7 +101,7 @@ leaves the existing automation lifecycle and relay dependencies unchanged.
 
 The owner verified [P360 cold-boot recovery](phase-3-network-validation.md#p360-cold-boot-and-backup-relay-recovery) on December 29, 2026. On December 30 the owner recorded [limited acceptance of VM 160](phase-3-network-validation.md#vm-160-limited-acceptance). Phase 3.3 remains open for deferred isolation evidence and a clean guest reset.
 
-Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. The next proposed Ansible task is to define a single lab inventory target using the verified `automation-lab-01` SSH alias on codex-lab and check target selection offline. Remote execution requires separate approval.
+Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. Infrastructure testing remains paused under the limited acceptance decision. Remote execution requires separate approval.
 
 Keep runtime evidence outside Git. Follow [change control](../change-control.md) and the [review checklist](../pr-review-checklist.md). DNS modernization stays in Phase 4 and general guest lifecycle work in Phase 5.
 
