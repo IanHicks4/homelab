@@ -1,7 +1,7 @@
 # Phase 3 · Ansible lab development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. Plays 01–05, 07 and 09 target only localhost. Plays 06 and 08
+check on codex-lab. Plays 01–05, 07, 09 and 10 target only localhost. Plays 06 and 08
 target the remote automation lab. Keep
 production inventory and credentials off this controller. Production work
 requires separate owner approval and independent validation on the owner's
@@ -261,6 +261,55 @@ failed run. Treat object names, labels and versions as private.
 
 Registry updates and vulnerability applicability remain `NOT_ASSESSED`.
 No container operations or maintenance are performed.
+
+## Registry identity assessment
+
+Play 10 reads the existing private Docker schema v1 snapshot on codex-lab
+as `ian`. It never runs play 09. From `ansible/` with the project environment
+active, use:
+
+```bash
+ansible-playbook playbooks/10-assess-registry-updates.yml --limit localhost
+reports="$HOME/.local/state/homelab/assessments/codex-lab"
+less "$reports/registry-latest.md"
+python -m json.tool "$reports/registry-latest.json" | less
+python -B ../tests/ansible/test_registry_assessment.py
+```
+
+Play 10 uses Python's standard-library HTTPS client and system TLS trust.
+Its fixed linux/amd64 references and endpoints are:
+
+| Reference | Manifest host | Anonymous pull token endpoint |
+| --- | --- | --- |
+| `docker.io/library/hello-world:latest` | `registry-1.docker.io` | `auth.docker.io/token` |
+| `ghcr.io/immich-app/immich-server:v4.0.1` | `ghcr.io` | `ghcr.io/token` |
+| `lscr.io/linuxserver/sonarr:latest` | `lscr.io` and its [GHCR backend](https://docs.linuxserver.io/FAQ/) | `ghcr.io/token` |
+
+Only an exact LSCR-to-GHCR HTTPS redirect retaining the manifest path
+is accepted. Bearer challenges must match the fixed realm, service and
+repository pull scope. Tokens stay in memory for one repository. Requests
+are sequential with no automatic retries. Per reference, allow eight
+requests and 40 seconds total, with eight-second socket timeouts, 4 MiB
+manifest and 64 KiB token response limits. Rate limits and unexpected
+challenges or redirects can leave PARTIAL evidence.
+
+The protected reports (0600) separate Docker inventory time, registry
+observation times and query outcomes. Inventory cannot add targets.
+References without matching container evidence are compatibility checks
+(NO_LOCAL_BASELINE). A malformed or unsafe source stops publication.
+Check timestamps after a failure.
+
+The client hashes original manifest bytes and verifies immutable SHA-256
+requests and any Docker-Content-Digest header. MATCH requires a matching
+repository or selected platform descriptor. If a repository digest differs,
+the client resolves that historical descriptor in the same repository when
+needed. INDEX_CHANGED_PLATFORM_MATCH means different indexes select the same
+platform manifest. CONTENT_CHANGED requires different comparable platform
+manifests. A missing or ambiguous platform, unavailable history or insufficient
+standalone manifest evidence can leave the comparison unknown even when the
+current query succeeds. An image ID alone cannot identify a configuration
+digest. No blobs or layers are downloaded. Content changes establish neither
+release order nor maintenance advice. Vulnerabilities are outside scope.
 
 ## Update, recreate or roll back
 

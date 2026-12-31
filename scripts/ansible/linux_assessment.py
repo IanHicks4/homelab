@@ -24,6 +24,8 @@ def publish(home, target, assessment, markdown, category="linux"):
         raise ValueError("Mismatched report category")
     if category == "docker" and target == "localhost":
         stem = "docker-latest"
+    elif category == "registry" and target == "localhost":
+        stem = "registry-latest"
     elif category == "linux":
         stem = "latest"
     else:
