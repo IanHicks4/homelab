@@ -1,7 +1,7 @@
 # Phase 3 · Ansible lab development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. Plays 01–05 target only localhost. Play 06 targets
+check on codex-lab. Plays 01–05 and 07 target only localhost. Play 06 targets
 the remote automation lab. Keep
 production inventory and credentials off this controller. Production work
 requires separate owner approval and independent validation on the owner's
@@ -132,6 +132,45 @@ With cryptography 51.0.1, Ansible's `_ssh_agent.py` imports deprecated DSA
 support during initialization, even locally. Keep the warning visible and
 recheck compatibility on updates. Local success says nothing about SSH
 or compatibility after DSA removal.
+
+## Read-only Linux host assessment
+
+With the project environment active, run from `ansible/` on codex-lab.
+
+```bash
+ansible-playbook playbooks/07-assess-linux-host.yml --list-hosts
+ansible-playbook playbooks/07-assess-linux-host.yml --limit localhost
+```
+
+Play 07 checks the local target and effective user before gathering selected
+Ubuntu, kernel, architecture and UTC facts. It prints one terminal report.
+It never refreshes indexes, installs updates or reboots the host.
+
+- **Installed** counts dpkg records with current status `i`, including held
+  packages and excluding residual configuration. The project Python lacks
+  APT bindings for package facts. Only the local probe uses Ubuntu's
+  `/usr/bin/python3`, which has `apt_pkg` for in-memory APT queries.
+- **Candidates** counts installed packages with a newer APT policy candidate.
+  Holds and dependency resolution can change an actual upgrade transaction.
+- **Security** counts distinct package/architecture pairs with newer versions
+  in Ubuntu security and the separate Ubuntu Pro ESM Apps and Infra security
+  indexes. Counts can overlap and do not establish subscription entitlement.
+  The local Pro cache here has Apps only. Reading indexes directly avoids
+  Pro's JSON command, which can recreate missing cache directories.
+- **Freshness** uses the periodic APT success stamp. A missing, future or
+  24-hour-old stamp makes the report partial. The one-day threshold is a
+  review convention. The stamp cannot verify individual repositories or ESM
+  freshness. Even zero means only that no matches appeared in loaded indexes.
+- **Reboot** checks for `/run/reboot-required`. Absence only describes the
+  marker. Root capacity uses `statvfs('/')` in GiB. Percent used is
+  `100 × used / (used + available)`, excluding reserved free blocks.
+
+**COMPLETE** requires all reported sources and a recent stamp. **PARTIAL**
+retains usable findings when evidence is missing or stale. **UNKNOWN**
+indicates unavailable evidence, such as missing bindings or an absent
+security pocket. **FAILED** stops the play on a failed prerequisite or
+unexpected execution error. Review coverage and versions before separately
+authorizing maintenance.
 
 ## Update, recreate or roll back
 

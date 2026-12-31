@@ -1,0 +1,195 @@
+---
+- name: Assess Linux maintenance evidence on codex-lab
+  hosts: automation_lab
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Restrict execution before connecting
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['localhost']
+          - inventory_hostname == 'localhost'
+          - ansible_connection == 'local'
+          - not (ansible_become | default(false) | bool)
+        fail_msg: FAILED - unapproved execution scope
+
+    - name: Check the local hostname and effective user
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -IB
+          - -c
+          - import os; print(os.uname().nodename, os.geteuid())
+      register: identity
+      changed_when: false
+
+    - name: Require an unprivileged codex-lab process
+      ansible.builtin.assert:
+        that: identity.stdout is match('^codex-lab [1-9][0-9]*$')
+        fail_msg: FAILED - expected unprivileged execution on codex-lab
+
+    - name: Gather only system identity and time
+      ansible.builtin.setup:
+        gather_subset: ['!all', '!min', platform, distribution, date_time]
+        filter:
+          - ansible_hostname
+          - ansible_distribution
+          - ansible_distribution_version
+          - ansible_distribution_release
+          - ansible_architecture
+          - ansible_kernel
+          - ansible_date_time
+
+    - name: Require this assessment's Ubuntu baseline
+      ansible.builtin.assert:
+        that: ansible_facts.distribution == 'Ubuntu'
+        fail_msg: FAILED - expected Ubuntu
+
+    # System Python provides apt_pkg. Keep the inventory interpreter intact.
+    - name: Read local maintenance evidence without refreshing APT
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -IB
+          - -c
+          - |
+            import json
+            import os
+            import subprocess
+            import sys
+            import time
+
+            result = {}
+            try:
+                os.lstat('/run/reboot-required')
+                result['reboot'] = 'Reboot required'
+            except FileNotFoundError:
+                result['reboot'] = 'No reboot indicator present'
+            except OSError:
+                pass
+
+            try:
+                fs = os.statvfs('/')
+                used = fs.f_blocks - fs.f_bfree
+                if used + fs.f_bavail > 0:
+                    result.update(
+                        total=fs.f_blocks * fs.f_frsize,
+                        available=fs.f_bavail * fs.f_frsize,
+                        percent=round(100 * used / (used + fs.f_bavail), 1))
+            except OSError:
+                pass
+
+            try:
+                rows = subprocess.check_output([
+                    '/usr/bin/dpkg-query', '-W',
+                    r'-f=${db:Status-Abbrev}\n'], text=True).splitlines()
+                if rows and all(len(row) == 3 for row in rows):
+                    result['installed'] = sum(row[1] == 'i' for row in rows)
+            except (OSError, subprocess.CalledProcessError):
+                pass
+
+            try:
+                stamp = '/var/lib/apt/periodic/update-success-stamp'
+                age = time.time() - os.stat(stamp).st_mtime
+                if age >= 0:
+                    result['hours'] = round(age / 3600, 1)
+            except OSError:
+                pass
+
+            # Count distinct installed packages with newer security versions,
+            # even when APT prefers a different version as its candidate.
+            def security(cache, origin, archive):
+                files = {f.id for f in cache.file_list
+                         if (f.origin, f.archive) == (origin, archive)}
+                if not files:
+                    return
+                names = set()
+                for pkg in cache.packages:
+                    key = (pkg.name, pkg.architecture)
+                    if key not in installed:
+                        continue
+                    for v in pkg.version_list:
+                        if apt.version_compare(v.ver_str, installed[key]) > 0:
+                            if any(f.id in files for f, _ in v.file_list):
+                                names.add(key)
+                return len(names)
+
+            try:
+                import apt_pkg as apt
+                apt.init()
+                apt.config.set('Dir::Cache::pkgcache', '')
+                apt.config.set('Dir::Cache::srcpkgcache', '')
+                cache = apt.Cache(None)
+                policy = apt.DepCache(cache)
+                packages = [p for p in cache.packages if p.current_ver]
+                installed = {(p.name, p.architecture): p.current_ver.ver_str
+                             for p in packages}
+                series = sys.argv[1]
+                if packages and any(f.archive == series + '-updates'
+                                    for f in cache.file_list):
+                    result['updates'] = sum(map(policy.is_upgradable, packages))
+                    result['standard'] = security(
+                        cache, 'Ubuntu', series + '-security')
+
+                    # Read Pro's separate local indexes without running Pro.
+                    apt.config.set('Dir', '/var/lib/ubuntu-advantage/apt-esm')
+                    esm = apt.Cache(None)
+                    result['apps'] = security(
+                        esm, 'UbuntuESMApps', series + '-apps-security')
+                    result['infra'] = security(
+                        esm, 'UbuntuESM', series + '-infra-security')
+            except (ImportError, OSError, SystemError):
+                pass
+
+            print(json.dumps({k: v for k, v in result.items()
+                              if v is not None}))
+          - "{{ ansible_facts.distribution_release }}"
+      environment:
+        LC_ALL: C
+      register: probe
+      changed_when: false
+
+    - name: Decode the aggregate observations
+      ansible.builtin.set_fact:
+        evidence: "{{ probe.stdout | from_json }}"
+
+    - name: Report Linux host assessment
+      vars:
+        host: "{{ ansible_facts }}"
+        e: "{{ evidence }}"
+        fresh: "{{ e.hours | default(999) < 24 }}"
+        complete: >-
+          {{ fresh and e.updates is defined and e.standard is defined
+             and e.apps is defined and e.infra is defined
+             and e.installed is defined and e.reboot is defined
+             and e.total is defined }}
+      ansible.builtin.debug:
+        msg:
+          - Linux Host Assessment
+          - "Host: {{ host.hostname }} at {{ host.date_time.iso8601 }}"
+          - "OS: Ubuntu {{ host.distribution_version }}
+            {{ host.distribution_release }}"
+          - "Architecture: {{ ansible_facts.architecture }}"
+          - "Kernel: {{ ansible_facts.kernel }}"
+          - "APT/dpkg installed: {{ e.installed | default('UNKNOWN') }}"
+          - "APT success stamp age (hours): {{ e.hours | default('UNKNOWN') }}"
+          - "Local APT candidates: {{ e.updates | default('UNKNOWN') }}"
+          - "Ubuntu security: {{ e.standard | default('UNKNOWN') }}"
+          - "Pro ESM Apps security: {{ e.apps | default('UNKNOWN') }}"
+          - "Pro ESM Infra security: {{ e.infra | default('UNKNOWN') }}"
+          - "Reboot: {{ e.reboot | default('UNKNOWN') }}"
+          - >-
+            Root: {{ '%0.1f GiB total, %0.1f GiB available, %s%% used'
+            | format(e.total / 1073741824, e.available / 1073741824,
+                     e.percent) if e.total is defined else 'UNKNOWN' }}
+          - "Assessment: {{ 'COMPLETE' if complete else 'PARTIAL' }}"
+          - >-
+            Local python-apt snapshot only. Index coverage may be incomplete.
+            Candidates are not a transaction. Counts overlap.
+          - >-
+            {{ 'Stamp under 24h.' if fresh else 'Stale or missing stamp.' }}
+            UNKNOWN means missing evidence. Zeros apply only to loaded indexes.
+          - >-
+            Next: Review index coverage and candidates before maintenance.
+            {{ 'Plan a reboot with the owner.' if e.reboot | default('') ==
+               'Reboot required' else '' }}
