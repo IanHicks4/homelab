@@ -1,7 +1,7 @@
 # Phase 3 · Ansible lab development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. Plays 01–05, 07, 09 and 10 target only localhost. Plays 06 and 08
+check on codex-lab. Plays 01–05, 07 and 09–11 target only localhost. Plays 06 and 08
 target the remote automation lab. Keep
 production inventory and credentials off this controller. Production work
 requires separate owner approval and independent validation on the owner's
@@ -310,6 +310,45 @@ standalone manifest evidence can leave the comparison unknown even when the
 current query succeeds. An image ID alone cannot identify a configuration
 digest. No blobs or layers are downloaded. Content changes establish neither
 release order nor maintenance advice. Vulnerabilities are outside scope.
+
+## Immich release assessment
+
+Play 11 compares public Immich releases with the owner's historical
+[service inventory record](../docs/service-inventory.md#immich). It runs
+only as `ian` on codex-lab. With the project environment active, run from
+`ansible/`:
+
+```bash
+ansible-playbook playbooks/11-assess-application-releases.yml --limit localhost
+reports="$HOME/.local/state/homelab/assessments/codex-lab"
+less "$reports/releases-latest.md"
+python -m json.tool "$reports/releases-latest.json" | less
+python -B ../tests/ansible/test_release_assessment.py
+```
+
+Maintain `BASELINE` in the [collector](roles/release_assessment/files/releases.py)
+after owner confirmation. The collector reads neither production nor Markdown.
+It uses anonymous verified HTTPS only for the Immich GitHub releases listing
+(up to six pages of 100) and latest release. It rejects redirects and limits
+each response to 12 MiB, socket waits to 10 seconds and the run to 60 seconds.
+It never follows note links or downloads assets.
+
+GitHub latest and the highest observed stable numeric version are separate.
+Drafts and prereleases are excluded. Nonstandard tags predating the baseline
+release are counted separately. Undated or potentially overlapping exclusions,
+disagreement, missing baseline coverage or incomplete pagination make evidence
+PARTIAL. CURRENT requires agreement and sufficient history. BASELINE_AHEAD
+flags a record beyond observed versions. A newer observed release still
+requires review even with gaps. UNKNOWN means the comparison is inconclusive.
+A failed run leaves previous reports in place. Check timestamps after failure.
+
+Newer versions appear in ascending order with changes relative to the
+preceding step. Each review topic retains at most one sanitized 140-character
+excerpt per release. Check the complete notes and
+[Immich upgrade guidance](https://docs.immich.app/install/upgrading/)
+before any separately approved maintenance. Automated indicators cannot
+establish compatibility or upgrade safety. Only publication replaces the
+private release reports (0600).
 
 ## Update, recreate or roll back
 

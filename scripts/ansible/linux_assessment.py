@@ -26,6 +26,8 @@ def publish(home, target, assessment, markdown, category="linux"):
         stem = "docker-latest"
     elif category == "registry" and target == "localhost":
         stem = "registry-latest"
+    elif category == "releases" and target == "localhost":
+        stem = "releases-latest"
     elif category == "linux":
         stem = "latest"
     else:

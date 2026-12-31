@@ -1,0 +1,69 @@
+---
+- name: Read public Immich releases and compare the recorded baseline
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -IB
+      - "{{ role_path }}/files/releases.py"
+  register: release_assessment_probe
+  changed_when: false
+
+- name: Decode the private release assessment
+  ansible.builtin.set_fact:
+    release_assessment_result: >-
+      {{ release_assessment_probe.stdout | from_json }}
+  no_log: true
+
+- name: Require a release assessment from the approved host
+  ansible.builtin.assert:
+    that:
+      - release_assessment_result.host == 'codex-lab'
+      - release_assessment_result.category == 'releases'
+      - release_assessment_result.schema_version == 1
+      - release_assessment_result.status in ['COMPLETE', 'PARTIAL']
+
+- name: Publish the release report pair on the controller
+  block:
+    - name: Stage and replace only the protected release reports
+      delegate_to: localhost
+      connection: local
+      become: false
+      vars:
+        report: application-releases.md.j2
+        payload:
+          assessment: "{{ release_assessment_result }}"
+          markdown: "{{ lookup('ansible.builtin.template', report) }}"
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -IB
+          - "{{ playbook_dir }}/../../scripts/ansible/linux_assessment.py"
+          - localhost
+          - releases
+        stdin: "{{ payload | to_json }}"
+      register: release_assessment_publication
+      changed_when: release_assessment_publication.rc == 0
+      no_log: true
+      diff: false
+  rescue:
+    - name: Flag incomplete release publication
+      ansible.builtin.fail:
+        msg: FAILED - check destination safety and both release timestamps.
+
+- name: Summarize release coverage
+  vars:
+    a: "{{ release_assessment_result }}"
+    path: "{{ release_assessment_publication.stdout }}/releases-latest"
+  ansible.builtin.debug:
+    msg:
+      - "{{ a.host }} | {{ a.timestamp_utc }} | {{ a.status }}"
+      - >-
+        Immich {{ a.baseline.version or 'UNKNOWN' }} |
+        GitHub latest {{ a.latest.tag if a.latest else 'UNKNOWN' }} |
+        Highest {{ a.highest.tag if a.highest else 'UNKNOWN' }}
+      - "{{ a.availability }} | {{ a.difference }} | {{ a.review }}"
+      - >-
+        Newer releases {{ a.releases | length }} |
+        Review indicators {{ a.indicator_count }}
+      - "{{ path }}.json"
+      - "{{ path }}.md"
