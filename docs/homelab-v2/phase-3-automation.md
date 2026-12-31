@@ -8,13 +8,24 @@ Git holds the reviewed desired state for explicitly adopted resources. A merge m
 
 | Decision | Operating rule |
 |---|---|
-| Execution | Use codex-lab for development and lab validation only. The owner runs production tasks from Mint or a suitable Linux environment on the desktop. Verify each workstation independently against the same revision and dependencies. Defer a dedicated controller. |
+| Execution | Keep development and lab validation on codex-lab. Until the owner accepts the operational controller, production runs require a separately approved owner workstation. Verify each workstation independently against the reviewed revision and pinned dependencies. |
 | Dependencies | Use a project virtual environment with reviewed, pinned versions of ansible-core, ansible-lint and yamllint. Verify the active configuration and plugin paths. Add collections only for demonstrated needs. |
 | Repository | Introduce configuration, dependencies, inventories, playbooks and roles under `ansible/` as needed. Put fixtures and regression tests under `tests/ansible/`. Reference existing Compose, configuration and deployment sources in place. |
 | Inventory | Start with static YAML in `ansible/inventories/lab/`. Keep future production inventory separate. YAML owns execution targets, groups and variables. Markdown explains responsibilities and dependencies. Reconcile discrepancies before targeting a host. |
 | Secrets | Use synthetic values first. Separate identities by environment and workstation, verify SSH host identity and grant only required access. Keep credentials in protected storage and only safe references in Git. Suppress sensitive output and diffs. Defer new secret tooling. |
 | Drift | Existing resources start unmanaged and untouched. Audit-only resources permit inspection and reporting within approved scope. Managed resources additionally permit explicitly approved reconciliation. No automatic repair. |
 | Provisioning | Proxmox provides virtual hardware, cloud-init bootstraps guest identity, networking and access, Ansible maintains adopted resources and Compose defines application stacks. Preserve existing backup release ownership. |
+
+## Operational controller
+
+On December 31, 2026 the owner approved the direction in [ADR-026](architecture-decisions.md). The proposed P360 guest `automation-mgmt-01` would run reviewed automation while workstations are offline. This decision changes the plan only. AUT-01 remains open.
+
+- **Administration.** The owner uses SSH and the CLI. Keep an independent way to administer and recover P360 when the guest is unavailable. Do not depend on the guest to complete or verify a reboot of its own host.
+- **Access.** Keep production inventory and credentials separate from codex-lab, automation-lab-01 and the lab relay. Grant only the access required for each approved target and task. The controller must be able to run an approved revision without codex-lab online.
+- **Operations.** Start with an owner-initiated read-only OptiPlex assessment. Validate the results before scheduling recurring assessments and protected reporting. The owner approves and starts maintenance manually. A finding, timer or Git merge cannot initiate remediation.
+- **Expansion.** Add Docker workloads, P360, selected guests and other devices individually. Future approval workflows and end-to-end VM provisioning require separate decisions. Retain Proxmox, cloud-init and Ansible responsibilities defined above.
+
+Before provisioning, review capacity, network placement, available templates and recovery access. Then stage guest creation, access and recovery validation, and controller bootstrap under separate approvals. Verify the reviewed revision, pinned dependencies, configuration and intended targets before requesting operational acceptance. No VM resources, access grants or schedules are assigned by this decision.
 
 ## First exercise
 
@@ -48,7 +59,7 @@ This evidence covers localhost synthetic behavior only. Ownership mismatches and
 On December 25, 2026 the owner selected centralized lab execution and a
 dedicated relay listener ([ADR-025](architecture-decisions.md)). From
 Mint or desktop the owner connects to codex-lab, where Ansible runs for
-lab work. Production execution remains on an owner workstation.
+lab work. The relay remains limited to lab use.
 
 Opening administrative TCP 22 to codex-lab would require less maintenance
 but would expose the hypervisor's general SSH listener to the controller.
