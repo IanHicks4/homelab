@@ -1,7 +1,7 @@
 # Phase 3 · Ansible lab development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. Plays 01–05, 07 and 09 target only localhost. Plays 06 and 08
+check on codex-lab. Plays 01–05, 07, 09 and 10 target only localhost. Plays 06 and 08
 target the remote automation lab. Keep
 production inventory and credentials off this controller. Production work
 requires separate owner approval and independent validation on the owner's
@@ -261,6 +261,51 @@ failed run. Treat object names, labels and versions as private.
 
 Registry updates and vulnerability applicability remain `NOT_ASSESSED`.
 No container operations or maintenance are performed.
+
+## Registry identity assessment
+
+Play 10 reads the existing private Docker schema v1 snapshot on codex-lab
+as `ian`. It never runs play 09. From `ansible/` with the project environment
+active, use:
+
+```bash
+ansible-playbook playbooks/10-assess-registry-updates.yml --limit localhost
+reports="$HOME/.local/state/homelab/assessments/codex-lab"
+less "$reports/registry-latest.md"
+python -m json.tool "$reports/registry-latest.json" | less
+python -B ../tests/ansible/test_registry_assessment.py
+```
+
+**Live registry requests are disabled.** Buildx v0.39.1 exposes
+`imagetools inspect --raw` and `--format`. Its CLI does not provide a
+verified way to restrict redirects and authentication realms. Only version
+and help probes run, with a temporary home, empty Docker and Buildx
+configuration, isolated helper search path and explicit local socket.
+There is no login, fallback client or runtime override. Live transport
+requires a separate review. Manifest decoding and comparisons currently
+run against synthetic responses in tests only.
+
+The fixed linux/amd64 scope is `docker.io/library/hello-world:latest`,
+`ghcr.io/immich-app/immich-server:v4.0.1` and
+`lscr.io/linuxserver/sonarr:latest`. A matching container in
+`docker-latest.json` supplies historical evidence. Other approved names
+are compatibility cases. Inventory cannot add targets.
+
+The protected reports (0600) record source time separately from assessment
+time. PARTIAL with zero attempts means no upstream evidence. Each query
+is NOT_ASSESSED, with null registry time. UNKNOWN means insufficient
+comparison evidence. NO_LOCAL_BASELINE means no matching inventory entry.
+A malformed or unsafe source stops publication. Check timestamps after failure.
+
+Repository digests are scoped to the matching repository. Local image IDs
+alone cannot establish configuration or platform identity. The parser uses
+descriptor digests, never hashes CLI presentation bytes. It requires one
+unambiguous platform match in an index. A standalone manifest lacks platform
+proof. MATCH identifies a shared descriptor. CONTENT_CHANGED requires
+comparable platform manifests. Changed indexes alone are inconclusive
+without verified prior platform evidence, which Docker schema v1 lacks.
+No image layers, release discovery, vulnerability checks or maintenance
+are involved.
 
 ## Update, recreate or roll back
 
