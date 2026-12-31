@@ -4,7 +4,7 @@
 **{{ a.status }}** · {{ a.host }} · {{ a.timestamp_utc }}
 
 - Docker inventory: {{ a.source.timestamp_utc }} ({{ a.source.status }}, {{ a.source.age_seconds }} seconds old)
-- Buildx {{ a.buildx }} · Target {{ a.platform }}
+- Anonymous OCI discovery · Target {{ a.platform }}
 - Approved references: {{ a.approved }}. Attempted: {{ a.attempted }}. Successful: {{ a.successful }}.
 - Comparable: {{ a.comparable }}. Incomparable: {{ a.approved - a.comparable }}.
 
@@ -16,11 +16,26 @@
 | `{{ r.repository }}:{{ r.tag }}` ({{ r.purpose }}) | {{ r.registry }} | {{ a.platform }} | {% for d in r.local | map(attribute='repository_digests') | flatten | unique %}`{{ d[:19] }}` {% else %}—{% endfor %} | {{ r.upstream.root_digest[:19] if r.upstream else '—' }} | {{ r.query }} | {{ r.basis }} | {{ r.comparison }} |
 {% endfor %}
 
+## Descriptor evidence
+
+Digests show the first 12 hexadecimal characters. Full SHA-256 values are in JSON.
+
+| Repository | Observation (UTC) | Descriptor | Root | {{ a.platform }} manifest | Configuration |
+| --- | --- | --- | --- | --- | --- |
+{% for r in a.findings %}
+{% for label, doc in [('Current', r.upstream), ('Historical', r.historical)] %}
+{% if doc %}
+| {{ r.repository }} | {{ doc.observed_utc }} | {{ label }} {{ doc.kind }} | `{{ doc.root_digest[7:19] }}` | {{ doc.manifest_digest[7:19] if doc.platform else '—' }} | {{ doc.config_digest[7:19] if doc.config_digest else '—' }} |
+{% endif %}
+{% endfor %}
+{% endfor %}
+
 ## Limitations
 
 {% for gap in a.limitations %}
 - {{ gap }}
 {% endfor %}
+- A standalone current manifest does not independently identify its platform.
 - Historical inventory does not establish current running state. Compatibility references have no matching container baseline.
 - An image ID alone cannot identify a configuration or platform manifest. Different indexes can contain the same platform manifest.
 - Content differences do not establish a newer application release. No vulnerability assessment was performed.

@@ -1,5 +1,5 @@
 ---
-- name: Validate the Docker snapshot and check Buildx query safety
+- name: Validate the snapshot and query approved registry manifests
   ansible.builtin.command:
     argv:
       - "{{ ansible_playbook_python }}"

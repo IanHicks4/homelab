@@ -1,15 +1,18 @@
 """Assess three reviewed references against historical Docker inventory."""
 
 from datetime import datetime, timezone
+import hashlib
+from http.client import HTTPSConnection, HTTPException
 import json
 import os
 from pathlib import Path
 import pwd
 import re
 import stat
-import subprocess
+import signal
+import ssl
 import sys
-import tempfile
+from urllib.parse import urlencode
 
 APPROVED = (
     "docker.io/library/hello-world:latest",
@@ -25,8 +28,13 @@ MANIFEST = {"application/vnd.oci.image.manifest.v1+json",
             "application/vnd.docker.distribution.manifest.v2+json"}
 CONFIG = {"application/vnd.oci.image.config.v1+json",
           "application/vnd.docker.container.image.v1+json"}
-BLOCK = ("Redirect and token-realm restrictions could not be verified for this Buildx CLI. "
-         "No registry requests were sent.")
+# Manifest host, challenge realm host and Bearer service. Paths are built locally.
+ENDPOINTS = {
+    "docker.io": ("registry-1.docker.io", "auth.docker.io", "registry.docker.io"),
+    "ghcr.io": ("ghcr.io", "ghcr.io", "ghcr.io"),
+    "lscr.io": ("lscr.io", "ghcr.io", "ghcr.io"),
+}
+ACCEPT = ", ".join(sorted(INDEX | MANIFEST))
 
 
 def require(condition):
@@ -143,24 +151,6 @@ def baselines(source, now):
     return local, int((now - observed).total_seconds())
 
 
-def probe():
-    # Empty PATH prevents Docker's automatic pass/secretservice helper discovery.
-    with tempfile.TemporaryDirectory() as root:
-        env = dict(HOME=root, DOCKER_CONFIG=root, BUILDX_CONFIG=root, PATH=root)
-        cli = ["/usr/bin/docker", "--host", "unix:///var/run/docker.sock", "buildx"]
-
-        def output(*args):
-            return subprocess.run(cli + list(args), env=env, cwd=root, timeout=10,
-                                  check=True, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, text=True).stdout
-
-        version = output("version").split()[1]
-        require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version))
-        help_text = output("imagetools", "inspect", "--help")
-        require("--raw" in help_text and "--format" in help_text)
-        return version
-
-
 class QueryError(Exception):
     """Only fixed classifications are surfaced in the reports."""
 
@@ -184,149 +174,228 @@ def platform_descriptor(doc):
     return matches.pop()
 
 
-def resolve(ref, inspect):
-    """Interpret bounded Buildx output. The caller must enforce transport policy."""
-    require(ref in APPROVED)
-    # Resolve once by tag, then request immutable content only in this repository.
-    summary = inspect("--format", "{{.Manifest}}", ref)
-    require(len(summary) <= LIMIT)
-    digests = re.findall(rb"^Digest:[ \t]+(sha256:[a-f0-9]{64})[ \t]*$", summary, re.M)
-    require(len(digests) == 1)
-    root = digests[0].decode()
-    repo = ref.rsplit(":", 1)[0]
-
-    def manifest(digest):
-        doc = decode(inspect("--raw", repo + "@" + digest))
-        require(doc["schemaVersion"] == 2)
-        if doc.get("artifactType") or doc.get("subject"):
-            raise QueryError("UNSUPPORTED")
-        return doc
-
-    doc = manifest(root)
-    media = doc["mediaType"]
-    selected = None
-    if media in INDEX:
-        selected = platform_descriptor(doc)
-        doc = manifest(selected)
-    if doc["mediaType"] not in MANIFEST or doc["config"]["mediaType"] not in CONFIG:
-        raise QueryError("UNSUPPORTED")
-    require(isinstance(doc["layers"], list) and re.fullmatch(SHA, doc["config"]["digest"]))
-    # A standalone manifest does not itself assert OS/architecture.
-    return dict(media_type=media, root_digest=root, manifest_digest=selected or root,
-                platform=PLATFORM if selected else None, config_digest=doc["config"]["digest"])
-
-
-def compare(ref, local, upstream, prior=None):
-    if "@" in ref:
-        return "DIGEST_PINNED", "Configured by digest"
-    if not local:
-        return "NO_LOCAL_BASELINE", "No matching inventory reference"
-    identities = {d for entry in local for d in entry["repository_digests"]}
-    if (len(identities) != 1 or any(e["platform"] != PLATFORM or not e["repository_digests"]
-                                   for e in local)):
-        return "UNKNOWN", "Missing or ambiguous repository or platform evidence"
-    old = identities.pop()
-    if old == upstream["root_digest"]:
-        return "MATCH", "Same repository descriptor digest"
-    if upstream["platform"] != PLATFORM:
-        return "UNKNOWN", "Standalone manifest platform unverified"
-    if old == upstream["manifest_digest"]:
-        return "MATCH", "Repository digest matches selected platform manifest"
-    # Schema v1 Docker inventories do not identify the prior descriptor type.
-    if not prior or prior["root_digest"] != old:
-        return "UNKNOWN", "Prior descriptor type and platform manifest unverified"
-    if prior["media_type"] in MANIFEST and prior.get("platform") == PLATFORM:
-        if prior.get("manifest_digest") != old:
-            return "UNKNOWN", "Inconsistent prior manifest evidence"
-        return "CONTENT_CHANGED", "Prior repository manifest and current platform manifest differ"
-    if prior["media_type"] not in INDEX:
-        return "UNKNOWN", "Prior descriptor type and platform manifest unverified"
-    if prior.get("platform") != PLATFORM or not prior.get("manifest_digest"):
-        return "INDEX_CHANGED_PLATFORM_UNKNOWN", "Different indexes without prior platform evidence"
-    require(re.fullmatch(SHA, prior["manifest_digest"]))
-    if prior["manifest_digest"] == upstream["manifest_digest"]:
-        return "INDEX_CHANGED_PLATFORM_MATCH", "Same platform manifest across different indexes"
-    return "CONTENT_CHANGED", "Different verified linux/amd64 manifest digests"
-
-
-def query(ref, inspect):
-    if inspect is None:
-        return "NOT_ASSESSED", None
+def get(host, path, headers, limit):
+    """Direct HTTPS only. No ambient credentials, proxies or automatic redirects."""
+    connection = HTTPSConnection(host, timeout=8, context=ssl.create_default_context())
     try:
-        return "SUCCESS", resolve(ref, inspect)
+        connection.request("GET", path, headers=headers)
+        response = connection.getresponse()
+        body = response.read(limit + 1) if response.status == 200 else b""
+        if len(body) > limit:
+            raise QueryError("TOO_LARGE")
+        selected = {}
+        for key in ("Location", "WWW-Authenticate", "Docker-Content-Digest", "Content-Type"):
+            values = response.headers.get_all(key, [])
+            require(len(values) <= 1)
+            if values:
+                selected[key] = values[0]
+        return response.status, selected, body
+    finally:
+        connection.close()
+
+
+def check_status(status):
+    if status == 200:
+        return
+    if 300 <= status < 400:
+        raise QueryError("REDIRECT_REJECTED")
+    raise QueryError({401: "AUTH_REQUIRED", 403: "AUTH_REQUIRED", 404: "NOT_FOUND",
+                      429: "RATE_LIMITED"}.get(status, "HTTP_ERROR"))
+
+
+class Registry:
+    """One approved repository, one short-lived token and one manifest cache."""
+
+    def __init__(self, ref):
+        require(ref in APPROVED)
+        registry, path = ref.split("/", 1)
+        self.repo, self.tag = path.rsplit(":", 1)
+        self.host, self.auth, self.service = ENDPOINTS[registry]
+        self.token = None
+        self.cache = {}
+        self.requests = 0
+        self.endpoints = set()
+
+    def request(self, host, path, headers, limit=LIMIT):
+        self.requests += 1
+        if self.requests > 8:
+            raise QueryError("REQUEST_LIMIT")
+        self.endpoints.add(host + ("/token" if path.startswith("/token?") else "/v2/"))
+        return get(host, path, headers, limit)
+
+    def authenticate(self, challenge):
+        scope = f"repository:{self.repo}:pull"
+        expected = dict(realm=f"https://{self.auth}/token", service=self.service, scope=scope)
+        scheme, _, params = challenge.partition(" ")
+        # Reject extra parameters, duplicate fields, escapes and wider scopes.
+        fields = {}
+        for part in params.split(","):
+            match = re.fullmatch(r'(realm|service|scope)="([^"\\]+)"', part.strip())
+            if not match or match[1] in fields:
+                raise QueryError("CHALLENGE_REJECTED")
+            fields[match[1]] = match[2]
+        if scheme.lower() != "bearer" or fields != expected:
+            raise QueryError("CHALLENGE_REJECTED")
+        path = "/token?" + urlencode(dict(service=self.service, scope=scope))
+        status, _, body = self.request(self.auth, path, {"Accept": "application/json"}, 65536)
+        check_status(status)
+        data = decode(body)
+        token = data.get("token") or data.get("access_token")
+        if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9._~+/-]{1,16384}=*", token):
+            raise QueryError("AUTH_REQUIRED")
+        self.token = token
+
+    def manifest(self, key):
+        require(key == self.tag or re.fullmatch(SHA, key))
+        if key in self.cache:
+            return self.cache[key]
+        path = f"/v2/{self.repo}/manifests/{key}"
+        headers = {"Accept": ACCEPT}
+        if self.token:
+            headers["Authorization"] = "Bearer " + self.token
+        status, meta, body = self.request(self.host, path, headers)
+        # The only allowed redirect is LSCR's documented GitHub backend.
+        if self.host == "lscr.io" and status in (301, 302, 307, 308):
+            if meta.get("Location") != "https://ghcr.io" + path:
+                raise QueryError("REDIRECT_REJECTED")
+            self.host = "ghcr.io"
+            status, meta, body = self.request(self.host, path, {"Accept": ACCEPT})
+        if status == 401 and self.token is None:
+            self.authenticate(meta.get("WWW-Authenticate", ""))
+            # A GHCR token is presented only to GHCR, never to the vanity host.
+            if self.host == "lscr.io":
+                self.host = "ghcr.io"
+            status, meta, body = self.request(self.host, path, {
+                "Accept": ACCEPT, "Authorization": "Bearer " + self.token})
+        check_status(status)
+
+        digest = "sha256:" + hashlib.sha256(body).hexdigest()
+        if (key != self.tag and key != digest) or meta.get("Docker-Content-Digest", digest) != digest:
+            raise QueryError("DIGEST_MISMATCH")
+        doc = decode(body)
+        require(doc["schemaVersion"] == 2)
+        media = doc["mediaType"]
+        if media not in INDEX | MANIFEST or doc.get("artifactType") or doc.get("subject"):
+            raise QueryError("UNSUPPORTED")
+        require(meta.get("Content-Type", media).split(";")[0].strip() == media)
+        if media in MANIFEST:
+            if doc["config"]["mediaType"] not in CONFIG:
+                raise QueryError("UNSUPPORTED")
+            require(isinstance(doc["layers"], list) and re.fullmatch(SHA, doc["config"]["digest"]))
+        self.cache[key] = self.cache[digest] = (digest, doc)
+        return digest, doc
+
+
+def resolve(client, key, historical=False):
+    evidence = None
+    try:
+        digest, doc = client.manifest(key)
+        media = doc["mediaType"]
+        evidence = dict(root_digest=digest, media_type=media,
+                        kind="index" if media in INDEX else "manifest",
+                        observed_utc=datetime.now(timezone.utc).isoformat(),
+                        platform=None, manifest_digest=None, config_digest=None)
+        if media in INDEX:
+            selected = platform_descriptor(doc)
+            _, doc = client.manifest(selected)
+            require(doc["mediaType"] in MANIFEST)
+            evidence.update(platform=PLATFORM, manifest_digest=selected)
+        else:
+            # Only an associated historical image supplies independent platform evidence.
+            evidence.update(manifest_digest=digest, platform=PLATFORM if historical else None)
+        evidence["config_digest"] = doc["config"]["digest"]
+        return "SUCCESS", evidence
     except QueryError as exc:
-        return exc.args[0], None
-    except subprocess.TimeoutExpired:
-        return "UNREACHABLE", None
-    except subprocess.CalledProcessError as exc:
-        message = (exc.stderr or b"").lower()
-        if isinstance(message, str):
-            message = message.encode()
-        for marker, outcome in ((b"429", "RATE_LIMITED"), (b"too many requests", "RATE_LIMITED"),
-                                (b"401", "AUTH_REQUIRED"), (b"403", "AUTH_REQUIRED"),
-                                (b"404", "NOT_FOUND"), (b"unauthorized", "AUTH_REQUIRED"),
-                                (b"denied", "AUTH_REQUIRED"), (b"not found", "NOT_FOUND")):
-            if marker in message:
-                return outcome, None
-        return "ERROR", None
-    except (ValueError, TypeError, KeyError, AttributeError, RecursionError, OSError):
-        return "ERROR", None
+        return exc.args[0], evidence
+    except ssl.SSLError:
+        return "TLS_ERROR", evidence
+    except TimeoutError:
+        return "TIMEOUT", evidence
+    except (HTTPException, OSError):
+        return "UNREACHABLE", evidence
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        return "INVALID_RESPONSE", evidence
 
 
-def assess(source, now, version, inspect=None):
+def finding(ref, entries):
+    client = Registry(ref)
+    outcome, current = resolve(client, client.tag)
+    historical, prior = "NOT_NEEDED", None
+    digests = {d for entry in entries for d in entry["repository_digests"]}
+    old = next(iter(digests)) if len(digests) == 1 else None
+    usable = old and all(e["platform"] == PLATFORM and e["repository_digests"] for e in entries)
+    if not entries:
+        result, basis = "NO_LOCAL_BASELINE", "No matching inventory reference"
+    elif outcome != "SUCCESS":
+        result, basis = "UNKNOWN", "Current registry evidence incomplete"
+    elif not usable:
+        result, basis = "UNKNOWN", "Missing or ambiguous local repository or platform evidence"
+    elif old == current["root_digest"]:
+        result, basis = "MATCH", "Same repository descriptor digest"
+    elif old == current["manifest_digest"]:
+        result, basis = "MATCH", "Repository digest matches selected platform manifest"
+    elif not current["platform"]:
+        result, basis = "UNKNOWN", "Standalone current manifest lacks platform proof"
+    else:
+        historical, prior = resolve(client, old, historical=True)
+        if historical != "SUCCESS":
+            result = "INDEX_CHANGED_PLATFORM_UNKNOWN" if prior and prior["kind"] == "index" else "UNKNOWN"
+            basis = "Historical platform manifest unavailable"
+        elif prior["manifest_digest"] == current["manifest_digest"]:
+            result, basis = "INDEX_CHANGED_PLATFORM_MATCH", "Same platform manifest across different indexes"
+        else:
+            result, basis = "CONTENT_CHANGED", "Different verified linux/amd64 manifest digests"
+    return dict(reference=ref, registry=ref.split("/")[0], repository=client.repo, tag=client.tag,
+                purpose="inventory" if entries else "compatibility", local=entries,
+                query=outcome, upstream=current, observed_utc=current["observed_utc"] if current else None,
+                historical_query=historical, historical=prior, requests=client.requests,
+                endpoints=sorted(client.endpoints),
+                comparison=result, basis=basis)
+
+
+def assess(source, now):
     local, age = baselines(source, now)
-    findings = []
-    gaps = []
+    findings, gaps, actions = [], [], []
     if source["status"] == "PARTIAL":
         gaps.append("Source inventory is partial. Missing observations cannot establish absence.")
-    if inspect is None:
-        gaps.append(BLOCK)
     for ref, entries in local.items():
-        outcome, upstream = query(ref, inspect)
-        if upstream:
-            result, basis = compare(ref, entries, upstream)
-        else:
-            result = "UNKNOWN" if entries else "NO_LOCAL_BASELINE"
-            basis = "No upstream evidence" if entries else "No matching inventory reference"
-        if outcome not in ("SUCCESS", "NOT_ASSESSED"):
-            gaps.append(ref + " query: " + outcome)
-        if result == "UNKNOWN" and upstream:
-            gaps.append(ref + ": " + basis)
-        registry, path = ref.split("/", 1)
-        repo, tag = path.rsplit(":", 1)
-        findings.append(dict(reference=ref, registry=registry, repository=repo, tag=tag,
-                             purpose="inventory" if entries else "compatibility",
-                             local=entries, upstream=upstream, query=outcome,
-                             observed_utc=datetime.now(timezone.utc).isoformat() if upstream else None,
-                             comparison=result, basis=basis))
-    success = sum(f["query"] == "SUCCESS" for f in findings)
-    comparable = sum(f["comparison"] in ("MATCH", "CONTENT_CHANGED", "INDEX_CHANGED_PLATFORM_MATCH")
-                     for f in findings)
-    actions = []
-    if inspect is None:
-        actions.append("Review endpoint enforcement before enabling anonymous Buildx requests.")
-    elif success < len(findings):
-        actions.append("Review unavailable registry evidence before repeating discovery.")
-    if any(f["comparison"] == "UNKNOWN" for f in findings):
-        actions.append("Establish equivalent descriptor evidence before drawing update conclusions.")
+        # Also bound DNS resolution and slowly trickling responses on this Linux controller.
+        signal.alarm(40)
+        try:
+            row = finding(ref, entries)
+        finally:
+            signal.alarm(0)
+        findings.append(row)
+        if row["query"] != "SUCCESS":
+            gaps.append(ref + " current query: " + row["query"])
+        if row["historical_query"] not in ("SUCCESS", "NOT_NEEDED"):
+            gaps.append(ref + " historical query: " + row["historical_query"])
+        if row["comparison"] in ("UNKNOWN", "INDEX_CHANGED_PLATFORM_UNKNOWN"):
+            gaps.append(ref + ": " + row["basis"])
+    if gaps:
+        actions.append("Review incomplete evidence before drawing content conclusions.")
     if any(f["comparison"] == "CONTENT_CHANGED" for f in findings):
         actions.append("Review platform content differences against the intended deployment.")
     return dict(schema_version=1, category="registry", host="codex-lab",
-                timestamp_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), buildx=version,
+                timestamp_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 source=dict(timestamp_utc=source["timestamp_utc"], age_seconds=age, status=source["status"]),
-                platform=PLATFORM, approved=len(findings), attempted=len(findings) if inspect else 0,
-                successful=success, comparable=comparable, findings=findings,
-                status="PARTIAL" if gaps else "COMPLETE", vulnerabilities="NOT_ASSESSED",
+                platform=PLATFORM, approved=len(local), attempted=len(findings),
+                successful=sum(f["query"] == "SUCCESS" for f in findings),
+                comparable=sum(f["comparison"] in ("MATCH", "CONTENT_CHANGED", "INDEX_CHANGED_PLATFORM_MATCH")
+                               for f in findings),
+                findings=findings, status="PARTIAL" if gaps else "COMPLETE", vulnerabilities="NOT_ASSESSED",
                 limitations=gaps, recommendations=actions or ["Retain this snapshot for comparison."])
+
+
+def deadline(signum, frame):
+    raise TimeoutError
 
 
 if __name__ == "__main__":
     try:
         account = pwd.getpwuid(os.geteuid())
         require(account.pw_uid > 0 and account.pw_name == "ian" and os.uname().nodename == "codex-lab")
-        source = read_source(Path(account.pw_dir))
-        # No installed Buildx transport enforces both redirect and challenge scope.
-        # No CLI flag, environment variable or inventory field enables requests.
-        print(json.dumps(assess(source, datetime.now(timezone.utc), probe())))
-    except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError, subprocess.SubprocessError):
-        sys.exit("FAILED - verify controller, protected Docker inventory and Buildx prerequisites")
+        signal.signal(signal.SIGALRM, deadline)
+        print(json.dumps(assess(read_source(Path(account.pw_dir)), datetime.now(timezone.utc))))
+    except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError):
+        sys.exit("FAILED - verify controller and protected Docker inventory")

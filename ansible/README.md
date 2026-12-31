@@ -276,36 +276,40 @@ python -m json.tool "$reports/registry-latest.json" | less
 python -B ../tests/ansible/test_registry_assessment.py
 ```
 
-**Live registry requests are disabled.** Buildx v0.39.1 exposes
-`imagetools inspect --raw` and `--format`. Its CLI does not provide a
-verified way to restrict redirects and authentication realms. Only version
-and help probes run, with a temporary home, empty Docker and Buildx
-configuration, isolated helper search path and explicit local socket.
-There is no login, fallback client or runtime override. Live transport
-requires a separate review. Manifest decoding and comparisons currently
-run against synthetic responses in tests only.
+Play 10 uses Python's standard-library HTTPS client and system TLS trust.
+Its fixed linux/amd64 references and endpoints are:
 
-The fixed linux/amd64 scope is `docker.io/library/hello-world:latest`,
-`ghcr.io/immich-app/immich-server:v4.0.1` and
-`lscr.io/linuxserver/sonarr:latest`. A matching container in
-`docker-latest.json` supplies historical evidence. Other approved names
-are compatibility cases. Inventory cannot add targets.
+| Reference | Manifest host | Anonymous pull token endpoint |
+| --- | --- | --- |
+| `docker.io/library/hello-world:latest` | `registry-1.docker.io` | `auth.docker.io/token` |
+| `ghcr.io/immich-app/immich-server:v4.0.1` | `ghcr.io` | `ghcr.io/token` |
+| `lscr.io/linuxserver/sonarr:latest` | `lscr.io` and its [GHCR backend](https://docs.linuxserver.io/FAQ/) | `ghcr.io/token` |
 
-The protected reports (0600) record source time separately from assessment
-time. PARTIAL with zero attempts means no upstream evidence. Each query
-is NOT_ASSESSED, with null registry time. UNKNOWN means insufficient
-comparison evidence. NO_LOCAL_BASELINE means no matching inventory entry.
-A malformed or unsafe source stops publication. Check timestamps after failure.
+Only an exact LSCR-to-GHCR HTTPS redirect retaining the manifest path
+is accepted. Bearer challenges must match the fixed realm, service and
+repository pull scope. Tokens stay in memory for one repository. Requests
+are sequential with no automatic retries. Per reference, allow eight
+requests and 40 seconds total, with eight-second socket timeouts, 4 MiB
+manifest and 64 KiB token response limits. Rate limits and unexpected
+challenges or redirects can leave PARTIAL evidence.
 
-Repository digests are scoped to the matching repository. Local image IDs
-alone cannot establish configuration or platform identity. The parser uses
-descriptor digests, never hashes CLI presentation bytes. It requires one
-unambiguous platform match in an index. A standalone manifest lacks platform
-proof. MATCH identifies a shared descriptor. CONTENT_CHANGED requires
-comparable platform manifests. Changed indexes alone are inconclusive
-without verified prior platform evidence, which Docker schema v1 lacks.
-No image layers, release discovery, vulnerability checks or maintenance
-are involved.
+The protected reports (0600) separate Docker inventory time, registry
+observation times and query outcomes. Inventory cannot add targets.
+References without matching container evidence are compatibility checks
+(NO_LOCAL_BASELINE). A malformed or unsafe source stops publication.
+Check timestamps after a failure.
+
+The client hashes original manifest bytes and verifies immutable SHA-256
+requests and any Docker-Content-Digest header. MATCH requires a matching
+repository or selected platform descriptor. If a repository digest differs,
+the client resolves that historical descriptor in the same repository when
+needed. INDEX_CHANGED_PLATFORM_MATCH means different indexes select the same
+platform manifest. CONTENT_CHANGED requires different comparable platform
+manifests. A missing or ambiguous platform, unavailable history or insufficient
+standalone manifest evidence can leave the comparison unknown even when the
+current query succeeds. An image ID alone cannot identify a configuration
+digest. No blobs or layers are downloaded. Content changes establish neither
+release order nor maintenance advice. Vulnerabilities are outside scope.
 
 ## Update, recreate or roll back
 
