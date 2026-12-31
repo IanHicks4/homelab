@@ -4,7 +4,7 @@
 {% macro code(v) -%}
 {{ ('`' ~ (v | replace('|', '\\|') | replace('`', '′')) ~ '`') if v else '—' }}
 {%- endmacro %}
-{% set a = assessment %}
+{% set a = linux_assessment_result %}
 {% set p = a.packages %}
 {% set c = p.counts %}
 {% set s = a.system %}
