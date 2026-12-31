@@ -22,8 +22,8 @@ The owner approved this direction on December 30, 2026. Dependencies, phase gate
 
 1. Reconcile modernization objectives and documentation.
 2. The owner completed the Immich v4 readiness assessment and [v4.0.1 application upgrade](backup-production-validation.md#immich-v401-upgrade) on December 30, 2026.
-3. **Next priority.** Define device and container update assessment requirements.
-4. Develop reusable Ansible assessment capabilities.
+3. Lab work through PR #134 covers local and remote Linux package assessment, local Docker inventory, selected registry digest comparisons and Immich release discovery against a recorded baseline. Production assessment remains pending.
+4. **Next priority.** Review P360 capacity, networking, templates and independent recovery access for the [planned operational controller](phase-3-automation.md#operational-controller). Seek approval before discovery on the host.
 5. Establish reusable Linux configuration baselines.
 6. Develop Docker host provisioning and controlled service deployment.
 7. Extend automation to maintenance and application configuration.
@@ -32,7 +32,7 @@ The owner approved this direction on December 30, 2026. Dependencies, phase gate
 
 ## Long-term automation objectives
 
-These objectives guide future reviews. They grant no execution or deployment authority. Manual, owner-controlled runs are sufficient initially. VM provisioning technology, a centralized execution platform or web interface, update discovery tools, scheduling and reporting mechanisms, application API boundaries and individual adoption and promotion decisions remain open.
+These objectives guide future reviews. They grant no execution or deployment authority. The owner selected a dedicated controller on December 31, 2026. Start with CLI access, scheduled read-only assessments and manually initiated, owner-approved maintenance. Scheduling details, VM provisioning tools, application API permissions and any future approval workflow remain open.
 
 ### Provisioning and reconstruction
 
