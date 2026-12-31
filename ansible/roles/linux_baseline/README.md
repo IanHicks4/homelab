@@ -22,6 +22,24 @@ the run. A negative or unknown synchronization reading is informational,
 especially on the isolated guest. The role leaves hostnames, accounts,
 clock adjustment, time services, repositories and scheduling unmanaged.
 
+## Package presence and installation marks
+
+In both normal and check mode the unprivileged preflight reads the
+existing indexes and dpkg status with system python3-apt. It returns
+only a JSON list of missing names under `missing`. Fully installed
+packages with version evidence are omitted regardless of automatic or
+manual classification. They need no repository candidate. Only cleanly
+absent packages with a downloadable candidate enter the list. Unknown
+names, unavailable candidates for missing packages, residual configuration,
+partial installs and inconsistent evidence stop the run for review.
+
+An empty list skips privileged APT entirely. Otherwise the module receives
+only missing names and uses native simulation in check mode. This avoids
+asking core 2.21.7 to mark existing packages manual even when it reports
+`changed=false`. Inspection and installation are separate operations
+without a shared lock. Avoid concurrent package activity. A package
+installed between tasks could still be submitted and marked manual.
+
 ## Before any future live exercise
 
 Owner approval is required even for remote inspection and check mode.

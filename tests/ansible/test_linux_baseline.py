@@ -1,6 +1,9 @@
 """Evaluate trusted repository conditions with synthetic data, without a play run."""
 
+import json
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 import unittest
 
 from ansible.plugins.loader import init_plugin_loader
@@ -10,6 +13,10 @@ import yaml
 init_plugin_loader()
 ROOT = Path(__file__).resolve().parents[2] / "ansible"
 ROLE = ROOT / "roles/linux_baseline"
+
+
+sys.path.insert(0, str(ROLE / "files"))
+from inspect_packages import missing_packages
 
 
 def read(path):
@@ -27,6 +34,71 @@ INPUT, PACKAGE, HOST = [t["ansible.builtin.assert"]["that"] for t in TASKS
 def passes(conditions, **data):
     engine = Templar(variables={**DEFAULTS, **PLAY["vars"], **data})
     return all(engine.evaluate_conditional(trust_as_template(c)) for c in conditions)
+
+
+class PackageEvidenceTests(unittest.TestCase):
+    states = SimpleNamespace(INSTSTATE_OK="ok", CURSTATE_INSTALLED="installed",
+                             CURSTATE_NOT_INSTALLED="absent", SELSTATE_UNKNOWN="unknown",
+                             SELSTATE_INSTALL="install", SELSTATE_HOLD="hold")
+
+    def setUp(self):
+        self.names = DEFAULTS["linux_baseline_packages"]
+        self.cache = {name: self.package(True) for name in self.names}
+        self.cache["curl"].is_auto_installed = True
+
+    @staticmethod
+    def package(installed):
+        raw = SimpleNamespace(inst_state="ok", current_state="installed" if installed else "absent",
+                              selected_state="install" if installed else "unknown")
+        return SimpleNamespace(_pkg=raw, installed="1.0" if installed else None,
+                               candidate=None if installed else SimpleNamespace(downloadable=True))
+
+    def test_apt_selection_and_check_mode(self):
+        apt = next(t for t in TASKS if "ansible.builtin.apt" in t)
+        inspection = TASKS[TASKS.index(apt) - 1]
+        self.assertIs(inspection["check_mode"], False)
+        self.assertIs(inspection["changed_when"], False)
+        for absent in [[], ["git"], ["git", "jq"]]:
+            for name in absent:
+                self.cache[name] = self.package(False)
+            result = missing_packages(self.cache, self.names, self.states)
+            self.assertEqual(result, absent)
+            for check in [False, True]:
+                variables = {inspection["register"]: {"stdout": json.dumps({"missing": result})},
+                             "ansible_check_mode": check,
+                             **{k: trust_as_template(v) for k, v in apt["vars"].items()}}
+                self.assertEqual(passes([apt["when"]], **variables), bool(absent))
+                if absent:
+                    name_arg = trust_as_template(apt["ansible.builtin.apt"]["name"])
+                    self.assertEqual(Templar(variables=variables).template(name_arg), absent)
+
+    def test_unknown_and_unavailable(self):
+        del self.cache["jq"]
+        with self.assertRaisesRegex(SystemExit, "jq: unknown"):
+            missing_packages(self.cache, self.names, self.states)
+        self.cache["jq"] = self.package(False)
+        for candidate in [None, SimpleNamespace(downloadable=False)]:
+            self.cache["jq"].candidate = candidate
+            with self.assertRaisesRegex(SystemExit, "jq: no downloadable"):
+                missing_packages(self.cache, self.names, self.states)
+
+    def test_unreliable_status(self):
+        for installed, state in [(True, "unpacked"), (False, "half-installed"),
+                                 (False, "config-files"), (True, "absent"),
+                                 (False, "installed"), (False, None)]:
+            self.cache["git"] = self.package(installed)
+            self.cache["git"]._pkg.current_state = state
+            with self.assertRaisesRegex(SystemExit, "git: incomplete"):
+                missing_packages(self.cache, self.names, self.states)
+        self.cache["git"] = self.package(True)
+        self.cache["git"]._pkg.selected_state = "deinstall"
+        with self.assertRaisesRegex(SystemExit, "git: unexpected installed"):
+            missing_packages(self.cache, self.names, self.states)
+        for field in ["inst_state", "selected_state"]:
+            self.cache["git"] = self.package(False)
+            setattr(self.cache["git"]._pkg, field, "unexpected")
+            with self.assertRaisesRegex(SystemExit, "git:"):
+                missing_packages(self.cache, self.names, self.states)
 
 
 class BaselineTests(unittest.TestCase):
@@ -48,8 +120,10 @@ class BaselineTests(unittest.TestCase):
     def test_privileges_and_apt(self):
         self.assertFalse(PLAY["become"])
         apt = next(t for t in TASKS if "ansible.builtin.apt" in t)
-        self.assertEqual(apt["ansible.builtin.apt"], {
-            "name": "{{ linux_baseline_packages }}", "state": "present",
+        options = apt["ansible.builtin.apt"].copy()
+        options.pop("name")
+        self.assertEqual(options, {
+            "state": "present",
             "update_cache": False, "auto_install_module_deps": False,
             "fail_on_autoremove": True,
         })

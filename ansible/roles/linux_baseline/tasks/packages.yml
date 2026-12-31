@@ -1,27 +1,26 @@
 ---
 # Core 2.21 can attempt an update to recover missing or corrupt lists.
-- name: Require existing readable package lists and system python3-apt
+- name: Inspect requested packages using existing indexes and system python3-apt
   ansible.builtin.command:
     argv:
       - /usr/bin/python3
       - -IB
-      - -c
-      - |
-        import os
-        import apt
-        import apt_pkg
-        apt_pkg.init()
-        lists = apt_pkg.config.find_dir("Dir::State::Lists")
-        if not any("_Packages" in name for name in os.listdir(lists)):
-            raise SystemExit("Existing APT package indexes required")
-        apt.Cache(memonly=True).close()
+      - "-"
+      - "{{ linux_baseline_packages | to_json }}"
+    stdin: "{{ lookup('ansible.builtin.file', 'inspect_packages.py') }}"
+  register: linux_baseline_inspection
   check_mode: false
   changed_when: false
 
-- name: Install missing administrative packages from existing metadata
+# Core can mark even an already present package manual when named here.
+- name: Install only confirmed missing administrative packages
+  vars:
+    linux_baseline_missing: >-
+      {{ (linux_baseline_inspection.stdout | from_json).missing }}
+  when: linux_baseline_missing | length > 0
   become: true
   ansible.builtin.apt:
-    name: "{{ linux_baseline_packages }}"
+    name: "{{ linux_baseline_missing }}"
     state: present
     update_cache: false
     auto_install_module_deps: false
