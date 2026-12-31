@@ -1,0 +1,21 @@
+---
+linux_baseline_packages:
+  - nano
+  - vim
+  - htop
+  - tmux
+  - tree
+  - curl
+  - wget
+  - dnsutils
+  - iputils-ping
+  - traceroute
+  - git
+  - jq
+  - python3
+  - python3-venv
+  - unzip
+  - rsync
+  - lsof
+  - ca-certificates
+linux_baseline_timezone: UTC

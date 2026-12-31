@@ -1,0 +1,27 @@
+---
+# Core 2.21 can attempt an update to recover missing or corrupt lists.
+- name: Inspect requested packages using existing indexes and system python3-apt
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -IB
+      - "-"
+      - "{{ linux_baseline_packages | to_json }}"
+    stdin: "{{ lookup('ansible.builtin.file', 'inspect_packages.py') }}"
+  register: linux_baseline_inspection
+  check_mode: false
+  changed_when: false
+
+# Core can mark even an already present package manual when named here.
+- name: Install only confirmed missing administrative packages
+  vars:
+    linux_baseline_missing: >-
+      {{ (linux_baseline_inspection.stdout | from_json).missing }}
+  when: linux_baseline_missing | length > 0
+  become: true
+  ansible.builtin.apt:
+    name: "{{ linux_baseline_missing }}"
+    state: present
+    update_cache: false
+    auto_install_module_deps: false
+    fail_on_autoremove: true

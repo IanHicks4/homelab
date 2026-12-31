@@ -1,0 +1,30 @@
+---
+- name: Manage the adopted Ubuntu lab baseline
+  hosts: automation_remote
+  gather_facts: false
+  become: false
+  pre_tasks:
+    - name: Require the explicit lab inventory and verified SSH alias
+      ansible.builtin.assert:
+        that:
+          - >-
+            ansible_inventory_sources ==
+            [playbook_dir | dirname ~ '/inventories/lab/remote.yml']
+          - groups.automation_remote == ['automation-lab-01']
+          - ansible_play_hosts_all == ['automation-lab-01']
+          - inventory_hostname == 'automation-lab-01'
+          - ansible_connection == 'ssh'
+          - (ansible_host | default(inventory_hostname)) == inventory_hostname
+          - (ansible_user | default('ansible-runner')) == 'ansible-runner'
+          - (ansible_ssh_user | default('ansible-runner')) == 'ansible-runner'
+          - lookup('ansible.builtin.config', 'HOST_KEY_CHECKING') | bool
+          - ansible_host_key_checking | default(true) | bool
+          - ansible_ssh_host_key_checking | default(true) | bool
+          - not (ansible_become | default(false) | bool)
+          - linux_baseline_expected_hostname == inventory_hostname
+          - linux_baseline_expected_user == 'ansible-runner'
+  vars:
+    linux_baseline_expected_hostname: automation-lab-01
+    linux_baseline_expected_user: ansible-runner
+  roles:
+    - linux_baseline
