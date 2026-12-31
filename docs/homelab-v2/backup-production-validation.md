@@ -72,7 +72,7 @@ Temporary recovery-environment networking difficulties prevented functional auth
 
 ### Readiness and provisioning
 
-- Immich was upgraded from v3.2.2 to v3.4.2 before deployment. All four containers reported healthy and the API returned HTTP 200. Comprehensive post-upgrade functional validation remains unverified.
+- Immich was upgraded from v3.2.2 to v3.4.2 before the December 10 backup cutover. All four containers reported healthy and the API returned HTTP 200. Comprehensive functional validation of v3.4.2 was unverified at cutover.
 - The deployed shared runtime remained `6655f6a1b6ad6a78181d0a4e8095bbf522128249`. Immich reused that release without a new shared deployment.
 - The media root was `/mnt/media/photos/immich/library`, with approximately 266 GiB observed. The owner completed the persistence review for the identified capture scope and accepted exclusions for regenerable cache and Redis persistence. Additional external-library dependencies remain unverified.
 - Restic 0.16.4 provisioned the dedicated encrypted format-2 repository at `/mnt/homelab-backups/immich/repository`, with identity `f6e5a72207ee48ce62aeb0bdb7132bcdfd1fff850f09a973ede2c10217b43a14`. Recovery records are under `/mnt/homelab-backups/immich/recovery-records`. The owner verified the CIFS destination identity and observed SMB 3.1.1 encryption in transit. Effective server-side share permissions remain unverified.
@@ -147,6 +147,22 @@ The owner accepted the online database-first consistency risk for this migration
 ### Legacy Immich media cleanup
 
 The owner reported deleting the legacy Immich backup directories named `thumbnails` and `library`. Exclude those copies from current recovery planning. The owner tentatively identified `Backups/immich/library`, consistent with the checked-in legacy script writing to `/mnt/backupshare/immich/library`. The exact location of the deleted `thumbnails` directory and availability of other legacy artifacts remain unconfirmed. At cutover the legacy script was retained and its root cron line was commented out, as recorded above. No later script or scheduler change was reported. Reclaimed capacity and post-cleanup verification of V2 recovery points were not supplied. The original V2 cutover evidence and existing recovery limitations apply. [Immich restore runbook](../../runbooks/restore-immich.md#legacy-dump-and-media-mirror)
+
+### Immich v4.0.1 upgrade
+
+The owner reported the following assessment and maintenance results for the OptiPlex on December 30, 2026. Upstream references include the [v4 migration guide](https://immich.app/blog/v4-migration), [v4.0.1 release notes](https://github.com/immich-app/immich/releases/tag/v4.0.1) and [upgrade instructions](https://docs.immich.app/install/upgrading/).
+
+**Baseline.** All four containers were healthy. Server and Machine Learning ran v3.4.2 via the mutable `release` tag. PostgreSQL 14.19 held about 899 MB with VectorChord 0.4.3 and pgvector 0.8.1 installed. Redis used 7.4 Alpine. SHA-256 checksums for Compose and application configuration matched the reviewed Git revision. With `IMMICH_MEDIA_LOCATION` unset, the owner verified the upload bind mount and six media markers. The anonymous `/data` volume used 4 KB.
+
+**Recovery preparation.** The owner selected a successful V2 point captured at `2026-12-30T18:06:46Z` and published at `2026-12-30T18:09:17Z`, accepting possible loss of later changes instead of running another backup. Checks covered destination identity, recovery paths, completion marker, record integrity and the registered manifest checksum. The owner did not extract the full snapshot or perform a restore.
+
+The owner securely preserved the original application configuration and retained both prior application images under local backup tags, matching them to the running image IDs. Removal has not been reported. These artifacts alone do not establish a supported downgrade path.
+
+**Deployment.** At about 21:42 EST the owner upgraded only Server and Machine Learning, pinning v4.0.1 in the protected production environment file and verifying both resolved Compose image references. PostgreSQL and Redis retained their uptime. The owner deferred a PostgreSQL major upgrade and the optional server cache mount. No storage migration or tracked Compose or application configuration change was needed. Caddy, hardware acceleration, backup implementation and recovery ownership stayed unchanged.
+
+**Application checks passed.** All four containers were healthy. The HDD-backed upload bind mount, six markers, anonymous `/data` volume identity and 4 KB usage, ML cache, read-only configuration mount and acceleration device were preserved. Over HTTPS the API ping returned `pong` and the web interface returned HTTP 200. The owner found no actionable errors in the reviewed logs and reported successful functional testing. Individual user and device coverage was unspecified.
+
+**Recovery evidence pending.** The owner chose to rely on existing scheduling and monitoring for failure detection. The next scheduled backup result, v4.0.1 backup compatibility and recovery from a post-upgrade snapshot still need verification. The [isolated restore](backup-runtime-validation.md#immich) used synthetic data on v3.2.2.
 
 ## Paperless production migration
 

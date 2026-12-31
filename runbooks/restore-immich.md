@@ -1,6 +1,10 @@
 # Restore Immich
 
-Use the V2 procedure for an approved isolated recovery. The historical isolated restore used Immich v3.2.2, PostgreSQL 14.19 and Restic 0.16.4. Production now uses V2 backups with Immich v3.4.2. Full independent production restoration and representative RTO remain deferred. Verify that the required images and credentials can be retrieved independently and follow recovery guidance for the captured versions. Production recovery or rollback requires separate owner approval. [Production evidence](../docs/homelab-v2/backup-production-validation.md#immich-production-migration) · [Scheduler rollback](../docs/homelab-v2/backup-deployment-engineering.md#immich-production-rollback)
+Use the V2 procedure for an approved isolated recovery. The historical isolated restore used Immich v3.2.2, PostgreSQL 14.19 and Restic 0.16.4.
+
+The owner [upgraded production to v4.0.1](../docs/homelab-v2/backup-production-validation.md#immich-v401-upgrade) after verifying a v3.4.2 V2 recovery record. Scheduled backup success and restoration under v4.0.1 remain unverified. Select images and restore instructions for the captured versions. Do not assume that starting older images against an upgraded database is safe.
+
+Full independent production restoration and representative RTO remain deferred. Verify that the required images and credentials can be retrieved independently. Production recovery or rollback requires separate owner approval. [Production evidence](../docs/homelab-v2/backup-production-validation.md#immich-production-migration) · [Scheduler rollback](../docs/homelab-v2/backup-deployment-engineering.md#immich-production-rollback)
 
 Keep the original instance, backup histories and repository intact. Use synthetic data for exercises and keep media, credentials, SQL, captured environment files, logs and the operational recovery inventory in protected local storage. [Phase 1.4g runtime evidence](../docs/homelab-v2/backup-runtime-validation.md#immich) · [Change control](../docs/change-control.md)
 

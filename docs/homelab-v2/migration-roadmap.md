@@ -21,14 +21,14 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 The owner approved this direction on December 30, 2026. Dependencies, phase gates and subsequent owner decisions govern the order. Phase 3 builds reusable capabilities. Later phases can proceed through their gates without automating every production service first.
 
 1. Reconcile modernization objectives and documentation.
-2. Assess Immich v4 upgrade readiness as the next operational priority.
-3. Define device and container update assessment requirements.
+2. The owner completed the Immich v4 readiness assessment and [v4.0.1 application upgrade](backup-production-validation.md#immich-v401-upgrade) on December 30, 2026.
+3. **Next priority.** Define device and container update assessment requirements.
 4. Develop reusable Ansible assessment capabilities.
 5. Establish reusable Linux configuration baselines.
 6. Develop Docker host provisioning and controlled service deployment.
 7. Extend automation to maintenance and application configuration.
 
-**Immich v4.** The owner identified an available update with potential breaking changes. Use it as a container lifecycle case study. A separately authorized assessment should verify deployed versions, applicable upstream migration requirements, Compose and application settings, storage, database and client compatibility, backup freshness and recovery readiness. Propose sequencing and evaluate rollback options against that evidence. Compatibility remains unknown. Assessment neither authorizes an upgrade nor requires production Ansible adoption.
+**Lessons from Immich.** Match deployed versions to immutable image IDs or digests and compare configuration checksums with the reviewed revision. Check application migration requirements against client versions, database extensions and the mounts covered by backups. Verify the recovery point’s source, integrity and capture age before deciding how much change could be lost. Update only the selected services, then check mounts, health and user workflows. Track subsequent backup and restore evidence separately.
 
 ## Long-term automation objectives
 
