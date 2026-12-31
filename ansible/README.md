@@ -1,7 +1,7 @@
 # Phase 3 · Ansible lab development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. Plays 01–05, 07 and 09–11 target only localhost. Plays 06 and 08
+check on codex-lab. Plays 01–05, 07 and 09–11 target only localhost. Plays 06, 08 and 12
 target the remote automation lab. Keep
 production inventory and credentials off this controller. Production work
 requires separate owner approval and independent workstation validation
@@ -539,3 +539,29 @@ and a missing host pin, tests the virtual host alias against a temporary
 loopback listener and checks routes to documentation addresses without
 sending external traffic. These are sampled checks of QEMU user networking.
 The existing offline network regressions continue to use `-nic none`.
+
+## Milestone 5B.1 · Ubuntu baseline
+
+[Play 12](playbooks/12-manage-linux-baseline.yml) adopts administrative
+packages and UTC on the single remote lab guest. See the
+[role guide](roles/linux_baseline/README.md) for inputs, evidence,
+privilege requirements, future exercises and rollback.
+
+Only repository implementation and offline validation are authorized.
+From this directory with the project virtual environment active, use these
+offline checks.
+
+```bash
+play=playbooks/12-manage-linux-baseline.yml
+inventory=inventories/lab/remote.yml
+yamllint "$play" roles/linux_baseline
+ansible-lint --offline "$play" roles/linux_baseline
+ansible-playbook "$play" --list-hosts
+ansible-playbook -i "$inventory" "$play" --list-hosts
+ansible-playbook -i "$inventory" "$play" --list-tasks
+ansible-playbook -i "$inventory" "$play" --syntax-check
+python -B ../tests/ansible/test_linux_baseline.py
+```
+
+Expect zero default targets and only `automation-lab-01` with the explicit
+inventory. The synthetic tests evaluate conditions without running a play.

@@ -1,0 +1,45 @@
+---
+- name: Require a nonempty package list and UTC policy
+  ansible.builtin.assert:
+    that:
+      - (linux_baseline_packages | type_debug) == 'list'
+      - linux_baseline_packages | length > 0
+      - linux_baseline_timezone in ['UTC', 'Etc/UTC']
+      - not (ansible_become | default(false) | bool)
+
+- name: Require plain package names without APT operation suffixes
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item is match('^[a-z0-9][a-z0-9+.-]*[a-z0-9]\Z')
+  loop: "{{ linux_baseline_packages }}"
+
+- name: Gather platform and account facts
+  ansible.builtin.setup:
+    gather_subset: ['!all', '!min', platform, distribution, user]
+    filter:
+      - ansible_distribution
+      - ansible_distribution_version
+      - ansible_architecture
+      - ansible_nodename
+      - ansible_user_id
+      - ansible_user_uid
+      - ansible_effective_user_id
+  register: linux_baseline_setup
+
+- name: Verify fresh Ubuntu and unprivileged account evidence
+  vars:
+    linux_baseline_host: "{{ linux_baseline_setup.ansible_facts }}"
+  ansible.builtin.assert:
+    that:
+      - linux_baseline_host.ansible_distribution == 'Ubuntu'
+      - linux_baseline_host.ansible_distribution_version == '24.04'
+      - linux_baseline_host.ansible_architecture == 'x86_64'
+      - linux_baseline_expected_hostname | length > 0
+      - linux_baseline_host.ansible_nodename == linux_baseline_expected_hostname
+      - linux_baseline_expected_user | length > 0
+      - linux_baseline_host.ansible_user_id == linux_baseline_expected_user
+      - linux_baseline_host.ansible_user_uid > 0
+      - >-
+        linux_baseline_host.ansible_effective_user_id ==
+        linux_baseline_host.ansible_user_uid

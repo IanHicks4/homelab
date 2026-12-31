@@ -1,0 +1,28 @@
+---
+- name: Read the current timezone
+  ansible.builtin.command: /usr/bin/timedatectl show --property=Timezone --value
+  register: linux_baseline_zone
+  check_mode: false
+  changed_when: false
+  failed_when: >-
+    linux_baseline_zone.rc != 0 or
+    linux_baseline_zone.stdout | trim == ''
+
+- name: Read optional time service and clock evidence
+  ansible.builtin.command: >-
+    /usr/bin/timedatectl show --property={{ item }} --value
+  loop: [NTP, NTPSynchronized]
+  register: linux_baseline_sync
+  check_mode: false
+  changed_when: false
+  failed_when: false
+
+- name: Report timezone and synchronization evidence
+  ansible.builtin.debug:
+    msg: >-
+      Timezone={{ linux_baseline_zone.stdout }}
+      {{ item.item }}={{ item.stdout
+      if item.rc == 0 and item.stdout in ['yes', 'no'] else 'unknown' }}
+  loop: "{{ linux_baseline_sync.results }}"
+  loop_control:
+    label: "{{ item.item }}"

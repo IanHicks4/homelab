@@ -1,0 +1,12 @@
+---
+- name: Validate inputs and execution identity
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Inspect time settings before making changes
+  ansible.builtin.import_tasks: inspect_time.yml
+
+- name: Ensure administrative packages are present
+  ansible.builtin.import_tasks: packages.yml
+
+- name: Manage the timezone
+  ansible.builtin.import_tasks: time.yml
