@@ -23,7 +23,7 @@ The owner approved this direction on December 30, 2026. Dependencies, phase gate
 1. Reconcile modernization objectives and documentation.
 2. The owner completed the Immich v4 readiness assessment and [v4.0.1 application upgrade](backup-production-validation.md#immich-v401-upgrade) on December 30, 2026.
 3. Lab work through PR #134 covers local and remote Linux package assessment, local Docker inventory, selected registry digest comparisons and Immich release discovery against a recorded baseline. Production assessment remains pending.
-4. **Next priority.** Review P360 capacity, networking, templates and independent recovery access for the [planned operational controller](phase-3-automation.md#operational-controller). Seek approval before discovery on the host.
+4. **Next priority.** The owner provisioned the [operational controller](phase-3-automation.md#operational-controller) and verified LAN access from Mint. Inspect VM 170’s bootstrap prerequisites, then seek approval to install the pinned toolchain. Keep production access and scheduling behind separate approvals.
 5. Establish reusable Linux configuration baselines.
 6. Develop Docker host provisioning and controlled service deployment.
 7. Extend automation to maintenance and application configuration.

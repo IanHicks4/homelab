@@ -2,7 +2,7 @@
 
 ## Main LAN
 
-The owner reported the following allocations on December 14, 2026.
+The owner reported these allocations on December 14, 2026 and added VM 170 on December 31.
 
 | Role | LAN address | Observed allocation |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ The owner reported the following allocations on December 14, 2026.
 | Raspberry Pi | `192.168.1.56/24` | Router reservation plus persistent static `dhcpcd.conf`; gateway `192.168.1.1`, localhost DNS |
 | OptiPlex (`server`) | `192.168.1.100/24` | Static Netplan, DHCP disabled |
 | P360 | `192.168.1.101/24` | Static on `vmbr0` |
+| automation-mgmt-01 (VM 170) | `192.168.1.102/24` | Static cloud-init on `vmbr0`, gateway `192.168.1.1`, DNS `192.168.1.56` and `192.168.1.53` |
 | Windows desktop | `192.168.1.154` | Static DHCP reservation |
 | Gitea | `192.168.1.241` | Router reservation |
 | codex-lab | `192.168.1.243/24` | Static DHCP reservation, DHCP default route retained |

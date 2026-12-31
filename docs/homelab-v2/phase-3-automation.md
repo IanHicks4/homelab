@@ -18,14 +18,23 @@ Git holds the reviewed desired state for explicitly adopted resources. A merge m
 
 ## Operational controller
 
-On December 31, 2026 the owner approved the direction in [ADR-026](architecture-decisions.md). The proposed P360 guest `automation-mgmt-01` would run reviewed automation while workstations are offline. This decision changes the plan only. AUT-01 remains open.
+On December 31, 2026 the owner approved the direction in [ADR-026](architecture-decisions.md). The owner provisioned `automation-mgmt-01` on P360 to support future assessments while workstations are offline. Controller acceptance and AUT-01 remain open.
 
 - **Administration.** The owner uses SSH and the CLI. Keep an independent way to administer and recover P360 when the guest is unavailable. Do not depend on the guest to complete or verify a reboot of its own host.
 - **Access.** Keep production inventory and credentials separate from codex-lab, automation-lab-01 and the lab relay. Grant only the access required for each approved target and task. The controller must be able to run an approved revision without codex-lab online.
 - **Operations.** Start with an owner-initiated read-only OptiPlex assessment. Validate the results before scheduling recurring assessments and protected reporting. The owner approves and starts maintenance manually. A finding, timer or Git merge cannot initiate remediation.
 - **Expansion.** Add Docker workloads, P360, selected guests and other devices individually. Future approval workflows and end-to-end VM provisioning require separate decisions. Retain Proxmox, cloud-init and Ansible responsibilities defined above.
 
-Before provisioning, review capacity, network placement, available templates and recovery access. Then stage guest creation, access and recovery validation, and controller bootstrap under separate approvals. Verify the reviewed revision, pinned dependencies, configuration and intended targets before requesting operational acceptance. No VM resources, access grants or schedules are assigned by this decision.
+### VM 170 commissioning
+
+The following evidence was reported by the owner on December 31, 2026.
+
+- **Provisioning.** After reviewing P360 capacity and confirming independent recovery access, the owner created a full clone of template 999 with two vCPUs, 2 GiB RAM and a 32 GiB local-lvm disk. Automatic startup remained disabled. The owner verified serial console login and sudo on Ubuntu 24.04.4 with Python 3.12.3 and an active guest agent.
+- **First boot.** With the NIC disconnected, both the administrator and root authorization files contained two inherited keys alongside the intended desktop key. The Proxmox cloud-init setting showed only the desktop key. Presence in root’s file alone does not establish successful root login. Review template hygiene separately before relying on clones to start with clean authorization.
+- **SSH bootstrap.** The owner retained a protected rollback backup, replaced the administrator’s list with the dedicated Mint and Windows keys, and emptied root’s authorization file. OpenSSH validation confirmed the administrator-only allowlist, public key authentication and disabled root, password and keyboard-interactive login. Restoring the original authorization files would restore inherited keys. Isolate the guest before rollback.
+- **LAN.** The owner connected the NIC and verified the [static address](../../inventory/ips.md#main-lan), gateway, both DNS resolvers, outbound HTTPS, clock synchronization and Mint administrative access. Windows SSH validation remains deferred. UFW was inactive. The offline boot timed out waiting for networking. Firmware metadata refresh also failed before reconnection and subsequent success remains unverified.
+
+**Next steps.** Inspect controller prerequisites before installing anything. Review firewall policy and verify the approved Git revision, pinned dependencies, configuration and intended targets before requesting operational acceptance. No production target access or scheduled runs were approved.
 
 ## First exercise
 
