@@ -1,0 +1,62 @@
+{% macro value(v) -%}
+{{ v if v is not none else 'UNKNOWN' }}
+{%- endmacro %}
+{% macro code(v) -%}
+{{ ('`' ~ (v | replace('|', '\\|') | replace('`', '′')) ~ '`') if v else '—' }}
+{%- endmacro %}
+{% set a = assessment %}
+{% set p = a.packages %}
+{% set c = p.counts %}
+{% set s = a.system %}
+{% set age = a.apt_metadata.age_seconds %}
+# Linux Maintenance Assessment
+
+**{{ a.status }}** · {{ code(a.host) }} · {{ a.timestamp_utc }}
+
+{{ a.recommendations[0] }}
+
+## System overview
+
+{{ s.distribution }} {{ s.version }} ({{ s.release }}), {{ code(s.architecture) }},
+kernel {{ code(s.kernel) }}. {{ p.manager }} installed packages: {{ value(p.installed_count) }}.
+
+## Update summary
+
+- Newer APT candidates: {{ value(c.candidates) }}
+- Ubuntu security: {{ value(c.standard) }}
+- Pro ESM Apps security: {{ value(c.esm_apps) }}
+- Pro ESM Infra security: {{ value(c.esm_infra) }}
+- APT success stamp: {{ '%.1f hours ago' | format(age / 3600) if age is not none else 'UNKNOWN' }}
+
+## Package findings
+
+Policy shows the selected candidate. **+** marks a newer candidate.
+Security columns show the highest newer version per available source.
+A dash means no observed version. UNKNOWN indicates missing coverage.
+
+| Package | Arch | Installed | Policy | Ubuntu security | ESM Apps | ESM Infra |
+| --- | --- | --- | --- | --- | --- | --- |
+{% for r in p.findings %}
+| {{ code(r.name) }} | {{ r.architecture }} | {{ code(r.installed) }} | {{ code(r.candidate) if r.candidate else 'UNKNOWN' }}{{ ' **+**' if r.newer_candidate else '' }} | {{ code(r.standard) if p.coverage.standard else 'UNKNOWN' }} | {{ code(r.esm_apps) if p.coverage.esm_apps else 'UNKNOWN' }} | {{ code(r.esm_infra) if p.coverage.esm_infra else 'UNKNOWN' }} |
+{% endfor %}
+{% if not p.findings %}
+
+No package findings in available evidence.
+{% endif %}
+
+## Maintenance readiness
+
+- Reboot: {{ 'UNKNOWN' if a.reboot_required is none else ('required' if a.reboot_required else 'no indicator present') }}
+- Root: {{ '%.1f GiB total, %.1f GiB available, %.1f%% used' | format(a.root.total_bytes / 1073741824, a.root.available_bytes / 1073741824, a.root.used_percent) if a.root else 'UNKNOWN' }}
+
+## Limitations
+
+{% for item in a.limitations %}
+- {{ item }}
+{% endfor %}
+
+## Recommended actions
+
+{% for action in a.recommendations %}
+{{ loop.index }}. {{ action }}
+{% endfor %}
