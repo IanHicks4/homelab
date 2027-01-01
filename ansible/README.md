@@ -107,8 +107,8 @@ with the default inventory. The unmatched group warning is expected.
 Remote execution and deliberate drift each require separate owner approval.
 The owner reported initial creation and two unchanged repeats in the
 [remote exercises](../docs/homelab-v2/phase-3-automation.md#remote-exercises).
-Deliberate content or mode drift testing and workspace cleanup for play 06
-remain unreported.
+The owner [removed the workspace](../docs/homelab-v2/phase-3-automation.md#artifact-cleanup).
+Deliberate play 06 content or mode drift testing remains unreported.
 
 Keep the workspace free of concurrent writers. If cleanup is authorized,
 verify ownership, types and contents again. Remove only the known exercise
@@ -225,7 +225,7 @@ ansible-playbook -i inventories/lab/remote.yml "$play" --list-hosts
 python -B ../tests/ansible/test_linux_assessment.py
 ```
 
-**Future owner execution only, after separate approval.** On VM 170 as
+**Repeat only after separate approval.** On VM 170 as
 `ian`, verify the reviewed checkout, pinned environment and repository
 configuration. From the repository root use the full play without extra
 variables, task skipping, connection overrides or become.
@@ -240,7 +240,7 @@ less "$reports/latest.md"
 python -m json.tool "$reports/latest.json" | less
 ```
 
-Live controller assessment remains unverified. The owner’s earlier APT
+The owner [verified controller publication](../docs/homelab-v2/phase-3-automation.md#controller-maintenance-assessment) on January 1, 2027. The earlier APT
 message about 247 packages not upgraded does not establish a security
 update count, exploitable vulnerabilities or a maintenance transaction.
 Review the evidence before recommending maintenance. Remediation requires
@@ -666,9 +666,9 @@ The synthetic tests exercise the guard and reject the remote source.
 
 ### Future owner runs on VM 170 only
 
-Controller deployment, actual dependency resolution with the revised
-defaults and controller idempotency remain unverified. Implementation
-grants no controller acceptance, deployment, production access or scheduling
+The owner demonstrated [deployment and idempotency](../docs/homelab-v2/phase-3-automation.md#controller-baseline-adoption).
+Privileged Ansible execution after sudo correction remains unverified. This evidence
+grants no controller acceptance, further deployment, production access or scheduling
 authority. Follow the [controller approval requirements](../docs/homelab-v2/phase-3-automation.md#operational-controller).
 
 After separate approval, verify the reviewed checkout and pins on VM 170,

@@ -6,7 +6,7 @@ The owner deployed and accepted grants 1–14 on December 15, 2026 and added gra
 
 | Grant | Source | Tailnet destination or routed LAN destination | Permission and purpose | Persistent network assertions |
 | --- | --- | --- | --- | --- |
-| 1 | Desktop, Mint | `tag:prod-server`, `tag:hypervisor`, `tag:infra-dns`, codex-lab | TCP 22 for administration | Both source and destination families for each device. iPhone, codex-lab, Apple TV and osint-lab denial samples. |
+| 1 | Desktop, Mint | `tag:prod-server`, `tag:hypervisor`, `tag:infra-dns`, codex-lab, `tag:automation-controller` | TCP 22 for administration | Both source and destination families for each device. iPhone, codex-lab, Apple TV and osint-lab denial samples. |
 | 2 | Desktop, Mint | Routed `192.168.1.0/24` | Owner-approved full subnet administration using `ip: ["*"]`. Includes LAN management, router bookmark and secondary Pi-hole DNS. | Both devices to infrastructure LAN SSH, Proxmox, Caddy, Jellyfin, secondary Pi-hole web and TCP/UDP DNS, router HTTP and desktop SMB. |
 | 3 | Desktop, Mint, iPhone | `tag:prod-server` | TCP 80 and 443 for Caddy HTTP and HTTPS, and TCP 8096 for direct Jellyfin | Both address families for each client. codex-lab, Apple TV and osint-lab denied on all three ports. |
 | 4 | Desktop, Mint, iPhone | OptiPlex Tailnet IPv4 | TCP 6767 Bazarr, 7878 Radarr, 8080 qBittorrent, 8082 Speedtest Tracker, 8989 Sonarr, 9696 Prowlarr and 61208 Glances | Seven ports remain in the [candidate](net-03-findings.md#private-application-policy). The owner reported successful policy validation for the TCP 8083–8085 denials. Post-save runtime enforcement remains unverified. TCP 3000 denials and other regression samples are recorded in the current policy. |
@@ -24,13 +24,13 @@ The owner deployed and accepted grants 1–14 on December 15, 2026 and added gra
 
 The IPv4-only publications and IPv4 subnet use IPv4 packet sources. Dual-stack direct grants use both observed source addresses and the infrastructure tags or both codex-lab destination addresses. codex-lab's IPv6 identity appears in the inbound SSH grant and denial assertions. Both configured resolver addresses are IPv4. The Pi reaches its own DNS locally and the infrastructure nodes use the physical LAN for the secondary resolver, as observed for the OptiPlex in the owner baseline. Apple TV and osint-lab have no grant in either direction. A host alias declaration alone confers no access. Tailscale permits ping to a destination covered by a network grant. The new OptiPlex-to-P360 grant adds this implicit ping reachability on the same IPv4 path. The iPhone router grant already permitted ping through its TCP 80 rule. [Grant and ping behavior](https://tailscale.com/docs/features/access-control/grants/grants-explained#network-access-from-multiple-grants) · [Grants syntax](https://tailscale.com/docs/reference/syntax/grants) · [Selectors](https://tailscale.com/docs/reference/targets-and-selectors) · [Policy syntax and tests](https://tailscale.com/docs/reference/syntax/policy-file)
 
-## Proposed controller extension to grant 1
+## Controller extension to grant 1
 
-[VM 170](phase-3-automation.md#operational-controller) (`automation-mgmt-01`) has no native Tailnet addresses yet. Enrollment and [owner validation](../../runbooks/net-03-tailnet-policy.md#controller-enrollment) are pending. The accepted paths above remain unchanged.
+The owner reported promotion of PR #142 and native enrollment of `automation-mgmt-01` on January 1, 2027. See [controller network evidence](phase-3-automation.md#controller-network-security) and [remaining checks](../../runbooks/net-03-tailnet-policy.md#controller-enrollment).
 
 - Reserve `tag:automation-controller` for this guest alone, with `autogroup:owner` as declared owner. Only `desktop-v4`, `desktop-v6`, `mint-v4` and `mint-v6` gain native TCP 22 for conventional OpenSSH. Matching grants add together and implicitly allow ping. The self-access rule grants no Tailscale SSH login to this tagged guest. Keep Tailscale SSH disabled there.
 - No grant uses the controller as a source. Assertions deny outbound Tailnet SSH to OptiPlex, P360 and codex-lab and relay access to P360. Inbound tests cover both workstation families, UDP 22, TCP 443 and 2222 denials and TCP 22 denials from other clients and infrastructure tags.
-- Grant 2 still covers `192.168.1.102` on all ports for Desktop and Mint over the routed LAN. P360 and Raspberry Pi use subnet SNAT, so the guest can see the router's LAN address as the source. Physical LAN traffic bypasses Tailnet policy. Restricting LAN fallback to the Windows desktop requires separately approved guest firewall enforcement.
+- Grant 2 still covers `192.168.1.102` on all ports for Desktop and Mint over the routed LAN. P360 and Raspberry Pi use subnet SNAT, so the guest can see the router's LAN address as the source. Physical LAN traffic bypasses Tailnet policy. VM 170 now permits direct LAN SSH only from Windows desktop. Mint routed SSH was blocked after UFW activation. Windows recovery remains untested.
 
 ## Homepage and management paths
 

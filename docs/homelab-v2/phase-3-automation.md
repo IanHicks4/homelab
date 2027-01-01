@@ -32,7 +32,7 @@ The following evidence was reported by the owner on December 31, 2026.
 - **Provisioning.** After reviewing P360 capacity and confirming independent recovery access, the owner created a full clone of template 999 with two vCPUs, 2 GiB RAM and a 32 GiB local-lvm disk. Automatic startup remained disabled. The owner verified serial console login and sudo on Ubuntu 24.04.4 with Python 3.12.3 and an active guest agent.
 - **First boot.** With the NIC disconnected, both the administrator and root authorization files contained two inherited keys alongside the intended desktop key. The Proxmox cloud-init setting showed only the desktop key. Presence in root’s file alone does not establish successful root login. Review template hygiene separately before relying on clones to start with clean authorization.
 - **SSH bootstrap.** The owner retained a protected rollback backup, replaced the administrator’s list with the dedicated Mint and Windows keys, and emptied root’s authorization file. OpenSSH validation confirmed the administrator-only allowlist, public key authentication and disabled root, password and keyboard-interactive login. Restoring the original authorization files would restore inherited keys. Isolate the guest before rollback.
-- **LAN.** The owner connected the NIC and verified the [static address](../../inventory/ips.md#main-lan), gateway, both DNS resolvers, outbound HTTPS, clock synchronization and Mint administrative access. Windows SSH validation remains deferred. UFW was inactive. The offline boot timed out waiting for networking. Firmware metadata refresh also failed before reconnection and subsequent success remains unverified.
+- **LAN.** The owner connected the NIC and verified the [static address](../../inventory/ips.md#main-lan), gateway, both DNS resolvers, outbound HTTPS, clock synchronization and Mint administrative access. Windows SSH validation remains deferred. UFW was inactive. The offline boot timed out waiting for networking. Firmware metadata refresh also failed before reconnection. See [subsequent recovery](#automatic-maintenance-and-reboot).
 
 ### VM 170 toolchain bootstrap
 
@@ -41,7 +41,85 @@ On December 31, 2026 the owner reported completing the bootstrap as `ian` on the
 - With `python3.12-venv` version `3.12.3-1ubuntu0.19` installed, the project virtual environment ran Python 3.12.3, ansible-core 2.21.7, ansible-lint 26.11.1 and yamllint 1.38.0. All 30 [dependency pins](../../ansible/requirements.txt) matched and the consistency check passed.
 - The owner observed no inherited `ANSIBLE_*` overrides. The [repository configuration](../../ansible/ansible.cfg) was active with host-key checking enabled and project-local collection and module paths. The default inventory selected only localhost. The owner verified the local connection and project interpreter.
 
-Firewall review and confirmation of the approved revision remain outstanding. Bootstrap grants no operational acceptance, managed-target access, scheduling or production execution authority.
+### Controller baseline adoption
+
+The owner performed and reported the following commissioning work on January 1, 2027. All times are UTC. PR #139 records the earlier bootstrap and VM 160 exercise. For [playbook 13](../../ansible/playbooks/13-manage-controller-baseline.yml) the owner synchronized to merged PR #140 (`f7028c101b19b66002375ff2b6c248165991b221`), confirmed a clean `main` and checked dependency health.
+
+The original VM 160 defaults requested transitional `dnsutils`. On VM 170 that simulation predicted four installations, three BIND dependency upgrades and no removals. The shared role now requests `bind9-dnsutils` directly. VM 170 already had it, so the revised simulation predicted three installations without upgrades or removals.
+
+| Playbook 13 run | OK | Changed | Unreachable | Failed | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Check mode | 10 | 1 | 0 | 0 | 2 |
+| Deployment | 10 | 1 | 0 | 0 | 2 |
+| Second normal run | 9 | 0 | 0 | 0 | 3 |
+
+The 06:08:11 APT transaction installed only `tree` (`2.1.1-2ubuntu3.24.04.2`), `traceroute` (`1:2.1.5-1`) and `python3-venv` (`3.12.3-0ubuntu2.1`). Nothing was upgraded or removed. Independent checks confirmed all 18 packages, exactly three new manual marks, no lost manual marks, unchanged automatic marks and zero broken dependencies. The original `Etc/UTC` remained with NTP enabled and synchronized. The repeat skipped privileged installation and timezone tasks, demonstrating idempotency.
+
+The interactive become prompt could not establish password enforcement because the owner later found unrestricted passwordless sudo. [Privilege correction](#administrative-privileges) demonstrated password-authenticated sudo. Privileged Ansible execution under the corrected policy remains unverified.
+
+### Controller maintenance assessment
+
+Merged PR #141 added local [playbook 14](../../ansible/playbooks/14-assess-controller-linux.yml) using the existing `linux_assessment` role, collector, schema, Markdown template and secure publisher. Collection succeeded but publication initially failed because `/home/ian/.local` was group-writable (0775). The owner removed group write only there (0755), preserving umask 0002 and unrelated permissions.
+
+The successful run returned `ok=11 changed=1 unreachable=0 failed=0 skipped=0`. Publication accounted for the change. The owner verified that `ian` owned the report directory (0700) and both `latest.json` and `latest.md` (0600). Host, timestamp and status matched across formats.
+
+| Evidence | During automatic upgrades | After maintenance and reboot |
+|---|---|---|
+| Collected | 2027-01-01T06:38:05Z | 2027-01-01T06:54:09Z |
+| Status | PARTIAL | PARTIAL |
+| Running kernel | 6.8.0-117-generic | 6.8.0-163-generic |
+| Installed packages | 681 | 681 |
+| Newer APT candidates | 185 | 71 |
+| Ubuntu security findings | 121 | 0 |
+| ESM Apps findings | 1 | 1 |
+| ESM Infra | UNKNOWN | UNKNOWN |
+| Reboot indicator | Present | Absent |
+
+The first sample overlapped package changes and may be inconsistent. Do not use it as a pre-maintenance baseline or infer transactions from differences between samples. The later sample showed an APT success stamp about 0.2 hours old, root filesystem usage around 7.6% and no kernel-related findings. These historical counts reflect loaded indexes. Zero Ubuntu security findings cannot establish absence of vulnerabilities or ESM entitlement. Remaining candidates carry no installation approval.
+
+#### Automatic maintenance and reboot
+
+Ubuntu unattended upgrades began at 06:36:05 and covered core OS, authentication, networking, cryptography, SSH, kernel and package management components. The log reported all planned upgrades installed at 06:43:48. Automatic cleanup removed obsolete `6.8.0-106` kernel components. The successful `apt-daily-upgrade` service completion at 06:44:02 covered that run only. The owner observed another invocation, then found no active installers or matching package locks and a clean dpkg audit.
+
+The owner approved and performed the reboot before Tailnet enrollment and firewall activation. VM 170 returned running on `6.8.0-163-generic` without a reboot indicator or failed services. `systemd-networkd-wait-online` succeeded. The earlier `fwupd-refresh` failure had also cleared with a successful run. Static IPv4, gateway, both Pi-hole resolvers and SSH hardening persisted. External DNS worked, NTP was synchronized, the QEMU guest agent was active and the package database audit remained clean.
+
+### Administrative privileges
+
+The inherited cloud-init sudoers file generated May 21, 2026 granted `ian` unrestricted `NOPASSWD`. After protecting a rollback copy, the owner removed that grant, retained conventional sudo group administration and removed unnecessary `lxd` membership. The LXD snap was absent and the on-demand installer stayed unchanged.
+
+The owner validated sudoers syntax, invalidated cached credentials and demonstrated noninteractive rejection and successful password-authenticated sudo. A fresh SSH session worked and the account database excluded `lxd`. The SSH authentication model stayed intact. Forwarding restrictions await demonstrated requirements.
+
+Future template review must cover inherited administrator and root authorized keys, unrestricted sudo, unnecessary supplementary groups and explicit separation of bootstrap and steady-state privileges. Guest corrections leave source template remediation unverified.
+
+### Controller network security
+
+**Policy promotion.** The owner accepted the added risk of remote promotion, retained a protected private rollback copy on Mint and verified semantic agreement between the live policy and reviewed pre-change base. The candidate Git blob matched merged PR #142 (`e77d401f0e058a852ee5c5f4166b3359988592bb`). The owner reported a successful save, fresh subnet-routed SSH to VM 170 and continued P360 administration. This evidence does not establish independent live API verification or completion of every administrative test. The [grant 1 extension](net-03-access-matrix.md#controller-extension-to-grant-1) adds no outbound controller management grants.
+
+**Enrollment.** The owner installed Tailscale 1.106.6 from the official signed stable Ubuntu APT repository and enrolled `automation-mgmt-01` with dedicated `tag:automation-controller`. Native addresses were `100.69.182.119` and `fd7a:115c:a1e0::5c2b:b678`. The owner observed no health warnings and confirmed `tailscaled` enabled and active. Conventional OpenSSH remained in use with Tailscale SSH disabled. The guest accepted neither Tailnet DNS nor subnet routes and advertised neither subnet routes nor exit-node service. LAN `192.168.1.102/24`, the default route and Pi-hole DNS stayed intact.
+
+Mint authenticated over both native families with the existing host fingerprint and its actual Tailscale source addresses visible. Routed SSH still worked at this point, with subnet SNAT exposing the Raspberry Pi LAN address `192.168.1.56`.
+
+**Guest firewall.** Before activation the owner preserved UFW configuration and diagnostic packet-filter snapshots. With iptables-nft, Tailscale input chains ran first for both families and Tailscale managed UDP 41641 transport acceptance. IPv4 and IPv6 forwarding were off. UFW was inactive with no explicit user rules and `MANAGE_BUILTINS=no`.
+
+The owner armed and verified an independent transient systemd timer to disable UFW after ten minutes. The owner enabled UFW with persistent activation (`ENABLED=yes`), low logging, incoming deny, outgoing allow and IPv6 filtering. UFW reported routing disabled. The sole explicit allowance permits inbound TCP 22 on `eth0` from Windows desktop `192.168.1.154` to `192.168.1.102` for direct LAN recovery. Physical LAN traffic bypasses Tailnet policy. No general LAN SSH, duplicate Tailscale interface or UDP 41641 allowance was added. Proxmox firewall settings stayed unchanged.
+
+- Fresh Mint native IPv4 and IPv6 SSH succeeded. Fresh routed SSH timed out despite grant 2. UFW logged matching TCP 22 blocks on `eth0` from `192.168.1.56` to `192.168.1.102`.
+- Both INPUT policies were DROP with `ts-input` first. The daemon remained active, DNS worked, external HTTPS returned HTTP 200 and NTP stayed synchronized.
+- After validation the owner canceled the rollback timer and confirmed both timer and service inactive.
+
+### Remaining controller commissioning
+
+The owner retains the original SSH bootstrap backup, pre-hardening privilege backup, UFW configuration and diagnostic snapshots for recovery and comparison, and the private pre-promotion policy on Mint for [policy rollback](../../runbooks/net-03-tailnet-policy.md#rollback). Keep these protected outside Git. Preserve independent recovery and isolate the guest before restoring inherited SSH authorizations.
+
+- Validate Windows desktop OpenSSH over native Tailscale and separately over the configured direct LAN recovery path. Obtain remaining scoped runtime denial evidence, including other Tailnet identities.
+- Verify Tailscale and UFW persistence across a subsequent reboot. Enabled settings alone do not demonstrate persistence.
+- Obtain formal owner acceptance of the controller. Separately approve and onboard each managed production target and obtain approval before scheduling assessments. AUT-01 and Phase 3 remain open.
+
+### Deferred engineering improvements
+
+Consider detecting APT and dpkg activity before and after collection, flagging potentially inconsistent reports and recommending reassessment. Future maintenance automation must also account for competing package operations. Consider sanitized publication error categories because `no_log` hid the unsafe parent mode. Preserve report confidentiality and publisher safeguards.
+
+Defer reusable SSH and firewall roles until additional onboarding demonstrates a reuse requirement. See the [roadmap](migration-roadmap.md#working-priorities) for proposed maintenance ownership.
 
 ## First exercise
 
@@ -106,7 +184,7 @@ The owner reported completion of exercises 1–4. Execution results for exercise
 3. **Configuration.** [Playbook 06](../../ansible/playbooks/06-manage-remote-config.yml) (PR #126, `2d96957`) ran on that guest as unprivileged `ansible-runner`. Initial result was `ok=11 changed=2 unreachable=0 failed=0`. Independent SSH inspection confirmed that the account owned both the disposable directory `~/aut01-config-lab` (0700) and its `application.conf` (0640), with expected file content. Owner review independently matched the reported deployed SHA-256 to the [merged fixture](../../tests/ansible/fixtures/application.conf).
 4. **Idempotency.** Two consecutive repeats of playbook 06 each returned `ok=11 changed=0 unreachable=0 failed=0` with no reported configuration differences.
 
-The owner has not reported deliberate drift testing of playbook 06’s `application.conf` or cleanup of its remote workspace.
+The owner has not reported deliberate drift testing of playbook 06’s `application.conf`. See [artifact cleanup](#artifact-cleanup).
 
 ## Linux baseline validation on VM 160
 
@@ -139,9 +217,15 @@ After deployment the owner independently verified all 18 baseline packages were 
 
 The owner then deliberately changed the timezone from `Etc/UTC` to `America/New_York` and independently confirmed that check mode left it configured. The next two runs demonstrated remote timezone remediation and convergence. Package removal and package drift remediation were not tested. Read-only time evidence showed NTP enabled and synchronization reported as `no`. The role does not manage synchronization and successful synchronization remains unverified.
 
+### Artifact cleanup
+
+On January 1, 2027 the owner completed Milestone 5B.11. On VM 160 all seven staged Ubuntu archives matched their recorded SHA-256 hashes before removal from the APT cache. No `.deb` archives remained immediately afterward. The original synthetic `application.conf` also matched its recorded SHA-256 before the owner removed it and the disposable workspace.
+
+On codex-lab the owner verified the acquisition manifest, `SHA256SUMS` and all seven downloads, then removed the acquisition directory, archives and verification artifacts. Installed baseline packages were outside cleanup scope.
+
 ### Remaining limits
 
-The guest indexes remain stale. Acquired archives remain staged on codex-lab. Guest cache retention after installation is unverified. Cleanup requires separate owner approval. This deployment did not demonstrate an independent clean guest rebuild. The [limited infrastructure acceptance](phase-3-network-validation.md#vm-160-limited-acceptance), deferred isolation evidence and reset requirements still apply. Formal Phase 3.4, Phase 3 and AUT-01 acceptance remain owner decisions.
+The guest indexes remain stale. This deployment did not demonstrate an independent clean guest rebuild. The [limited infrastructure acceptance](phase-3-network-validation.md#vm-160-limited-acceptance), deferred isolation evidence and reset requirements still apply. Formal Phase 3.4, Phase 3 and AUT-01 acceptance remain owner decisions.
 
 ## Sequence and gates
 
@@ -166,4 +250,3 @@ The owner verified [P360 cold-boot recovery](phase-3-network-validation.md#p360-
 Preserve the backup guests and relay. Existing backup permissions do not authorize automation access. Infrastructure testing remains paused under the limited acceptance decision. Remote execution requires separate approval.
 
 Keep runtime evidence outside Git. Follow [change control](../change-control.md) and the [review checklist](../pr-review-checklist.md). DNS modernization stays in Phase 4 and general guest lifecycle work in Phase 5.
-

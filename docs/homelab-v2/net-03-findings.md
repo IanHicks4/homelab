@@ -2,6 +2,8 @@
 
 The owner deployed the least-privilege Tailnet policy and formally accepted NET-03 with residual risks on December 15, 2026. All production observations, validation results and private artifact checksums below come from the owner. Acceptance closes dedicated NET-03 testing. Scheduled operational follow-ups continue. [Access matrix](net-03-access-matrix.md) · [Owner runbook](../../runbooks/net-03-tailnet-policy.md)
 
+On January 1, 2027 the owner reported promoting the [controller extension](net-03-access-matrix.md#controller-extension-to-grant-1). [VM 170 evidence](phase-3-automation.md#controller-network-security) distinguishes native Mint access from the routed path blocked by the guest firewall. December acceptance does not cover controller commissioning.
+
 ## Production implementation and acceptance
 
 [PR #91](https://github.com/IanHicks4/homelab/pull/91) established the reviewed policy. [PR #92](https://github.com/IanHicks4/homelab/pull/92) reconciled the Homepage Proxmox API and router HTTPS dependencies. The reviewed candidate was commit `04024f29805c3feebf9e1f3d8c913679643d7cbf`, merged at `1a978624c507b0a104d85f86c84c477505257ce4`.
