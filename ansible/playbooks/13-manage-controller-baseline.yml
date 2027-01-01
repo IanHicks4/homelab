@@ -1,0 +1,29 @@
+---
+- name: Manage the operational Ansible controller baseline
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  pre_tasks:
+    - name: Require the explicit local inventory and project interpreter
+      ansible.builtin.assert:
+        that:
+          - >-
+            (ansible_inventory_sources | list) ==
+            [playbook_dir | dirname ~ '/inventories/lab/hosts.yml']
+          - groups.get('automation_lab', []) == ['localhost']
+          - ansible_play_hosts_all == ['localhost']
+          - inventory_hostname == 'localhost'
+          - ansible_connection == 'local'
+          - >-
+            ansible_playbook_python ==
+            (playbook_dir | dirname | dirname) ~ '/.venv/bin/python'
+          - ansible_python_interpreter == ansible_playbook_python
+          - not (ansible_become | default(false) | bool)
+          - linux_baseline_expected_hostname == 'automation-mgmt-01'
+          - linux_baseline_expected_user == 'ian'
+  vars:
+    linux_baseline_expected_hostname: automation-mgmt-01
+    linux_baseline_expected_user: ian
+  roles:
+    - linux_baseline

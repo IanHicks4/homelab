@@ -4,6 +4,8 @@ The role supports Ubuntu 24.04 LTS on x86_64. Supply
 `linux_baseline_expected_hostname` (exact kernel nodename) and
 `linux_baseline_expected_user` (non-root login) in the calling play.
 Play 12 fixes these to `automation-lab-01` and `ansible-runner`.
+[Play 13](../../playbooks/13-manage-controller-baseline.yml) fixes them
+to `automation-mgmt-01` and `ian` for local controller self-management.
 Future inventories and callers require separate review.
 
 [Defaults](defaults/main.yml) define the 18 administrative packages and UTC.
@@ -24,6 +26,15 @@ clock adjustment, time services, repositories and scheduling unmanaged.
 
 ## Package presence and installation marks
 
+The role manages package presence. Patching requires a separate review.
+Both callers request `bind9-dnsutils` directly because Ubuntu 24.04 lists
+[dnsutils](https://packages.ubuntu.com/noble/all/dnsutils) as transitional.
+Existing `dnsutils` installations are left in place. The owner reported
+`bind9-dnsutils` already installed on VM 170 and an original-list simulation
+predicting four installations and three BIND dependency upgrades. Requesting
+the provider avoids requesting the transitional package. The revised
+transaction still needs verification.
+
 In both normal and check mode the unprivileged preflight reads the
 existing indexes and dpkg status with system python3-apt. It returns
 only a JSON list of missing names under `missing`. Fully installed
@@ -43,7 +54,8 @@ installed between tasks could still be submitted and marked manual.
 ## Before any future live exercise
 
 Owner approval is required even for remote inspection and check mode.
-Verify the SSH alias, account, trusted host key and controller settings.
+Verify the account and controller settings. For play 12 also verify the
+SSH alias and trusted host key.
 Use the complete play without connection overrides, extra variables,
 task skipping or global escalation. Only APT and an actual timezone
 change use become. Arrange authorized sudo access including for the APT
@@ -57,7 +69,7 @@ metadata stable throughout the run. Core 2.21 can attempt recovery updates
 if lists disappear or become corrupt after preflight despite disabled
 cache refresh. Stop if those prerequisites cannot be met.
 
-The guest has no general outbound access. Missing archives can block
+VM 160 has no general outbound access. Missing archives can block
 installation even when simulation succeeds. Preserve isolation and leave
 the validation strategy to the owner. Review the proposed APT transaction
 before application, including dependencies, related version changes and
@@ -67,7 +79,9 @@ and disables automatic module dependency installation.
 
 ## Future commands from ansible/ only after separate approval
 
-Preview the transaction and timezone prediction first.
+For play 13 use the [VM 170 instructions](../../README.md#future-owner-runs-on-vm-170-only).
+The following commands are for VM 160 only. Preview the transaction and
+timezone prediction first.
 
 ```bash
 ansible-playbook -i inventories/lab/remote.yml playbooks/12-manage-linux-baseline.yml \

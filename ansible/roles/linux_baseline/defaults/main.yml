@@ -7,7 +7,7 @@ linux_baseline_packages:
   - tree
   - curl
   - wget
-  - dnsutils
+  - bind9-dnsutils
   - iputils-ping
   - traceroute
   - git
