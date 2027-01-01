@@ -1,4 +1,4 @@
-"""Publish private reports on the controller for the two reviewed targets."""
+"""Publish private reports for approved controller, target and category combinations."""
 
 import fcntl
 import json
@@ -10,28 +10,33 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-DESTINATIONS = {"localhost": "codex-lab", "automation-lab-01": "automation-lab-01"}
+DESTINATIONS = {
+    # (execution hostname, inventory target, category): (report host, filename stem)
+    ("codex-lab", "localhost", "linux"): ("codex-lab", "latest"),
+    ("codex-lab", "localhost", "docker"): ("codex-lab", "docker-latest"),
+    ("codex-lab", "localhost", "registry"): ("codex-lab", "registry-latest"),
+    ("codex-lab", "localhost", "releases"): ("codex-lab", "releases-latest"),
+    ("codex-lab", "automation-lab-01", "linux"): ("automation-lab-01", "latest"),
+    ("automation-mgmt-01", "localhost", "linux"): ("automation-mgmt-01", "latest"),
+}
 
 
 def publish(home, target, assessment, markdown, category="linux"):
     """Pin directories by descriptor and stage both files before either rename."""
-    destination = DESTINATIONS.get(target)
-    if not destination or assessment.get("host") != destination:
-        raise ValueError("Unknown target or mismatched assessment identity")
+    controller = os.uname().nodename
+    uid = os.geteuid()
+    if not uid or (controller == "automation-mgmt-01" and pwd.getpwuid(uid).pw_name != "ian"):
+        raise PermissionError("Unexpected publisher account")
+    route = DESTINATIONS.get((controller, target, category))
+    if not route:
+        raise ValueError("Unsupported assessment destination")
+    destination, stem = route
+    if assessment.get("host") != destination:
+        raise ValueError("Mismatched assessment identity")
     if assessment.get("status") not in ("COMPLETE", "PARTIAL"):
         raise ValueError("Cannot publish a failed assessment")
     if category != assessment.get("category", "linux"):
         raise ValueError("Mismatched report category")
-    if category == "docker" and target == "localhost":
-        stem = "docker-latest"
-    elif category == "registry" and target == "localhost":
-        stem = "registry-latest"
-    elif category == "releases" and target == "localhost":
-        stem = "releases-latest"
-    elif category == "linux":
-        stem = "latest"
-    else:
-        raise ValueError("Unsupported assessment destination")
     outputs = {stem + ".json": json.dumps(assessment, indent=2) + "\n",
                stem + ".md": markdown}
     directory = home
@@ -75,12 +80,15 @@ def publish(home, target, assessment, markdown, category="linux"):
         os.close(fd)
 
 
-if __name__ == "__main__":
+def account_home():
     uid = os.geteuid()
-    if not uid or os.uname().nodename != "codex-lab":
-        sys.exit("Expected unprivileged codex-lab execution")
-    payload = json.load(sys.stdin)
     home = Path(pwd.getpwuid(uid).pw_dir)
     if home.resolve() != home or home.stat().st_uid != uid:
-        sys.exit("Unsafe account home")
+        raise PermissionError("Unsafe account home")
+    return home
+
+
+if __name__ == "__main__":
+    home = account_home()
+    payload = json.load(sys.stdin)
     print(publish(home, sys.argv[1], payload["assessment"], payload["markdown"], *sys.argv[2:]))
