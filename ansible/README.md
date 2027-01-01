@@ -2,7 +2,7 @@
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
 check on codex-lab. Plays 01–05, 07 and 09–11 target localhost there.
-Plays 06, 08 and 12 target the remote automation lab. Play 13 is for
+Plays 06, 08 and 12 target the remote automation lab. Plays 13 and 14 are for
 localhost on VM 170 only. Keep production inventory and credentials
 off codex-lab. Production work
 requires separate owner approval and independent workstation validation
@@ -150,7 +150,8 @@ python -B ../tests/ansible/test_linux_assessment.py
 
 Play 07 requires unprivileged localhost execution on codex-lab. Play 08
 requires the existing verified SSH alias and the unprivileged
-`ansible-runner` account on `automation-lab-01`. Both check inventory
+`ansible-runner` account on `automation-lab-01`. [Play 14](playbooks/14-assess-controller-linux.yml)
+assesses only the operational controller itself. All three check inventory
 scope before connecting and verify identity before importing the shared
 [linux_assessment role](roles/linux_assessment/tasks/main.yml).
 
@@ -164,13 +165,22 @@ runs Pro, installs packages or reboots.
 
 The controller renders Markdown from the same schema v1 result as JSON
 and the terminal. Only the [publisher](../scripts/ansible/linux_assessment.py)
-runs with explicit localhost delegation. Under the controller account's
-`~/.local/state/homelab/assessments/`, `localhost` maps to `codex-lab/`
-and `automation-lab-01` maps to `automation-lab-01/`. Each holds
-`latest.json` and `latest.md`. Failed or unreachable targets leave prior
-reports in place. Check the timestamp before relying on them.
+runs with explicit localhost delegation. The publisher uses the local kernel
+hostname and effective UID independently of the submitted report. It rejects
+root and requires the report host and category to match an approved route.
 
-Offline checks from `ansible/` should list one host with the matching
+| Execution host | Inventory target | Report directory | Categories |
+|---|---|---|---|
+| `codex-lab` | `localhost` | `codex-lab/` | Linux, Docker, registry, releases |
+| `codex-lab` | `automation-lab-01` | `automation-lab-01/` | Linux only |
+| `automation-mgmt-01` as `ian` | `localhost` | `automation-mgmt-01/` | Linux only |
+
+These directories are under the executing account’s local
+`~/.local/state/homelab/assessments/`. Linux reports use `latest.json`
+and `latest.md`. No reports are synchronized or transmitted elsewhere
+by the publisher. A failed collection can leave earlier reports in place.
+
+Offline checks for plays 07 and 08 from `ansible/` should list one host with the matching
 inventory and zero with the other inventory.
 
 ```bash
@@ -191,6 +201,54 @@ ansible-playbook -i inventories/lab/remote.yml \
   playbooks/08-assess-remote-linux.yml --limit automation-lab-01
 ```
 
+### Controller assessment on VM 170
+
+Play 14 requires the sole inventory source `inventories/lab/hosts.yml`,
+explicit localhost membership in `automation_lab`, one selected localhost,
+a local connection and the project virtual environment interpreter. Before
+collection it checks fresh evidence for `automation-mgmt-01`, non-root
+`ian` and Ubuntu 24.04 x86_64. No task uses privilege escalation.
+
+For offline validation on codex-lab, activate the pinned project environment
+and run from `ansible/`. The remote preview can show implicit localhost.
+The synthetic tests evaluate the assertion that rejects this inventory.
+
+```bash
+play=playbooks/14-assess-controller-linux.yml
+inventory=inventories/lab/hosts.yml
+yamllint "$play"
+ansible-lint --offline "$play"
+ansible-playbook -i "$inventory" "$play" --syntax-check
+ansible-playbook -i "$inventory" "$play" --list-hosts
+ansible-playbook -i "$inventory" "$play" --list-tasks
+ansible-playbook -i inventories/lab/remote.yml "$play" --list-hosts
+python -B ../tests/ansible/test_linux_assessment.py
+```
+
+**Future owner execution only, after separate approval.** On VM 170 as
+`ian`, verify the reviewed checkout, pinned environment and repository
+configuration. From the repository root use the full play without extra
+variables, task skipping, connection overrides or become.
+
+```bash
+source .venv/bin/activate
+cd ansible
+ansible-playbook -i inventories/lab/hosts.yml \
+  playbooks/14-assess-controller-linux.yml --limit localhost
+reports="$HOME/.local/state/homelab/assessments/automation-mgmt-01"
+less "$reports/latest.md"
+python -m json.tool "$reports/latest.json" | less
+```
+
+Live controller assessment remains unverified. The owner’s earlier APT
+message about 247 packages not upgraded does not establish a security
+update count, exploitable vulnerabilities or a maintenance transaction.
+Review the evidence before recommending maintenance. Remediation requires
+separate owner approval, as do production access, remote target expansion
+and recurring runs.
+
+### Interpreting Linux reports
+
 - **Packages** count installed dpkg records (including held packages,
   excluding residual configuration). Findings list each name/architecture
   with a newer policy candidate or security version. Debian version ordering
@@ -203,21 +261,25 @@ ansible-playbook -i inventories/lab/remote.yml \
   Coverage records index presence only. The periodic APT success stamp must
   be less than 24 hours old before rounding. It cannot establish individual
   index freshness, completeness or subscription entitlement.
-- **Readiness** checks for `/run/reboot-required`. Absence describes only the
+- **Readiness** records the running kernel and checks for `/run/reboot-required`. Absence describes only the
   marker. Root capacity uses `statvfs('/')` with bytes displayed in GiB and
   `100 × used / (used + available)` excluding reserved free blocks.
 - **COMPLETE** requires all measured sources and a recent stamp. **PARTIAL**
   retains findings with gaps or stale metadata. **UNKNOWN** marks missing
   evidence. **FAILED** stops execution on prerequisite or publication errors.
 
-Only publication reports a change. The helper resolves the account home
+Report publication is the only intended persistent change. Replacing
+the report files can produce `changed=1` even with unchanged package
+configuration. The helper resolves the account home
 from the effective UID, checks destination ownership and rejects links.
 Dedicated directories use 0700 and reports use 0600. Both files are staged
 before separate atomic replacements. After interruption or failure, check
 both UTC timestamps against the run before using either file. Treat package
 versions as private. Keep files outside Git and share only after review.
-Each run replaces the pair. The owner can remove just these two files when
-no longer needed. Maintenance requires separate approval.
+Preserve a private copy before a run if the prior pair must be recoverable.
+With separate approval, verify the directory, ownership and file types,
+then remove only the generated pair or restore a verified prior pair.
+Reverting Git does not restore reports. Maintenance requires separate approval.
 
 ## Local Docker host assessment
 

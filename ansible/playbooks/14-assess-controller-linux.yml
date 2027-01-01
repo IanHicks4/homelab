@@ -1,0 +1,50 @@
+---
+- name: Assess Linux maintenance evidence on automation-mgmt-01
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Require the explicit local inventory and project interpreter
+      ansible.builtin.assert:
+        that:
+          - >-
+            (ansible_inventory_sources | list) ==
+            [playbook_dir | dirname ~ '/inventories/lab/hosts.yml']
+          - groups.get('automation_lab', []) == ['localhost']
+          - ansible_play_hosts_all == ['localhost']
+          - inventory_hostname == 'localhost'
+          - ansible_connection == 'local'
+          - >-
+            ansible_playbook_python ==
+            (playbook_dir | dirname | dirname) ~ '/.venv/bin/python'
+          - ansible_python_interpreter == ansible_playbook_python
+          - not (ansible_become | default(false) | bool)
+          - (ansible_host | default(inventory_hostname)) == 'localhost'
+
+    - name: Read the local execution identity and platform
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -IB
+          - -c
+          - |
+            import os, platform, pwd
+            uid = os.geteuid()
+            system = os.uname()
+            release = platform.freedesktop_os_release()
+            print(system.nodename, pwd.getpwuid(uid).pw_name, uid,
+                  release["ID"], release["VERSION_ID"], system.machine)
+      register: linux_assessment_identity
+      changed_when: false
+
+    - name: Require the unprivileged controller account on Ubuntu 24.04
+      ansible.builtin.assert:
+        that:
+          - >-
+            linux_assessment_identity.stdout is
+            match('^automation-mgmt-01 ian [1-9][0-9]* ubuntu 24[.]04 x86_64$')
+
+    - name: Assess the verified controller
+      ansible.builtin.import_role:
+        name: linux_assessment
