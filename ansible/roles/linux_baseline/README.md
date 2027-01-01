@@ -32,8 +32,8 @@ Both callers request `bind9-dnsutils` directly because Ubuntu 24.04 lists
 Existing `dnsutils` installations are left in place. The owner reported
 `bind9-dnsutils` already installed on VM 170 and an original-list simulation
 predicting four installations and three BIND dependency upgrades. Requesting
-the provider avoids requesting the transitional package. The revised
-transaction still needs verification.
+the provider avoids requesting the transitional package. The owner verified
+[three installations without upgrades or removals](../../../docs/homelab-v2/phase-3-automation.md#controller-baseline-adoption) on VM 170.
 
 In both normal and check mode the unprivileged preflight reads the
 existing indexes and dpkg status with system python3-apt. It returns

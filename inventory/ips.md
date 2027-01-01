@@ -21,6 +21,7 @@ The owner implemented DHCP pool `192.168.1.150–192.168.1.254` with a 24-hour l
 
 ## Tailscale
 - codex-lab → `100.84.204.79` (owner-confirmed December 14, 2026)
+- automation-mgmt-01 (VM 170) → `100.69.182.119`, `fd7a:115c:a1e0::5c2b:b678` ([owner-confirmed January 1, 2027](../docs/homelab-v2/phase-3-automation.md#controller-network-security))
 - P360 → `100.91.173.7` (owner-confirmed December 14, 2026)
 - `server` → `100.77.136.106`
 - `desktop-ianpc` → `100.117.228.49`

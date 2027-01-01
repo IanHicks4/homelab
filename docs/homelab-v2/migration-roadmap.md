@@ -24,13 +24,18 @@ The owner approved the original priorities on December 30, 2026. The list reflec
 2. The owner completed the Immich v4 readiness assessment and [v4.0.1 application upgrade](backup-production-validation.md#immich-v401-upgrade) on December 30, 2026.
 3. Lab work through PR #134 covers local and remote Linux package assessment, local Docker inventory, selected registry digest comparisons and Immich release discovery against a recorded baseline. Production assessment remains pending.
 4. The owner completed [VM 170 toolchain bootstrap](phase-3-automation.md#vm-170-toolchain-bootstrap). From codex-lab the owner demonstrated [isolated Ubuntu deployment, idempotency and timezone drift remediation](phase-3-automation.md#linux-baseline-validation-on-vm-160).
-5. **Proposed next activity.** Assess the reusable Linux baseline for `automation-mgmt-01` with owner approval. Adoption requires separate approval and a reviewed caller for VM 170. Playbook 12 remains limited to VM 160.
+5. The owner approved this progression for operational automation. Playbook 12 remains limited to VM 160.
+   - **A. Controller security and commissioning.** The owner completed [baseline adoption](phase-3-automation.md#controller-baseline-adoption), local assessment, privilege correction, Tailnet enrollment and guest firewall activation. [Windows access, persistence, denial evidence and acceptance](phase-3-automation.md#remaining-controller-commissioning) remain open.
+   - **B. Controlled patch management.** Proposed next engineering priority, subject to owner approval.
+   - **C. Centralized infrastructure and container assessment.** Expand only to approved targets.
 6. Develop Docker host provisioning and controlled service deployment.
-7. Extend automation to maintenance and application configuration.
+7. Extend automation to application configuration.
 
 **Lessons from Immich.** Match deployed versions to immutable image IDs or digests and compare configuration checksums with the reviewed revision. Check application migration requirements against client versions, database extensions and the mounts covered by backups. Verify the recovery point’s source, integrity and capture age before deciding how much change could be lost. Update only the selected services, then check mounts, health and user workflows. Track subsequent backup and restore evidence separately.
 
 Development and lab validation remain on codex-lab. Under [ADR-026](architecture-decisions.md), operational automation on VM 170 remains owner-controlled and pending acceptance. Production target assessment and management require distinct approvals. Validate an owner-initiated assessment before considering separately approved scheduling. Maintenance requires explicit owner approval and manual initiation.
+
+**Proposed hybrid maintenance model.** Pending formal owner decisions, Ubuntu would retain automatic security maintenance where appropriate. Ansible would assess and report. General package work would require explicit owner approval with controlled reboots and post-maintenance checks. Decide separately for Proxmox, production Ubuntu hosts and containers. Review third-party repositories individually, including the newly added Tailscale repository. This proposal authorizes no automatic remediation. Track [concurrency, diagnostic and role improvements](phase-3-automation.md#deferred-engineering-improvements) alongside commissioning.
 
 ## Deferred AI operating governance review
 
