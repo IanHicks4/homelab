@@ -24,6 +24,7 @@ def read(path):
 
 
 PLAY = read(ROOT / "playbooks/12-manage-linux-baseline.yml")[0]
+CONTROLLER = read(ROOT / "playbooks/13-manage-controller-baseline.yml")[0]
 DEFAULTS = read(ROLE / "defaults/main.yml")
 TASKS = [task for entry in read(ROLE / "tasks/main.yml")
          for task in read(ROLE / "tasks" / entry["ansible.builtin.import_tasks"])]
@@ -31,8 +32,8 @@ INPUT, PACKAGE, HOST = [t["ansible.builtin.assert"]["that"] for t in TASKS
                         if "ansible.builtin.assert" in t]
 
 
-def passes(conditions, **data):
-    engine = Templar(variables={**DEFAULTS, **PLAY["vars"], **data})
+def passes(conditions, play=PLAY, **data):
+    engine = Templar(variables={**DEFAULTS, **play["vars"], **data})
     return all(engine.evaluate_conditional(trust_as_template(c)) for c in conditions)
 
 
@@ -105,7 +106,7 @@ class BaselineTests(unittest.TestCase):
     def test_packages(self):
         names = DEFAULTS["linux_baseline_packages"]
         self.assertCountEqual(names, """
-            nano vim htop tmux tree curl wget dnsutils iputils-ping traceroute
+            nano vim htop tmux tree curl wget bind9-dnsutils iputils-ping traceroute
             git jq python3 python3-venv unzip rsync lsof ca-certificates
         """.split())
         self.assertTrue(passes(INPUT))
@@ -148,18 +149,54 @@ class BaselineTests(unittest.TestCase):
                                  if zone == "Europe/London" else [])
 
     def test_platform(self):
-        facts = dict(distribution="Ubuntu", distribution_version="24.04",
-                     architecture="x86_64", nodename="automation-lab-01",
-                     user_id="ansible-runner", user_uid=1001, effective_user_id=1001)
+        for play, host, user in [(PLAY, "automation-lab-01", "ansible-runner"),
+                                 (CONTROLLER, "automation-mgmt-01", "ian")]:
+            facts = dict(distribution="Ubuntu", distribution_version="24.04",
+                         architecture="x86_64", nodename=host, user_id=user,
+                         user_uid=1001, effective_user_id=1001)
 
-        def valid(**changes):
-            return passes(HOST, linux_baseline_host={
-                "ansible_" + k: v for k, v in (facts | changes).items()})
+            def valid(**changes):
+                return passes(HOST, play, linux_baseline_host={
+                    "ansible_" + k: v for k, v in (facts | changes).items()})
 
-        self.assertTrue(valid())
-        for key, bad in zip(facts, ["Debian", "22.04", "arm64", "other", "root", 0, 0]):
-            self.assertFalse(valid(**{key: bad}), key)
-        self.assertFalse(valid(user_uid=0, effective_user_id=0))
+            with self.subTest(play=play["name"]):
+                self.assertTrue(valid())
+                for key, bad in zip(facts, ["Debian", "22.04", "arm64", "other", "root", 0, 0]):
+                    self.assertFalse(valid(**{key: bad}), key)
+                self.assertFalse(valid(user_uid=0, effective_user_id=0))
+
+    def test_controller_scope(self):
+        self.assertEqual(CONTROLLER["hosts"], "localhost")
+        self.assertEqual(CONTROLLER["connection"], "local")
+        self.assertFalse(CONTROLLER["gather_facts"])
+        self.assertFalse(CONTROLLER["become"])
+        self.assertEqual(CONTROLLER["roles"], ["linux_baseline"])
+        guard = CONTROLLER["pre_tasks"][0]["ansible.builtin.assert"]["that"]
+        local = str(ROOT / "inventories/lab/hosts.yml")
+        remote = str(ROOT / "inventories/lab/remote.yml")
+        python = str(ROOT.parent / ".venv/bin/python")
+        data = dict(playbook_dir=str(ROOT / "playbooks"), ansible_inventory_sources=(local,),
+                    groups={"automation_lab": ["localhost"]}, inventory_hostname="localhost",
+                    ansible_play_hosts_all=["localhost"], ansible_connection="local",
+                    ansible_playbook_python=python, ansible_python_interpreter=python)
+
+        def allowed(**changes):
+            return passes(guard, CONTROLLER, **(data | changes))
+
+        self.assertTrue(allowed())
+        self.assertTrue(allowed(ansible_inventory_sources=[local]))
+        for sources in [(), ("other",), (remote,), (local, remote)]:
+            self.assertFalse(allowed(ansible_inventory_sources=sources), sources)
+        # Implicit localhost can still be selected without an inventory entry.
+        self.assertFalse(allowed(groups={}))
+        self.assertFalse(allowed(ansible_playbook_python="/usr/bin/python3",
+                                 ansible_python_interpreter="/usr/bin/python3"))
+        for key, bad in dict(ansible_connection="ssh", inventory_hostname="other",
+                             ansible_play_hosts_all=["localhost", "other"],
+                             ansible_python_interpreter="/usr/bin/python3", ansible_become=True,
+                             linux_baseline_expected_hostname="codex-lab",
+                             linux_baseline_expected_user="ansible-runner").items():
+            self.assertFalse(allowed(**{key: bad}), key)
 
     def test_scope(self):
         self.assertEqual(PLAY["hosts"], "automation_remote")

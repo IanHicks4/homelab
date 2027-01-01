@@ -1,9 +1,10 @@
 # Phase 3 · Ansible lab development
 
 [AUT-01](../docs/homelab-v2/phase-3-automation.md) starts with a toolchain
-check on codex-lab. Plays 01–05, 07 and 09–11 target only localhost. Plays 06, 08 and 12
-target the remote automation lab. Keep
-production inventory and credentials off this controller. Production work
+check on codex-lab. Plays 01–05, 07 and 09–11 target localhost there.
+Plays 06, 08 and 12 target the remote automation lab. Play 13 is for
+localhost on VM 170 only. Keep production inventory and credentials
+off codex-lab. Production work
 requires separate owner approval and independent workstation validation
 until the owner accepts the [operational controller](../docs/homelab-v2/phase-3-automation.md#operational-controller).
 
@@ -568,3 +569,65 @@ python -B ../tests/ansible/test_linux_baseline.py
 
 Expect zero default targets and only `automation-lab-01` with the explicit
 inventory. The synthetic tests evaluate conditions without running a play.
+
+## Milestone 5C.3 · Controller self-management
+
+[Play 13](playbooks/13-manage-controller-baseline.yml) applies the same
+[Ubuntu role](roles/linux_baseline/README.md) locally on
+`automation-mgmt-01` as `ian`. Play 12 remains restricted to VM 160 over
+SSH. Neither caller delegates baseline tasks. Play 13 checks for exactly
+one inventory source, explicit localhost membership in `automation_lab`,
+one selected host, a local connection and the checkout’s `.venv/bin/python`
+for Ansible and module execution. The role verifies fresh Ubuntu 24.04
+x86_64, hostname and non-root account facts before configuration changes.
+
+### Offline validation on codex-lab
+
+Use the pinned project environment activated above and run from `ansible/`.
+Only implementation and offline validation are authorized for this milestone.
+
+```bash
+play=playbooks/13-manage-controller-baseline.yml
+inventory=inventories/lab/hosts.yml
+yamllint "$play" roles/linux_baseline
+ansible-lint --offline "$play" roles/linux_baseline
+ansible-playbook -i "$inventory" "$play" --syntax-check
+ansible-playbook -i "$inventory" "$play" --list-tasks
+ansible-playbook -i "$inventory" "$play" --list-hosts
+ansible-playbook -i inventories/lab/remote.yml "$play" --list-hosts
+python -B ../tests/ansible/test_linux_baseline.py
+```
+
+The local inventory selects only localhost. Ansible can also show implicit
+localhost with the remote inventory. Previews do not evaluate assertions.
+The synthetic tests exercise the guard and reject the remote source.
+
+### Future owner runs on VM 170 only
+
+Controller deployment, actual dependency resolution with the revised
+defaults and controller idempotency remain unverified. Implementation
+grants no controller acceptance, deployment, production access or scheduling
+authority. Follow the [controller approval requirements](../docs/homelab-v2/phase-3-automation.md#operational-controller).
+
+After separate approval, verify the reviewed checkout and pins on VM 170,
+activate its project environment and work from `ansible/` as `ian`.
+Record the original timezone, package versions and marks. Use the
+interactive sudo prompt when previewing the transaction.
+
+```bash
+ansible-playbook -i inventories/lab/hosts.yml playbooks/13-manage-controller-baseline.yml \
+  --ask-become-pass --check --diff
+```
+
+Review dependencies and any related upgrades or service effects. Apply
+only after explicit owner approval of the proposed changes.
+
+```bash
+ansible-playbook -i inventories/lab/hosts.yml playbooks/13-manage-controller-baseline.yml \
+  --ask-become-pass
+```
+
+Verify the resulting packages, marks and timezone. On a compliant controller
+expect `changed=0` with privileged APT and timezone correction skipped.
+Follow the [role rollback guidance](roles/linux_baseline/README.md#rollback)
+for selective recovery. Reverting Git alone leaves applied changes in place.
