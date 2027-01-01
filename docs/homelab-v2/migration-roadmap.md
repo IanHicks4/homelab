@@ -18,17 +18,23 @@ Hybrid implementation, one reviewed change at a time. Phase 0 completed with PR 
 
 ## Working priorities
 
-The owner approved this direction on December 30, 2026. Dependencies, phase gates and subsequent owner decisions govern the order. Phase 3 builds reusable capabilities. Later phases can proceed through their gates without automating every production service first.
+The owner approved the original priorities on December 30, 2026. The list reflects progress through January 1, 2027. Dependencies, phase gates and subsequent owner decisions govern the order. Phase 3 builds reusable capabilities. Later phases can proceed through their gates without automating every production service first.
 
 1. Reconcile modernization objectives and documentation.
 2. The owner completed the Immich v4 readiness assessment and [v4.0.1 application upgrade](backup-production-validation.md#immich-v401-upgrade) on December 30, 2026.
 3. Lab work through PR #134 covers local and remote Linux package assessment, local Docker inventory, selected registry digest comparisons and Immich release discovery against a recorded baseline. Production assessment remains pending.
-4. **Next priority.** The owner provisioned the [operational controller](phase-3-automation.md#operational-controller) and verified LAN access from Mint. Inspect VM 170’s bootstrap prerequisites, then seek approval to install the pinned toolchain. Keep production access and scheduling behind separate approvals.
-5. Establish reusable Linux configuration baselines.
+4. The owner completed [VM 170 toolchain bootstrap](phase-3-automation.md#vm-170-toolchain-bootstrap). From codex-lab the owner demonstrated [isolated Ubuntu deployment, idempotency and timezone drift remediation](phase-3-automation.md#linux-baseline-validation-on-vm-160).
+5. **Proposed next activity.** Assess the reusable Linux baseline for `automation-mgmt-01` with owner approval. Adoption requires separate approval and a reviewed caller for VM 170. Playbook 12 remains limited to VM 160.
 6. Develop Docker host provisioning and controlled service deployment.
 7. Extend automation to maintenance and application configuration.
 
 **Lessons from Immich.** Match deployed versions to immutable image IDs or digests and compare configuration checksums with the reviewed revision. Check application migration requirements against client versions, database extensions and the mounts covered by backups. Verify the recovery point’s source, integrity and capture age before deciding how much change could be lost. Update only the selected services, then check mounts, health and user workflows. Track subsequent backup and restore evidence separately.
+
+Development and lab validation remain on codex-lab. Under [ADR-026](architecture-decisions.md), operational automation on VM 170 remains owner-controlled and pending acceptance. Production target assessment and management require distinct approvals. Validate an owner-initiated assessment before considering separately approved scheduling. Maintenance requires explicit owner approval and manual initiation.
+
+## Deferred AI operating governance review
+
+Review alignment across ChatGPT, Codex and repository instructions. Distinguish advisory, repository and infrastructure execution authority. Examine explicit authorization for host access, including read-only access and delegated execution, alongside instruction precedence and technical enforcement boundaries. Validate proposed changes in representative scenarios before adopting trusted instructions. This future review changes no current permissions or policy.
 
 ## Long-term automation objectives
 

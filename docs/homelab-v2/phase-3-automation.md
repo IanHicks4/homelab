@@ -34,7 +34,14 @@ The following evidence was reported by the owner on December 31, 2026.
 - **SSH bootstrap.** The owner retained a protected rollback backup, replaced the administrator’s list with the dedicated Mint and Windows keys, and emptied root’s authorization file. OpenSSH validation confirmed the administrator-only allowlist, public key authentication and disabled root, password and keyboard-interactive login. Restoring the original authorization files would restore inherited keys. Isolate the guest before rollback.
 - **LAN.** The owner connected the NIC and verified the [static address](../../inventory/ips.md#main-lan), gateway, both DNS resolvers, outbound HTTPS, clock synchronization and Mint administrative access. Windows SSH validation remains deferred. UFW was inactive. The offline boot timed out waiting for networking. Firmware metadata refresh also failed before reconnection and subsequent success remains unverified.
 
-**Next steps.** Inspect controller prerequisites before installing anything. Review firewall policy and verify the approved Git revision, pinned dependencies, configuration and intended targets before requesting operational acceptance. No production target access or scheduled runs were approved.
+### VM 170 toolchain bootstrap
+
+On December 31, 2026 the owner reported completing the bootstrap as `ian` on the existing Ubuntu 24.04.4 LTS controller. The Homelab checkout was clean on `main` tracking `origin/main`. The owner did not supply the exact deployed revision.
+
+- With `python3.12-venv` version `3.12.3-1ubuntu0.19` installed, the project virtual environment ran Python 3.12.3, ansible-core 2.21.7, ansible-lint 26.11.1 and yamllint 1.38.0. All 30 [dependency pins](../../ansible/requirements.txt) matched and the consistency check passed.
+- The owner observed no inherited `ANSIBLE_*` overrides. The [repository configuration](../../ansible/ansible.cfg) was active with host-key checking enabled and project-local collection and module paths. The default inventory selected only localhost. The owner verified the local connection and project interpreter.
+
+Firewall review and confirmation of the approved revision remain outstanding. Bootstrap grants no operational acceptance, managed-target access, scheduling or production execution authority.
 
 ## First exercise
 
@@ -99,7 +106,42 @@ The owner reported completion of exercises 1–4. Execution results for exercise
 3. **Configuration.** [Playbook 06](../../ansible/playbooks/06-manage-remote-config.yml) (PR #126, `2d96957`) ran on that guest as unprivileged `ansible-runner`. Initial result was `ok=11 changed=2 unreachable=0 failed=0`. Independent SSH inspection confirmed that the account owned both the disposable directory `~/aut01-config-lab` (0700) and its `application.conf` (0640), with expected file content. Owner review independently matched the reported deployed SHA-256 to the [merged fixture](../../tests/ansible/fixtures/application.conf).
 4. **Idempotency.** Two consecutive repeats of playbook 06 each returned `ok=11 changed=0 unreachable=0 failed=0` with no reported configuration differences.
 
-Cleanup of the remote workspace was not reported. Current guest state is unknown. Deliberate drift detection and remediation were demonstrated locally on synthetic files only and remain deferred remotely. Formal Phase 3.4 acceptance and AUT-01 remain open.
+The owner has not reported deliberate drift testing of playbook 06’s `application.conf` or cleanup of its remote workspace.
+
+## Linux baseline validation on VM 160
+
+Merged [PR #137](https://github.com/IanHicks4/homelab/pull/137) introduced the reusable [linux_baseline role](../../ansible/roles/linux_baseline/README.md) for Ubuntu 24.04 x86_64. [Playbook 12](../../ansible/playbooks/12-manage-linux-baseline.yml) requires the explicit lab inventory, the single approved SSH alias and host-key checking. The role verifies the platform, hostname and effective non-root account before changes. Playbook 12 requires `automation-lab-01` and `ansible-runner`.
+
+The owner reported that the initial inventory check rejected the correct path before connecting because Ansible supplied a tuple. Merged [PR #138](https://github.com/IanHicks4/homelab/pull/138) converts the sources to a list before the same exact comparison. The [scope test](../../tests/ansible/test_linux_baseline.py) covers both representations and rejects wrong, multiple and empty sources. The subsequent live runs passed the guard.
+
+Unprivileged inspection identifies missing packages among 18 administrative tools. Omitting installed packages protects existing installation marks. Only installation and an actual timezone correction use escalation. The role requests no APT refresh. Inspection and installation share no lock, so concurrent changes can affect marks. Core 2.21 can attempt recovery updates if indexes disappear or become corrupt after inspection.
+
+### Isolated package preparation
+
+VM 160 had stale APT indexes dated May 21, 2026 and no general outbound connectivity. Fourteen baseline packages were present. The four missing packages were `tree`, `dnsutils`, `traceroute` and `python3-venv`. The transaction also required `python3.12-venv`, `python3-pip-whl` and `python3-setuptools-whl`. There were no broken dependencies.
+
+For this owner-approved lab exercise, codex-lab acquired four archives from Ubuntu Archive and three from Ubuntu Snapshot at `20260522T000000Z`. All seven archives (2,541,192 bytes) matched guest-index expectations for SHA-256, byte count, package name, version and architecture. This check relied on the guest’s existing indexes and did not independently verify upstream repository signatures. All seven were staged and verified in the guest APT archive cache without guest internet access or isolation changes. This technique was specific to the isolated exercise and sets no production package management policy.
+
+### Deployment and timezone drift
+
+The owner reported the following January 1, 2027 UTC runs of `12-manage-linux-baseline.yml` from codex-lab against `automation-lab-01` as `ansible-runner`. Every run had zero unreachable hosts and zero failures.
+
+| Run | OK | Changed | Skipped | Result |
+|---|---:|---:|---:|---|
+| Initial check mode | 10 | 1 | 2 | Seven installations predicted, zero upgrades or removals, one package not upgraded |
+| Deployment | 10 | 1 | 2 | Installed exactly the seven predicted packages, zero upgrades or removals |
+| Second normal run | 9 | 0 | 3 | Skipped privileged installation and retained `Etc/UTC` |
+| Drift check mode | 10 | 1 | 2 | Predicted `America/New_York` to `UTC` and skipped the setter |
+| Remediation | 10 | 1 | 2 | Executed the timezone setter successfully |
+| Convergence | 9 | 0 | 3 | Reported `UTC` and skipped installation and both timezone correction tasks |
+
+After deployment the owner independently verified all 18 baseline packages were fully installed. All 14 existing installation marks were preserved. APT marked the four explicitly requested packages manual and the three new dependencies automatic. APT history confirmed the transaction and no dependencies were broken. The role accepts both `Etc/UTC` and `UTC`, preserving the original `Etc/UTC` through deployment. The unchanged second run demonstrated idempotency.
+
+The owner then deliberately changed the timezone from `Etc/UTC` to `America/New_York` and independently confirmed that check mode left it configured. The next two runs demonstrated remote timezone remediation and convergence. Package removal and package drift remediation were not tested. Read-only time evidence showed NTP enabled and synchronization reported as `no`. The role does not manage synchronization and successful synchronization remains unverified.
+
+### Remaining limits
+
+The guest indexes remain stale. Acquired archives remain staged on codex-lab. Guest cache retention after installation is unverified. Cleanup requires separate owner approval. This deployment did not demonstrate an independent clean guest rebuild. The [limited infrastructure acceptance](phase-3-network-validation.md#vm-160-limited-acceptance), deferred isolation evidence and reset requirements still apply. Formal Phase 3.4, Phase 3 and AUT-01 acceptance remain owner decisions.
 
 ## Sequence and gates
 

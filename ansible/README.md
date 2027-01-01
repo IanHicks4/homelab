@@ -104,9 +104,10 @@ Expect only `automation-lab-01` with the remote inventory and zero hosts
 with the default inventory. The unmatched group warning is expected.
 
 Remote execution and deliberate drift each require separate owner approval.
-On a clean first run, expect both resources to be created. An unchanged
-repeat should report `changed=0`. Later runs should correct content and
-mode drift when inspection succeeds. These outcomes remain unverified.
+The owner reported initial creation and two unchanged repeats in the
+[remote exercises](../docs/homelab-v2/phase-3-automation.md#remote-exercises).
+Deliberate content or mode drift testing and workspace cleanup for play 06
+remain unreported.
 
 Keep the workspace free of concurrent writers. If cleanup is authorized,
 verify ownership, types and contents again. Remove only the known exercise
@@ -547,7 +548,9 @@ packages and UTC on the single remote lab guest. See the
 [role guide](roles/linux_baseline/README.md) for inputs, evidence,
 privilege requirements, future exercises and rollback.
 
-Only repository implementation and offline validation are authorized.
+See [VM 160 validation](../docs/homelab-v2/phase-3-automation.md#linux-baseline-validation-on-vm-160)
+for the isolated deployment and timezone drift results. Further remote
+runs require separate owner approval.
 From this directory with the project virtual environment active, use these
 offline checks.
 

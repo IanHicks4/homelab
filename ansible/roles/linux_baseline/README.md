@@ -84,8 +84,9 @@ ansible-playbook -i inventories/lab/remote.yml playbooks/12-manage-linux-baselin
 Verify package presence and timezone independently. Expect an approved
 second run to report `changed=0`. With separate drift approval, record
 the starting state, introduce a reversible deviation, repeat the preview,
-review and approve correction, then verify convergence. Live idempotency
-and drift recovery remain untested.
+review and approve correction, then verify convergence. The owner demonstrated
+[idempotency and timezone drift recovery on VM 160](../../../docs/homelab-v2/phase-3-automation.md#linux-baseline-validation-on-vm-160).
+Package removal and package drift remediation remain untested.
 
 ## Rollback
 
