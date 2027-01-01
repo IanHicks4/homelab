@@ -166,11 +166,17 @@ class BaselineTests(unittest.TestCase):
         self.assertFalse(PLAY["gather_facts"])
         guard = PLAY["pre_tasks"][0]["ansible.builtin.assert"]["that"]
         hosts = ["automation-lab-01"]
+        remote = str(ROOT / "inventories/lab/remote.yml")
         data = dict(ansible_play_hosts_all=hosts, inventory_hostname=hosts[0],
                     groups={"automation_remote": hosts}, ansible_connection="ssh",
                     playbook_dir=str(ROOT / "playbooks"),
-                    ansible_inventory_sources=[str(ROOT / "inventories/lab/remote.yml")])
+                    ansible_inventory_sources=[remote])
         self.assertTrue(passes(guard, **data))
+        for sources, expected in [((remote,), True), (("other",), False),
+                                  ((remote, "other"), False), ((), False)]:
+            with self.subTest(sources=sources):
+                self.assertEqual(passes(guard, **(data | {"ansible_inventory_sources": sources})),
+                                 expected)
         for key, value in dict(ansible_play_hosts_all=hosts + ["other"],
                                ansible_inventory_sources=["other"], ansible_user="root",
                                ansible_host="other", ansible_connection="local",
