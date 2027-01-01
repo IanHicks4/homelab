@@ -2,6 +2,7 @@
 
 import json
 import os
+import stat
 import subprocess
 import sys
 import time
@@ -89,7 +90,100 @@ def updates(series):
     return summarize(installed, candidates, security, compare)
 
 
+LOCKS = ("/var/lib/dpkg/lock", "/var/lib/dpkg/lock-frontend",
+         "/var/lib/apt/lists/lock", "/var/cache/apt/archives/lock")
+LISTS = "/var/lib/apt/lists"
+ESM_LISTS = "/var/lib/ubuntu-advantage/apt-esm/var/lib/apt/lists"
+
+
+def record_lock():
+    identities = set()
+    for path in LOCKS:
+        try:
+            info = os.stat(path)
+        except FileNotFoundError:
+            continue
+        identities.add((os.major(info.st_dev), os.minor(info.st_dev), info.st_ino))
+    with open("/proc/locks", encoding="ascii") as locks:
+        for line in locks:
+            fields = line.split()
+            # Blocked waiters have an extra -> field. flock is independent.
+            if fields[1] not in ("POSIX", "OFDLCK"):
+                continue
+            major, minor, inode = fields[5].split(":")
+            if (int(major, 16), int(minor, 16), int(inode)) in identities:
+                return True
+    return False
+
+
+def daily_activity():
+    # The persistent unattended-upgrades shutdown helper is not a job signal.
+    states = subprocess.check_output(
+        ["/usr/bin/systemctl", "show", "--property=ActiveState", "--value",
+         "apt-daily.service", "apt-daily-upgrade.service"],
+        timeout=3, text=True, stderr=subprocess.DEVNULL).split()
+    if any(state in ("active", "activating", "reloading", "deactivating") for state in states):
+        return True
+    return False if len(states) == 2 and set(states) <= {"inactive", "failed"} else None
+
+
+def fingerprint(path, optional=False):
+    try:
+        info = os.stat(path)
+    except FileNotFoundError:
+        if optional:
+            return None
+        raise
+    if not stat.S_ISREG(info.st_mode):
+        raise OSError("Expected regular package state")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def indexes(directory, optional=False):
+    try:
+        entries = os.scandir(directory)
+    except FileNotFoundError:
+        if optional:
+            return None
+        raise
+    with entries as files:
+        return {entry.name: fingerprint(entry.path) for entry in files
+                if entry.name != "lock" and not entry.is_dir()}
+
+
+def observe():
+    sample = dict(record_lock=None, daily_service=None)
+    with suppress(OSError, ValueError, IndexError):
+        sample["record_lock"] = record_lock()
+    with suppress(OSError, subprocess.SubprocessError, ValueError):
+        sample["daily_service"] = daily_activity()
+    state = {}
+    for key, read in (
+            ("dpkg", lambda: fingerprint("/var/lib/dpkg/status")),
+            ("marks", lambda: fingerprint("/var/lib/apt/extended_states", optional=True)),
+            ("indexes", lambda: indexes(LISTS)),
+            ("esm_indexes", lambda: indexes(ESM_LISTS, optional=True)),
+            ("stamp", lambda: fingerprint(STAMP, optional=True))):
+        with suppress(OSError):
+            state[key] = read()
+    return sample, state
+
+
+def maintenance(before, after):
+    first, start = before
+    last, end = after
+    active = any(value is True for sample in (first, last) for value in sample.values())
+    common = start.keys() & end.keys()
+    changed = sorted(key for key in common if start[key] != end[key])
+    missing = {"dpkg", "marks", "indexes", "esm_indexes", "stamp"} - common
+    if first["record_lock"] is None or last["record_lock"] is None:
+        missing.add("record_lock")
+    return dict(before=first, after=last, activity_observed=active, changed=changed,
+                unavailable=sorted(missing), potentially_inconsistent=bool(active or changed or missing))
+
+
 def collect(system):
+    before = observe()
     packages = updates(system["release"])
     packages.update(manager="APT/dpkg", installed_count=None)
     with suppress(OSError, subprocess.CalledProcessError):
@@ -102,6 +196,7 @@ def collect(system):
     timestamp = None
     with suppress(OSError):
         timestamp = os.stat(STAMP).st_mtime
+    activity = maintenance(before, observe())
     metadata = freshness(timestamp, time.time())
     reboot = None
     try:
@@ -128,6 +223,9 @@ def collect(system):
         if value is None:
             missing.append(name)
     gaps, actions = [], []
+    if activity["potentially_inconsistent"]:
+        gaps.append("Package findings may be inconsistent. Check maintenance evidence.")
+        actions.append("Repeat assessment after maintenance ends and package state can be verified.")
     if not metadata["fresh"]:
         gaps.append("APT success stamp is stale, missing or in the future.")
         actions.append("Verify metadata freshness before relying on these findings.")
@@ -147,9 +245,10 @@ def collect(system):
 
     return dict(schema_version=1, timestamp_utc=system.pop("timestamp_utc"),
                 host=system.pop("host"), system=system, packages=packages,
-                apt_metadata=metadata, reboot_required=reboot, root=root,
+                maintenance=activity, apt_metadata=metadata, reboot_required=reboot, root=root,
                 status="PARTIAL" if gaps else "COMPLETE", recommendations=actions,
                 limitations=gaps + [
+                    "Maintenance samples can miss activity and do not guarantee an atomic snapshot.",
                     "The 24-hour APT stamp cannot verify each index or ESM freshness.",
                     "Counts overlap. Security indexes can offer newer versions even "
                     "when policy selects another version. A transaction may differ.",

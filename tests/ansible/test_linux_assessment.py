@@ -1,13 +1,16 @@
 """Synthetic evidence and disposable report destinations. No live APT cache."""
 
+import io
 import json
+import os
+import stat
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 from ansible.plugins.loader import init_plugin_loader
 from ansible.template import Templar, trust_as_template
@@ -17,7 +20,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/ansible"))
 sys.path.insert(0, str(ROOT / "ansible/roles/linux_assessment/files"))
 import collect_linux as lab
+import linux_assessment as publisher
 from linux_assessment import account_home, publish
+
+
+def setUpModule():
+    init_plugin_loader()
 
 
 def sample(host="codex-lab", run=1):
@@ -75,10 +83,107 @@ class AssessmentTests(unittest.TestCase):
         self.assertIsNone(lab.freshness(86401, 86400)["fresh"])
 
 
+ROLE = ROOT / "ansible/roles/linux_assessment"
+
+
+class MaintenanceTests(unittest.TestCase):
+    def setUp(self):
+        self.info = SimpleNamespace(st_dev=os.makedev(8, 17), st_ino=101,
+                                    st_size=4, st_mtime=100, st_mtime_ns=1,
+                                    st_ctime_ns=2, st_mode=stat.S_IFREG)
+        self.os = self.enterContext(patch.object(lab, "os", major=os.major, minor=os.minor))
+        self.os.stat.return_value = self.info
+        self.os.scandir.return_value.__enter__.return_value = []
+        self.os.lstat.side_effect = FileNotFoundError
+        self.os.statvfs.return_value = SimpleNamespace(f_blocks=10, f_bfree=5,
+                                                       f_bavail=4, f_frsize=4096)
+        self.locks = self.enterContext(patch.object(lab, "open", mock_open(), create=True))
+        self.command = self.enterContext(patch.object(lab.subprocess, "check_output"))
+        self.command.side_effect = lambda argv, **kw: (
+            "inactive\ninactive\n" if argv[0].endswith("systemctl") else "ii \n")
+        self.enterContext(patch.object(lab.time, "time", return_value=101))
+        self.enterContext(patch.object(lab, "updates", side_effect=lambda series: dict(
+            counts=dict(standard=1, esm_apps=0, esm_infra=0, candidates=1), findings=[])))
+
+    def collect(self):
+        return lab.collect(dict(host="fixture", release="noble", timestamp_utc="now",
+                                distribution="Ubuntu", version="24.04",
+                                architecture="amd64", kernel="demo"))
+
+    def test_unlocked_and_persistent_service(self):
+        self.locks.return_value.__iter__.side_effect = lambda: iter([
+            "1: POSIX ADVISORY WRITE 55 08:11:102 0 EOF",
+            "2: FLOCK ADVISORY WRITE 55 08:11:101 0 EOF"])
+        result = self.collect()
+        self.assertEqual(result["status"], "COMPLETE")
+        self.assertFalse(result["maintenance"]["potentially_inconsistent"])
+        self.assertEqual(self.locks.call_count, 2)
+        self.assertNotIn("unattended-upgrades.service", str(self.command.call_args_list))
+
+    def test_lock_precedes_stale_stamp_and_security(self):
+        self.locks.return_value.__iter__.side_effect = lambda: iter([
+            "1: POSIX ADVISORY WRITE 55 08:11:101 0 EOF"])
+        self.info.st_mtime = -90000
+        result = self.collect()
+        self.assertTrue(result["maintenance"]["activity_observed"])
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIn("Repeat assessment", result["recommendations"][0])
+        self.assertIn("security", str(result["recommendations"]))
+        self.assertFalse(result["apt_metadata"]["fresh"])
+        template = (ROLE / "templates/linux-host-assessment.md.j2").read_text()
+        rendered = Templar(variables=dict(linux_assessment_result=result)).template(
+            trust_as_template(template))
+        self.assertIn("Package findings may be inconsistent", rendered)
+
+    def test_daily_job_and_unavailable_service_manager(self):
+        self.command.side_effect = ["inactive inactive", "ii ", "activating inactive"]
+        self.assertEqual(self.collect()["status"], "PARTIAL")
+        self.command.side_effect = [OSError(), "ii ", subprocess.TimeoutExpired("test", 3)]
+        result = self.collect()
+        self.assertIsNone(result["maintenance"]["before"]["daily_service"])
+        self.assertEqual(result["status"], "COMPLETE")
+
+    def test_required_evidence_missing(self):
+        self.locks.side_effect = PermissionError
+        def without_status(path):
+            if path == "/var/lib/dpkg/status":
+                raise FileNotFoundError
+            return self.info
+
+        self.os.stat.side_effect = without_status
+        result = self.collect()
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["maintenance"]["unavailable"], ["dpkg", "record_lock"])
+
+    def test_index_replacement_with_equal_size_and_mtime(self):
+        entry = SimpleNamespace(name="Packages", path="index", is_dir=lambda: False)
+        self.os.scandir.return_value.__enter__.return_value = [entry]
+        replacement = SimpleNamespace(**(vars(self.info) | {"st_ino": 102}))
+
+        def read(path):
+            if path == "index" and self.locks.call_count == 2:
+                return replacement
+            return self.info
+
+        self.os.stat.side_effect = read
+        result = self.collect()
+        self.assertEqual(result["maintenance"]["changed"], ["esm_indexes", "indexes"])
+        self.assertEqual(result["status"], "PARTIAL")
+
+    def test_package_state_changes(self):
+        sample, state = lab.observe()
+        for key in ("dpkg", "marks", "indexes", "esm_indexes", "stamp"):
+            with self.subTest(key=key), patch.object(lab, "observe", side_effect=[
+                    (sample, state), (sample, state | {key: "replacement"})]):
+                result = self.collect()
+                self.assertEqual(result["maintenance"]["changed"], [key])
+                self.assertEqual(result["status"], "PARTIAL")
+                self.assertEqual(result["packages"]["counts"]["esm_apps"], 0)
+
+
 class ControllerGuardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        init_plugin_loader()
         cls.play = yaml.safe_load(
             (ROOT / "ansible/playbooks/14-assess-controller-linux.yml").read_text())[0]
 
@@ -133,6 +238,76 @@ class PublicationTests(unittest.TestCase):
     def setUp(self):
         self.runtime = SimpleNamespace(nodename="codex-lab")
         self.enterContext(patch("linux_assessment.os.uname", return_value=self.runtime))
+
+    def test_diagnostic_messages(self):
+        tasks = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
+        block = next(task for task in tasks if "rescue" in task)
+        for task in block["block"]:
+            self.assertTrue(task["no_log"])
+            self.assertFalse(task["diff"])
+        rescue, = block["rescue"]
+        message = trust_as_template(rescue["ansible.builtin.fail"]["msg"])
+
+        def diagnostic(**values):
+            result = Templar(variables=rescue["vars"] | values).template(message)
+            self.assertNotIn("PRIVATE", result)
+            self.assertIn("both report timestamps", result)
+            return result
+
+        for code, text in rescue["vars"]["failures"].items():
+            self.assertIn(text, diagnostic(ansible_failed_result=dict(rc=code, stderr="PRIVATE")))
+        self.assertIn("unexpected", diagnostic())
+        self.assertIn("unexpected", diagnostic(ansible_failed_result=dict(rc=99, msg="PRIVATE")))
+        self.assertIn("rendering", diagnostic(ansible_failed_task=dict(action="ansible.builtin.set_fact")))
+
+    def test_cli_categories_and_cleanup(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(publisher, "account_home", return_value=home))
+        payload = json.dumps(dict(assessment=sample(), markdown="PRIVATE"))
+
+        def run(expected, data=payload, target="localhost"):
+            with patch.object(sys, "argv", ["publisher", target]), patch.object(
+                    sys, "stdin", io.StringIO(data)), patch.object(
+                    sys, "stdout", io.StringIO()) as out, patch.object(
+                    sys, "stderr", io.StringIO()) as err:
+                self.assertEqual(publisher.main(), expected)
+                self.assertEqual(err.getvalue(), "")
+                self.assertEqual(out.getvalue(), "" if expected else str(directory) + "\n")
+
+        directory = home / ".local/state/homelab/assessments/codex-lab"
+        run(20, payload.replace("codex-lab", "PRIVATE"))
+        run(21, target="PRIVATE")
+        run(22, "PRIVATE")
+        run(22, "{}")
+        run(0)
+        parent = home / ".local"
+        parent.chmod(0o775)
+        run(23)
+        parent.chmod(0o700)
+        md = directory / "latest.md"
+        md.unlink()
+        md.symlink_to(home)
+        run(24)
+        md.unlink()
+        md.write_text("original")
+        with patch.object(os, "fsync", side_effect=OSError("PRIVATE")):
+            run(25)
+        replace = os.replace
+
+        def fail_markdown(src, dst, **kwargs):
+            if dst == "latest.md":
+                raise OSError("PRIVATE")
+            replace(src, dst, **kwargs)
+
+        with patch.object(os, "replace", side_effect=OSError("PRIVATE")):
+            run(26)
+        with patch.object(os, "replace", side_effect=fail_markdown):
+            run(26, payload.replace('"run": 1', '"run": 2'))
+        self.assertEqual(json.loads((directory / "latest.json").read_text()), sample(run=2))
+        self.assertEqual(md.read_text(), "original")
+        self.assertEqual(sorted(p.name for p in directory.iterdir()), ["latest.json", "latest.md"])
+        with patch.object(publisher, "publish", side_effect=RuntimeError("PRIVATE")):
+            run(27)
 
     def test_controller_reports_and_rejected_replacements(self):
         home = Path(self.enterContext(tempfile.TemporaryDirectory()))
