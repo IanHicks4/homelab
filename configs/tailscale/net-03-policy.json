@@ -30,6 +30,9 @@
 		"tag:hypervisor": [
 			"autogroup:owner"
 		],
+		"tag:automation-controller": [
+			"autogroup:owner"
+		],
 		"tag:infra-dns": [
 			"autogroup:owner"
 		]
@@ -52,6 +55,7 @@
 				"tag:prod-server",
 				"tag:hypervisor",
 				"tag:infra-dns",
+				"tag:automation-controller",
 				"codex-lab-v4",
 				"codex-lab-v6"
 			],
@@ -299,7 +303,8 @@
 				"192.168.1.101:22",
 				"192.168.1.56:22",
 				"192.168.1.1:80",
-				"192.168.1.154:445"
+				"192.168.1.154:445",
+				"tag:automation-controller:22"
 			],
 			"deny": [
 				"p360-v4:2222",
@@ -309,7 +314,9 @@
 				"optiplex-v4:3000",
 				"optiplex-v4:8083",
 				"optiplex-v4:8084",
-				"optiplex-v4:8085"
+				"optiplex-v4:8085",
+				"tag:automation-controller:443",
+				"tag:automation-controller:2222"
 			]
 		},
 		{
@@ -318,6 +325,9 @@
 			"accept": [
 				"pi-v4:53",
 				"192.168.1.53:53"
+			],
+			"deny": [
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -331,12 +341,15 @@
 				"optiplex-v6:80",
 				"optiplex-v6:443",
 				"optiplex-v6:8096",
-				"p360-v6:8006"
+				"p360-v6:8006",
+				"tag:automation-controller:22"
 			],
 			"deny": [
 				"optiplex-v6:9100",
 				"apple-tv-v6:22",
-				"osint-lab-v6:22"
+				"osint-lab-v6:22",
+				"tag:automation-controller:443",
+				"tag:automation-controller:2222"
 			]
 		},
 		{
@@ -373,7 +386,8 @@
 				"192.168.1.56:22",
 				"192.168.1.1:80",
 				"192.168.1.154:445",
-				"desktop-v4:9210"
+				"desktop-v4:9210",
+				"tag:automation-controller:22"
 			],
 			"deny": [
 				"p360-v4:2222",
@@ -384,7 +398,9 @@
 				"optiplex-v4:3000",
 				"optiplex-v4:8083",
 				"optiplex-v4:8084",
-				"optiplex-v4:8085"
+				"optiplex-v4:8085",
+				"tag:automation-controller:443",
+				"tag:automation-controller:2222"
 			]
 		},
 		{
@@ -395,7 +411,8 @@
 				"192.168.1.53:53"
 			],
 			"deny": [
-				"desktop-v4:9210"
+				"desktop-v4:9210",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -409,13 +426,16 @@
 				"optiplex-v6:80",
 				"optiplex-v6:443",
 				"optiplex-v6:8096",
-				"p360-v6:8006"
+				"p360-v6:8006",
+				"tag:automation-controller:22"
 			],
 			"deny": [
 				"optiplex-v6:9100",
 				"apple-tv-v6:22",
 				"osint-lab-v6:22",
-				"desktop-v6:9210"
+				"desktop-v6:9210",
+				"tag:automation-controller:443",
+				"tag:automation-controller:2222"
 			]
 		},
 		{
@@ -466,7 +486,8 @@
 				"optiplex-v4:3000",
 				"optiplex-v4:8083",
 				"optiplex-v4:8084",
-				"optiplex-v4:8085"
+				"optiplex-v4:8085",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -496,7 +517,8 @@
 				"p360-v6:22",
 				"pi-v6:22",
 				"codex-lab-v6:22",
-				"optiplex-v6:9100"
+				"optiplex-v6:9100",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -536,7 +558,8 @@
 				"192.168.1.53:443",
 				"192.168.1.1:80",
 				"192.168.1.1:443",
-				"desktop-v4:9210"
+				"desktop-v4:9210",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -562,7 +585,8 @@
 				"optiplex-v6:443",
 				"optiplex-v6:8096",
 				"p360-v6:8006",
-				"optiplex-v6:80"
+				"optiplex-v6:80",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -592,7 +616,8 @@
 				"192.168.1.100:80",
 				"192.168.1.53:443",
 				"192.168.1.1:80",
-				"192.168.1.1:443"
+				"192.168.1.1:443",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -614,7 +639,8 @@
 				"optiplex-v6:8096",
 				"p360-v6:8006",
 				"codex-lab-v6:22",
-				"optiplex-v6:80"
+				"optiplex-v6:80",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -644,7 +670,8 @@
 				"192.168.1.100:80",
 				"192.168.1.53:443",
 				"192.168.1.1:80",
-				"192.168.1.1:443"
+				"192.168.1.1:443",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -666,7 +693,8 @@
 				"optiplex-v6:8096",
 				"p360-v6:8006",
 				"codex-lab-v6:22",
-				"optiplex-v6:80"
+				"optiplex-v6:80",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -684,7 +712,8 @@
 				"p360-v6:8006",
 				"192.168.1.101:8006",
 				"192.168.1.154:445",
-				"pi-v4:443"
+				"pi-v4:443",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -705,7 +734,8 @@
 			],
 			"deny": [
 				"pi-v4:80",
-				"optiplex-v4:22"
+				"optiplex-v4:22",
+				"tag:automation-controller:22"
 			]
 		},
 		{
@@ -720,7 +750,36 @@
 			"proto": "tcp",
 			"deny": [
 				"optiplex-v4:22",
-				"p360-v4:8006"
+				"p360-v4:8006",
+				"tag:automation-controller:22"
+			]
+		},
+		{
+			"src":   "desktop-v6",
+			"proto": "udp",
+			"deny": [
+				"tag:automation-controller:22"
+			]
+		},
+		{
+			"src":   "mint-v6",
+			"proto": "udp",
+			"deny": [
+				"tag:automation-controller:22"
+			]
+		},
+		{
+			"src":   "tag:automation-controller",
+			"proto": "tcp",
+			"deny": [
+				"optiplex-v4:22",
+				"optiplex-v6:22",
+				"p360-v4:22",
+				"p360-v6:22",
+				"codex-lab-v4:22",
+				"codex-lab-v6:22",
+				"p360-v4:2222",
+				"p360-v6:2222"
 			]
 		}
 	],
@@ -730,7 +789,8 @@
 			"dst": [
 				"tag:prod-server",
 				"tag:hypervisor",
-				"tag:infra-dns"
+				"tag:infra-dns",
+				"tag:automation-controller"
 			],
 			"deny": [
 				"autogroup:nonroot",
@@ -742,7 +802,8 @@
 			"dst": [
 				"tag:prod-server",
 				"tag:hypervisor",
-				"tag:infra-dns"
+				"tag:infra-dns",
+				"tag:automation-controller"
 			],
 			"deny": [
 				"autogroup:nonroot",
