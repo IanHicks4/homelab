@@ -1,0 +1,47 @@
+{% set p = linux_maintenance_result %}
+# Conservative Ubuntu upgrade preview
+
+**{{ p.host }} · {{ p.timestamp_utc }} · {{ p.outcome }} · {{ p.transaction }}**
+
+Preview only. No installation authorized. {{ p.recommendations[0] }}
+
+## Evidence
+
+- {{ p.status }} · Policy eligible {{ 'UNKNOWN' if p.policy_eligible is none else p.policy_eligible }}
+- Resolver `{{ p.resolver.operation }}` · APT {{ p.resolver.version or 'UNKNOWN' }} · Validated {{ p.resolver.validated }}
+- Package database `{{ p.database | to_json }}`
+- Index evidence `{{ p.metadata | to_json }}`
+- Activity and stability `{{ p.maintenance | to_json }}`
+- Reboot indicator {{ 'UNKNOWN' if p.reboot_required is none else p.reboot_required }}
+- Available bytes `{{ p.available_bytes | to_json }}`
+- Evidence gaps {{ p.gaps | join(', ') or 'none' }}
+
+## Proposed operations
+
+{% if p.operations is none %}
+Unknown transaction. See evidence gaps.
+{% elif not p.operations %}
+No changes proposed by the resolver.
+{% endif %}
+{% for item in p.operations or [] %}
+- **{{ item.action }}** `{{ item.name }}` {{ item.installed or 'absent' }} → {{ item.proposed | default('removed') }} ({{ item.architecture | default('unknown') }}), automatic {{ item.automatic | default('unknown') }}
+  - Review {{ item.review | join(', ') or 'no category flagged' }}
+  - Policy violations {{ item.violations | join(', ') or 'none' }}
+{% endfor %}
+
+## Holds and deferrals
+
+{% for label in ['held', 'deferred'] %}
+**{{ label | capitalize }}** · {{ 'unknown' if p[label] is none else p[label] | length }}
+{% for item in p[label] or [] %}
+- `{{ item.name }}` {{ item.installed }} → {{ item.candidate or 'unknown' }} {{ item.reason | default('') }}
+{% endfor %}
+{% endfor %}
+
+See the private JSON for origin and installation mark evidence.
+
+## Limitations
+
+{% for note in p.limitations %}
+- {{ note }}
+{% endfor %}

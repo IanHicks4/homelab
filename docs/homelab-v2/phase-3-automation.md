@@ -18,7 +18,7 @@ Git holds the reviewed desired state for explicitly adopted resources. A merge m
 
 ## Operational controller
 
-On December 31, 2026 the owner approved the direction in [ADR-026](architecture-decisions.md). The owner provisioned `automation-mgmt-01` on P360 to support future assessments while workstations are offline. Controller acceptance and AUT-01 remain open.
+On December 31, 2026 the owner approved the direction in [ADR-026](architecture-decisions.md). The owner provisioned `automation-mgmt-01` on P360 to support future assessments while workstations are offline. The owner [accepted the controller within scope](#vm-170-scoped-acceptance) on January 1, 2027. AUT-01 remains open.
 
 - **Administration.** The owner uses SSH and the CLI. Keep an independent way to administer and recover P360 when the guest is unavailable. Do not depend on the guest to complete or verify a reboot of its own host.
 - **Access.** Keep production inventory and credentials separate from codex-lab, automation-lab-01 and the lab relay. Grant only the access required for each approved target and task. The controller must be able to run an approved revision without codex-lab online.
@@ -32,7 +32,7 @@ The following evidence was reported by the owner on December 31, 2026.
 - **Provisioning.** After reviewing P360 capacity and confirming independent recovery access, the owner created a full clone of template 999 with two vCPUs, 2 GiB RAM and a 32 GiB local-lvm disk. Automatic startup remained disabled. The owner verified serial console login and sudo on Ubuntu 24.04.4 with Python 3.12.3 and an active guest agent.
 - **First boot.** With the NIC disconnected, both the administrator and root authorization files contained two inherited keys alongside the intended desktop key. The Proxmox cloud-init setting showed only the desktop key. Presence in root’s file alone does not establish successful root login. Review template hygiene separately before relying on clones to start with clean authorization.
 - **SSH bootstrap.** The owner retained a protected rollback backup, replaced the administrator’s list with the dedicated Mint and Windows keys, and emptied root’s authorization file. OpenSSH validation confirmed the administrator-only allowlist, public key authentication and disabled root, password and keyboard-interactive login. Restoring the original authorization files would restore inherited keys. Isolate the guest before rollback.
-- **LAN.** The owner connected the NIC and verified the [static address](../../inventory/ips.md#main-lan), gateway, both DNS resolvers, outbound HTTPS, clock synchronization and Mint administrative access. Windows SSH validation remains deferred. UFW was inactive. The offline boot timed out waiting for networking. Firmware metadata refresh also failed before reconnection. See [subsequent recovery](#automatic-maintenance-and-reboot).
+- **LAN.** The owner connected the NIC and verified the [static address](../../inventory/ips.md#main-lan), gateway, both DNS resolvers, outbound HTTPS, clock synchronization and Mint administrative access. Windows SSH validation was deferred at bootstrap. UFW was inactive. The offline boot timed out waiting for networking. Firmware metadata refresh also failed before reconnection. See [subsequent recovery](#automatic-maintenance-and-reboot).
 
 ### VM 170 toolchain bootstrap
 
@@ -55,7 +55,7 @@ The original VM 160 defaults requested transitional `dnsutils`. On VM 170 that s
 
 The 06:08:11 APT transaction installed only `tree` (`2.1.1-2ubuntu3.24.04.2`), `traceroute` (`1:2.1.5-1`) and `python3-venv` (`3.12.3-0ubuntu2.1`). Nothing was upgraded or removed. Independent checks confirmed all 18 packages, exactly three new manual marks, no lost manual marks, unchanged automatic marks and zero broken dependencies. The original `Etc/UTC` remained with NTP enabled and synchronized. The repeat skipped privileged installation and timezone tasks, demonstrating idempotency.
 
-The interactive become prompt could not establish password enforcement because the owner later found unrestricted passwordless sudo. [Privilege correction](#administrative-privileges) demonstrated password-authenticated sudo. Privileged Ansible execution under the corrected policy remains unverified.
+The interactive become prompt could not establish password enforcement because the owner later found unrestricted passwordless sudo. [Privilege correction](#administrative-privileges) demonstrated password-authenticated sudo. The owner later verified authenticated Ansible elevation with a local identity check during [acceptance](#vm-170-scoped-acceptance).
 
 ### Controller maintenance assessment
 
@@ -107,19 +107,27 @@ The owner armed and verified an independent transient systemd timer to disable U
 - Both INPUT policies were DROP with `ts-input` first. The daemon remained active, DNS worked, external HTTPS returned HTTP 200 and NTP stayed synchronized.
 - After validation the owner canceled the rollback timer and confirmed both timer and service inactive.
 
+### VM 170 scoped acceptance
+
+On January 1, 2027 the owner formally accepted `automation-mgmt-01` for owner-controlled administration, local Ansible execution, controller self-management, local assessments and protected reporting. The owner reported the following evidence after P360 maintenance.
+
+- **Recovery and access.** The controller cold-booted successfully. Windows authenticated with OpenSSH over native Tailscale IPv4 and IPv6 and independently over the direct LAN recovery path. Mint native IPv4 and IPv6 access had already passed. The server observed the expected client identities. Tailscale and UFW were enabled and active after boot. Inbound deny and the desktop-specific LAN SSH allowance persisted.
+- **Privileges.** At controller checkout `4a569dd`, project Python 3.12.3 and Ansible Core 2.21.7 used the existing localhost-only inventory. Administrative sudo required a password. Noninteractive sudo failed after credential invalidation. Local Ansible `id` returned UID 1000 without elevation and UID 0 with authenticated become. After invalidation, unauthenticated sudo again failed.
+- **Boundary checks.** TCP 22 timed out from codex-lab to the controller and from the controller to the OptiPlex, P360 and codex-lab. TCP 2222 from the controller to the P360 relay also timed out. These results are consistent with intended filtering. They do not identify the enforcement layer. The owner explicitly deferred iPhone runtime denial testing.
+
+Acceptance grants no new production access, remote onboarding, scheduling, package execution or deployment authority. Future centralized management needs individual target authorization. AUT-01 and Phase 3 remain open.
+
 ### Remaining controller commissioning
 
 The owner retains the original SSH bootstrap backup, pre-hardening privilege backup, UFW configuration and diagnostic snapshots for recovery and comparison, and the private pre-promotion policy on Mint for [policy rollback](../../runbooks/net-03-tailnet-policy.md#rollback). Keep these protected outside Git. Preserve independent recovery and isolate the guest before restoring inherited SSH authorizations.
 
-- Validate Windows desktop OpenSSH over native Tailscale and separately over the configured direct LAN recovery path. Obtain remaining scoped runtime denial evidence, including other Tailnet identities.
-- Verify Tailscale and UFW persistence across a subsequent reboot. Enabled settings alone do not demonstrate persistence.
-- Obtain formal owner acceptance of the controller. Separately approve and onboard each managed production target and obtain approval before scheduling assessments. AUT-01 and Phase 3 remain open.
+Protected VM 170 backup coverage, controlled repository synchronization, runtime adoption of PR #144 and deferred iPhone denial evidence remain outstanding. Proxmox `onboot` remains disabled.
 
 ### Deferred engineering improvements
 
-[PR #144](https://github.com/IanHicks4/homelab/pull/144) completed repository engineering for [Linux assessment reliability and publication diagnostics](../../ansible/README.md). Package activity, changes or missing required observations now trigger partial results and reassessment advice. Publication failures have sanitized categories. VM 170 formal commissioning remains pending.
+[PR #144](https://github.com/IanHicks4/homelab/pull/144) completed repository engineering for [Linux assessment reliability and publication diagnostics](../../ansible/README.md). Package activity, changes or missing required observations now trigger partial results and reassessment advice. Publication failures have sanitized categories.
 
-Milestone 5F.1C transaction planning remains the next patch-management engineering objective. Account for competing package operations and dependencies that conservative upgrades can defer, including new kernel packages. The [P360 maintenance](p360-network-incident-2027-01-01.md) illustrates why plans should preserve installation marks, verify fallback and final boot selections, and check actual services from a client after reboot. Immediate compatibility and long-term reliability require separate evidence.
+Milestone 5F.1C adds [offline-tested conservative planning](../../ansible/README.md#conservative-maintenance-preview) for codex-lab only. Runtime validation remains outstanding. Account for competing package operations and dependencies that conservative upgrades can defer, including new kernel packages. The [P360 maintenance](p360-network-incident-2027-01-01.md) illustrates why plans should preserve installation marks, verify fallback and final boot selections, and check actual services from a client after reboot. Immediate compatibility and long-term reliability require separate evidence.
 
 Defer reusable SSH and firewall roles until additional onboarding demonstrates a reuse requirement. See the [roadmap](migration-roadmap.md#working-priorities) for proposed maintenance ownership.
 

@@ -1,0 +1,43 @@
+---
+- name: Preview conservative Ubuntu upgrades on codex-lab
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Require explicit local scope and normal preview execution
+      ansible.builtin.assert:
+        that:
+          - >-
+            (ansible_inventory_sources | list) ==
+            [playbook_dir | dirname ~ '/inventories/lab/hosts.yml']
+          - groups.get('automation_lab', []) == ['localhost']
+          - groups.all == ['localhost']
+          - ansible_limit | default('') == 'localhost'
+          - ansible_play_hosts_all == ['localhost']
+          - inventory_hostname == 'localhost'
+          - ansible_connection == 'local'
+          - (ansible_host | default(inventory_hostname)) == 'localhost'
+          - ansible_ssh_host is not defined
+          - ansible_ssh_user is not defined
+          - ansible_ssh_port is not defined
+          - ansible_shell_executable is not defined
+          - ansible_user is not defined
+          - ansible_port is not defined
+          - ansible_become_user is not defined
+          - not (ansible_become | default(false) | bool)
+          - not ansible_check_mode and not ansible_diff_mode
+          - >-
+            ansible_playbook_python ==
+            (playbook_dir | dirname | dirname) ~ '/.venv/bin/python'
+          - ansible_python_interpreter == ansible_playbook_python
+          - linux_maintenance_probe is not defined
+          - linux_maintenance_result is not defined
+          - linux_maintenance_payload is not defined
+          - linux_maintenance_mode is not defined
+          - linux_maintenance_packages is not defined
+          - linux_maintenance_apply is not defined
+
+    - name: Plan only on the verified local host
+      ansible.builtin.import_role:
+        name: linux_maintenance
