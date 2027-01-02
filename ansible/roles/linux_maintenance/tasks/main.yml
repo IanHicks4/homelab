@@ -1,0 +1,87 @@
+---
+- name: Build a private preview using system APT bindings
+  block:
+    - name: Verify local identity and simulate conservative upgrades
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -IB
+          - >-
+            {{ role_path }}/files/plan_packages.py
+        expand_argument_vars: false
+      environment:
+        LC_ALL: C
+      register: linux_maintenance_probe
+      changed_when: false
+      no_log: true
+      diff: false
+
+    - name: Decode private preview evidence
+      ansible.builtin.set_fact:
+        linux_maintenance_result: >-
+          {{ linux_maintenance_probe.stdout | from_json }}
+      no_log: true
+      diff: false
+
+    - name: Require valid local evidence
+      ansible.builtin.assert:
+        that:
+          - linux_maintenance_result.host == 'codex-lab'
+          - linux_maintenance_result.category == 'maintenance'
+          - linux_maintenance_result.schema_version == 1
+          - linux_maintenance_result.status in ['COMPLETE', 'PARTIAL']
+          - >-
+            linux_maintenance_result.transaction in
+            ['CHANGES', 'NO_OP', 'UNKNOWN']
+          - linux_maintenance_result.mode == 'conservative_bulk'
+          - >-
+            linux_maintenance_result.outcome in
+            ['REVIEW_READY', 'BLOCKED', 'INSUFFICIENT_EVIDENCE',
+             'TECHNICAL_FAILURE']
+      no_log: true
+  rescue:
+    - name: Stop on identity or collection failure
+      ansible.builtin.fail:
+        msg: Technical planning failure. Check local scope and prerequisites.
+
+- name: Publish private maintenance evidence
+  block:
+    - name: Render both maintenance formats
+      ansible.builtin.set_fact:
+        linux_maintenance_payload:
+          assessment: "{{ linux_maintenance_result }}"
+          markdown: "{{ lookup('ansible.builtin.template', report) }}"
+      vars:
+        report: maintenance.md.j2
+      no_log: true
+      diff: false
+
+    - name: Stage and replace the separate maintenance reports
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -IB
+          - "{{ playbook_dir }}/../../scripts/ansible/linux_assessment.py"
+          - localhost
+          - maintenance
+        stdin: "{{ linux_maintenance_payload | to_json }}"
+      register: linux_maintenance_publication
+      changed_when: linux_maintenance_publication.rc == 0
+      no_log: true
+      diff: false
+  rescue:
+    - name: Report sanitized publication failure
+      ansible.builtin.import_tasks: >-
+        ../../../playbooks/tasks/publication_failure.yml
+
+- name: Summarize the preview without package details
+  ansible.builtin.debug:
+    msg: >-
+      {{ linux_maintenance_result.outcome }} |
+      {{ linux_maintenance_result.transaction }} |
+      Preview only. No installation authorized.
+
+- name: Signal technical failure after recording partial evidence
+  ansible.builtin.fail:
+    msg: Technical planning failure. See the private maintenance report.
+  when: linux_maintenance_result.outcome == 'TECHNICAL_FAILURE'

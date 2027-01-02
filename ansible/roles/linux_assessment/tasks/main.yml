@@ -83,28 +83,9 @@
       no_log: true
       diff: false
   rescue:
-    - name: Flag possible incomplete publication
-      vars:
-        failures:
-          20: Publisher or report identity rejected.
-          21: Unsupported report route.
-          22: Invalid report payload.
-          23: Unsafe or inaccessible report directory.
-          24: Unsafe or inaccessible existing destination.
-          25: Report staging failed.
-          26: Report replacement failed.
-          27: Internal publisher failure.
-      ansible.builtin.fail:
-        msg: >-
-          FAILED - report publication incomplete.
-          {% if ansible_failed_task.action | default('')
-                == 'ansible.builtin.set_fact' %}
-          Report rendering failed.
-          {% else %}
-          {{ failures.get(ansible_failed_result.rc | default(-1) | int(-1),
-                          'Publisher unavailable or unexpected failure.') }}
-          {% endif %}
-          Verify both report timestamps before using either report.
+    - name: Report sanitized publication failure
+      ansible.builtin.import_tasks: >-
+        ../../../playbooks/tasks/publication_failure.yml
 
 - name: Summarize the published Linux assessment
   when: not ansible_check_mode

@@ -699,9 +699,9 @@ The synthetic tests exercise the guard and reject the remote source.
 ### Future owner runs on VM 170 only
 
 The owner demonstrated [deployment and idempotency](../docs/homelab-v2/phase-3-automation.md#controller-baseline-adoption).
-Privileged Ansible execution after sudo correction remains unverified. This evidence
-grants no controller acceptance, further deployment, production access or scheduling
-authority. Follow the [controller approval requirements](../docs/homelab-v2/phase-3-automation.md#operational-controller).
+The owner verified authenticated local Ansible elevation during
+[scoped acceptance](../docs/homelab-v2/phase-3-automation.md#vm-170-scoped-acceptance).
+Further deployment, production access and scheduling require separate approval. Follow the [controller approval requirements](../docs/homelab-v2/phase-3-automation.md#operational-controller).
 
 After separate approval, verify the reviewed checkout and pins on VM 170,
 activate its project environment and work from `ansible/` as `ian`.
@@ -725,3 +725,105 @@ Verify the resulting packages, marks and timezone. On a compliant controller
 expect `changed=0` with privileged APT and timezone correction skipped.
 Follow the [role rollback guidance](roles/linux_baseline/README.md#rollback)
 for selective recovery. Reverting Git alone leaves applied changes in place.
+
+## Conservative maintenance preview
+
+[Playbook 15](playbooks/15-plan-linux-maintenance.yml) is a local Ubuntu
+24.04 x86_64 preview for unprivileged `ian` on codex-lab. Playbooks 07,
+08 and 14 remain informational assessments. Baseline management remains
+separate. There is no apply option, selected-package mode or remote target.
+
+### Offline validation
+
+From the repository root with the pinned environment active, use the
+synthetic suite and static checks. No package cache or live resolver is
+needed.
+
+```bash
+python -B tests/ansible/test_linux_maintenance.py
+cd ansible
+yamllint roles/linux_maintenance playbooks/15-plan-linux-maintenance.yml
+ansible-lint --offline roles/linux_maintenance playbooks/15-plan-linux-maintenance.yml
+ansible-playbook -i inventories/lab/hosts.yml playbooks/15-plan-linux-maintenance.yml --limit localhost --syntax-check
+```
+
+### Future authorized local preview
+
+Runtime validation requires separate approval. From `ansible/` in a trusted,
+reviewed checkout with the pinned project environment active, use exactly
+the explicit local inventory and limit below. Do not override variables,
+interpreters, connection settings or task selection. Ansible variables
+and task skipping are under operator control. Guards prevent ordinary
+scope mistakes and cannot sandbox an untrusted operator.
+
+```bash
+ansible-playbook -i inventories/lab/hosts.yml playbooks/15-plan-linux-maintenance.yml --limit localhost
+```
+
+The only intended durable writes are private `maintenance-latest.json` and
+`maintenance-latest.md` under `~/.local/state/homelab/assessments/codex-lab/`.
+Publication can report changed. Check both timestamps and host after any
+failure. Staging protects individual replacements. Earlier reports may
+survive or the pair may contain different runs. Never commit package
+evidence or raw resolver output.
+
+### Reading a plan
+
+Maintenance schema v1 records the resolver, UTC collection time, installed
+count and database health, metadata, holds, deferrals, operations, marks,
+review flags and gaps. Separate `status` (evidence completeness) and
+`policy_eligible` (transaction checks) feed the outcome. Null means unknown.
+
+| Outcome | Meaning |
+| --- | --- |
+| `REVIEW_READY` | Complete evidence and no detected policy violation. Owner review only. |
+| `BLOCKED` | Complete evidence with a disallowed change. |
+| `INSUFFICIENT_EVIDENCE` | Unstable or missing inputs, unsupported configuration or inconsistent resolver evidence. Repeat after investigation. |
+| `TECHNICAL_FAILURE` | Resolver, binding or cache failure. The play fails after publishing diagnostic evidence when possible. Scope and publication failures can leave no new pair. |
+
+`NO_OP` means zero validated operations. Deferrals and stale indexes can
+still exist. An unknown transaction never counts as zero. A policy pass
+alone cannot establish readiness. No outcome authorizes installation.
+
+### Resolver and limitations
+
+- The [helper](roles/linux_maintenance/files/plan_packages.py) reads system
+  Python APT bindings with both binary caches disabled. It checks dpkg
+  states, broken dependencies and local Ubuntu main indexes for release,
+  updates and security. Missing prerequisites never trigger repair.
+- A fixed 90-second C-locale `apt-get --simulate --no-remove upgrade`
+  uses existing indexes with new dependencies, automatic removal, hold
+  overrides and broken-package recovery disabled. The planner rejects
+  conflicting options, apt-get binary overrides, alternate state paths
+  and forced phasing. Native phasing and normal policy selection remain
+  with APT. This assumes trusted system configuration. Unprivileged
+  visibility, configuration changes and privileged resolution may differ.
+- C-locale package lists, summary, unpack and matching configure records
+  must agree. Standalone configuration, unknown output, stderr diagnostics
+  and version or architecture conflicts prevent review. Text formats can
+  change. The reported resolver version comes from system libapt.
+- Only upgrades of installed packages to a single trusted Ubuntu origin
+  in noble, noble-updates or noble-security qualify. Multiple sources
+  (even overlapping pockets), ESM, third parties, held changes, new installs,
+  removals, downgrades and reinstalls block review. APT trust and Release
+  fields depend on configured sources. Installed versions may have only
+  local dpkg records. Known installed origins are checked where available.
+  Index matches cannot prove historical provenance. Automatic/manual marks
+  describe current state. No marks are changed.
+- A newer unselected candidate has unknown cause unless the resolver
+  explicitly reports phasing. Holds are recorded independently. Review
+  flags use package-name prefixes for kernel, boot, networking,
+  authentication, storage and container runtime involvement. They cannot
+  establish service impact or recovery requirements.
+- The planner samples fresh [assessment evidence](#interpreting-linux-reports)
+  around resolution. Activity, changed state, missing mandatory observations
+  and a missing, future or at least 24-hour-old success stamp prevent review.
+  The stamp cannot establish individual index freshness. A missing ESM
+  assessment count does not affect this Ubuntu-only policy. Reboot markers
+  and available bytes are advisory context for later recovery and capacity
+  review. Neither is a transaction input.
+- Simulation takes no transaction lock. Before any future execution design,
+  separately validate real Ubuntu output, lock visibility, phasing, marks,
+  source policy, private reporting and absence of package-state writes.
+  Any future apply requires renewed state and transaction checks under
+  appropriate locking, risk-based recovery preparation and owner approval.

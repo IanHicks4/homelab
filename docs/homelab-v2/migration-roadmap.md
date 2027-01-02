@@ -25,15 +25,15 @@ The owner approved the original priorities on December 30, 2026. The list reflec
 3. Lab work through PR #134 covers local and remote Linux package assessment, local Docker inventory, selected registry digest comparisons and Immich release discovery against a recorded baseline. Production assessment remains pending.
 4. The owner completed [VM 170 toolchain bootstrap](phase-3-automation.md#vm-170-toolchain-bootstrap). From codex-lab the owner demonstrated [isolated Ubuntu deployment, idempotency and timezone drift remediation](phase-3-automation.md#linux-baseline-validation-on-vm-160).
 5. The owner approved this progression for operational automation. Playbook 12 remains limited to VM 160.
-   - **A. Controller security and commissioning.** The owner completed [baseline adoption](phase-3-automation.md#controller-baseline-adoption), local assessment, privilege correction, Tailnet enrollment and guest firewall activation. [Windows access, persistence, denial evidence and acceptance](phase-3-automation.md#remaining-controller-commissioning) remain open.
-   - **B. Controlled patch management.** Proposed next engineering priority, subject to owner approval.
+   - **A. Controller security and commissioning.** The owner completed [baseline adoption](phase-3-automation.md#controller-baseline-adoption), local assessment, privilege correction, Tailnet enrollment and guest firewall activation. The owner [accepted scoped operation](phase-3-automation.md#vm-170-scoped-acceptance) on January 1, 2027 with [remaining work](phase-3-automation.md#remaining-controller-commissioning).
+   - **B. Controlled patch management.** Validate conservative planning separately before considering execution engineering.
    - **C. Centralized infrastructure and container assessment.** Expand only to approved targets.
 6. Develop Docker host provisioning and controlled service deployment.
 7. Extend automation to application configuration.
 
 **Lessons from Immich.** Match deployed versions to immutable image IDs or digests and compare configuration checksums with the reviewed revision. Check application migration requirements against client versions, database extensions and the mounts covered by backups. Verify the recovery point’s source, integrity and capture age before deciding how much change could be lost. Update only the selected services, then check mounts, health and user workflows. Track subsequent backup and restore evidence separately.
 
-Development and lab validation remain on codex-lab. Under [ADR-026](architecture-decisions.md), operational automation on VM 170 remains owner-controlled and pending acceptance. Production target assessment and management require distinct approvals. Validate an owner-initiated assessment before considering separately approved scheduling. Maintenance requires explicit owner approval and manual initiation.
+Development and lab validation remain on codex-lab. Under [ADR-026](architecture-decisions.md), VM 170 is accepted for owner-controlled local operation. Production target assessment and management require distinct approvals. Validate an owner-initiated assessment before considering separately approved scheduling. Maintenance requires explicit owner approval and manual initiation.
 
 **Hybrid maintenance model.** The owner approved the architecture on January 1, 2027. This approval grants no authorization for installation, scheduling, deployment or execution.
 

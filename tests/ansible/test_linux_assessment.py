@@ -245,7 +245,9 @@ class PublicationTests(unittest.TestCase):
         for task in block["block"]:
             self.assertTrue(task["no_log"])
             self.assertFalse(task["diff"])
-        rescue, = block["rescue"]
+        shared = ROLE.parents[1] / "playbooks/tasks/publication_failure.yml"
+        self.assertIn(shared.name, block["rescue"][0]["ansible.builtin.import_tasks"])
+        rescue, = yaml.safe_load(shared.read_text())
         message = trust_as_template(rescue["ansible.builtin.fail"]["msg"])
 
         def diagnostic(**values):

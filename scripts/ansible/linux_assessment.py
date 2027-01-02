@@ -13,6 +13,7 @@ from pathlib import Path
 
 DESTINATIONS = {
     # (execution hostname, inventory target, category): (report host, filename stem)
+    ("codex-lab", "localhost", "maintenance"): ("codex-lab", "maintenance-latest"),
     ("codex-lab", "localhost", "linux"): ("codex-lab", "latest"),
     ("codex-lab", "localhost", "docker"): ("codex-lab", "docker-latest"),
     ("codex-lab", "localhost", "registry"): ("codex-lab", "registry-latest"),
@@ -52,7 +53,8 @@ def publish(home, target, assessment, markdown, category="linux"):
     with phase(Failure.IDENTITY):
         controller = os.uname().nodename
         uid = os.geteuid()
-        if not uid or (controller == "automation-mgmt-01" and pwd.getpwuid(uid).pw_name != "ian"):
+        if not uid or ((controller == "automation-mgmt-01" or category == "maintenance")
+                       and pwd.getpwuid(uid).pw_name != "ian"):
             raise PermissionError("Unexpected publisher account")
     with phase(Failure.ROUTE):
         route = DESTINATIONS.get((controller, target, category))
