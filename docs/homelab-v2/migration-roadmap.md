@@ -35,7 +35,14 @@ The owner approved the original priorities on December 30, 2026. The list reflec
 
 Development and lab validation remain on codex-lab. Under [ADR-026](architecture-decisions.md), operational automation on VM 170 remains owner-controlled and pending acceptance. Production target assessment and management require distinct approvals. Validate an owner-initiated assessment before considering separately approved scheduling. Maintenance requires explicit owner approval and manual initiation.
 
-**Proposed hybrid maintenance model.** Pending formal owner decisions, Ubuntu would retain automatic security maintenance where appropriate. Ansible would assess and report. General package work would require explicit owner approval with controlled reboots and post-maintenance checks. Decide separately for Proxmox, production Ubuntu hosts and containers. Review third-party repositories individually, including the newly added Tailscale repository. This proposal authorizes no automatic remediation. Track [concurrency, diagnostic and role improvements](phase-3-automation.md#deferred-engineering-improvements) alongside commissioning.
+**Hybrid maintenance model.** The owner approved the architecture on January 1, 2027. This approval grants no authorization for installation, scheduling, deployment or execution.
+
+- Retain Ubuntu automatic security maintenance where appropriate. Make separate maintenance decisions for Proxmox, production Ubuntu hosts and containers. Review each third-party repository individually, including the Tailscale repository.
+- Use Ansible for assessment and reporting. Support both conservative bulk upgrades and individual package selection. Implement conservative transactions first.
+- Tailor recovery preparation to the risk of each change. Ansible manages reboots only after explicit owner approval and then verifies host and service recovery.
+- Start with native Ansible playbooks. Defer any additional interface until operational experience informs that decision.
+
+Track [assessment progress and deferred role work](phase-3-automation.md#deferred-engineering-improvements) alongside commissioning.
 
 ## Deferred AI operating governance review
 
@@ -78,7 +85,7 @@ Keep assessment, recommendation, owner approval and execution separate. Discover
 | 1.5 | Controlled Vaultwarden and Paperless rollout and restore validation | Vaultwarden scheduler and monitoring migration accepted in D.6. The owner accepted Paperless V2 execution, scheduling and monitoring on December 11. Functional production restores and representative RTO remain open for both workloads. [Paperless production evidence](backup-production-validation.md#paperless-production-migration) |
 | 1.5a | Harden sensitive production files and SMB backup access | Verify effective access and backup confidentiality before closing SEC-01. [Production security hardening](#production-security-hardening) |
 | 1.6 | Address Immich rollout and recovery | The owner accepted production scheduler and monitoring cutover and the online database-first consistency risk. Full independent production restoration, representative RTO and sustained RPO verification remain open. [Production evidence](backup-production-validation.md#immich-production-migration) |
-| 1.7 | Protect infrastructure | Both DNS exports, the hypervisor configuration archive and initial guest backups verified. First unattended guest backups and native notification delivery remain open. Guest testing is [deferred with owner acceptance](backup-production-validation.md#owner-accepted-guest-recovery-deferral). [Production evidence](backup-production-validation.md#phase-17-infrastructure-protection) |
+| 1.7 | Protect infrastructure | Both DNS exports, the hypervisor configuration archive and initial guest backups verified. Successful unattended guest backups and native notification delivery remain open. Guest testing is [deferred with owner acceptance](backup-production-validation.md#owner-accepted-guest-recovery-deferral). [Production evidence](backup-production-validation.md#phase-17-infrastructure-protection) |
 | 1.8 | Independent protection and alerts. Owner reported two successful unattended Immich and Vaultwarden offsite runs and confirmed independent recovery credential access | Sustained RPO, credential retrieval during an independent disaster-recovery exercise, offsite-specific Discord delivery and broader protection remain open. [Production evidence](backup-production-validation.md#immich-and-vaultwarden-offsite-production-deployment) |
 | 1.9 | Phase 1 accepted December 14, 2026 | Carry outstanding validation, operational and backlog items forward. [Phase 1 acceptance record](acceptance-criteria.md#phase-1-owner-acceptance) |
 

@@ -23,6 +23,9 @@ Specs:
 - 32GB DDR5
 - NVIDIA T400 4GB
 - 500GB Micron NVMe
+- Intel Ethernet Connection (17) I219-LM, PCI `8086:1a1c`, driver `e1000e`, firmware `2.3-4` (owner-reported)
+
+The owner verified `7.0.14-37-pve` as the running and default kernel after the [January 1, 2027 outage](../docs/homelab-v2/p360-network-incident-2027-01-01.md).
 
 BIOS:
 - VT-x enabled
