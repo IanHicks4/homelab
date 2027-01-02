@@ -20,6 +20,20 @@
 {{ s.distribution }} {{ s.version }} ({{ s.release }}), {{ code(s.architecture) }},
 kernel {{ code(s.kernel) }}. {{ p.manager }} installed packages: {{ value(p.installed_count) }}.
 
+{% if a.maintenance is defined %}
+{% set m = a.maintenance %}
+## Maintenance observations
+
+{% if m.potentially_inconsistent %}
+**Package findings may be inconsistent.**
+{% endif %}
+- Activity observed: {{ 'yes' if m.activity_observed else 'none observed' }}
+- Record lock before / after: {{ value(m.before.record_lock) }} / {{ value(m.after.record_lock) }}
+- APT daily service before / after: {{ value(m.before.daily_service) }} / {{ value(m.after.daily_service) }}
+- Changed state: {{ m.changed | join(', ') or 'none observed' }}
+- Unavailable required evidence: {{ m.unavailable | join(', ') or 'none' }}
+
+{% endif %}
 ## Update summary
 
 - Newer APT candidates: {{ value(c.candidates) }}

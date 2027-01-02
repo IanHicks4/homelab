@@ -264,9 +264,41 @@ and recurring runs.
 - **Readiness** records the running kernel and checks for `/run/reboot-required`. Absence describes only the
   marker. Root capacity uses `statvfs('/')` with bytes displayed in GiB and
   `100 × used / (used + available)` excluding reserved free blocks.
-- **COMPLETE** requires all measured sources and a recent stamp. **PARTIAL**
+- **Maintenance** is an additive schema v1 field. The collector samples
+  immediately before and after package collection. A matching held POSIX
+  or OFD record lock in `/proc/locks` on the dpkg frontend, dpkg, APT lists
+  or archives lock counts as activity. Matching uses device and inode.
+  An existing lock file alone is harmless.
+- **Required observations** include lock visibility and metadata comparisons
+  for dpkg status, APT extended states, ordinary and local Pro ESM index
+  files and the update-success stamp. The collector compares device, inode,
+  size and modification and change times. Absence of extended states, ESM
+  lists or the stamp is observable and creation or disappearance counts as
+  change. Freshness and source coverage still apply independently. A missing
+  dpkg status file or ordinary lists directory, or an unreadable required
+  observation, makes stability unknown.
+- **Supplementary observations** cover active or transitioning APT daily
+  update and upgrade jobs. An unavailable systemd query gives null with
+  no status penalty. Enabled timers and the persistent unattended-upgrades
+  service are excluded. A daily job may be checking whether work is due.
+- **Interpretation** follows `maintenance.before` and `after`, with
+  `activity_observed`, `changed` and `unavailable` reported independently.
+  Any activity, change or required gap sets `potentially_inconsistent`,
+  makes the assessment PARTIAL and puts reassessment first. Retained counts
+  can span different package states. Even stable observations cannot
+  guarantee an atomic snapshot. Short jobs, namespace limits and alternate APT paths
+  can evade sampling. The collector acquires no transaction locks.
+- **COMPLETE** requires full coverage, stable observations without
+  detected activity and a recent stamp. **PARTIAL**
   retains findings with gaps or stale metadata. **UNKNOWN** marks missing
   evidence. **FAILED** stops execution on prerequisite or publication errors.
+
+The shared publisher returns 0 and prints the destination on success.
+Linux assessments translate failures into fixed messages for identity (20),
+route (21), payload (22), directory (23), existing destination (24),
+staging (25), replacement (26) and internal failure (27). Rendering and
+missing or unexpected results have separate safe fallbacks. Inspect local
+permissions privately if a safety check fails. Keep raw errors private.
 
 Report publication is the only intended persistent change. Replacing
 the report files can produce `changed=1` even with unchanged package
