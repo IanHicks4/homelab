@@ -28,6 +28,16 @@ def setUpModule():
 
 read_context = planner.readiness
 NOOP = "0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded."
+SINGULAR = """The following package was automatically installed and is no longer required:
+  example-package
+Use 'apt autoremove' to remove it.
+"""
+PLURAL = """The following packages were automatically installed and are no longer required:
+  example-package another-package
+Use 'apt autoremove' to remove them.
+"""
+REMOVAL = ("The following packages will be REMOVED:\n  linux-demo:i386\n"
+           + NOOP.replace("0 to remove", "1 to remove") + "\nRemv linux-demo:i386 [1:1-1]")
 UPGRADE = """Reading package lists...
 Building dependency tree...
 Reading state information...
@@ -118,6 +128,40 @@ class Plans(unittest.TestCase):
         self.assertEqual(result["operations"], [])
         self.assertIn("No changes", self.render(result))
 
+    def test_native_notice_suppression(self):
+        # Model APT's display switch at the subprocess boundary only.
+        for notice in (SINGULAR, PLURAL):
+            for transaction, expected in ((UPGRADE, "CHANGES"), (NOOP, "NO_OP"),
+                                          (REMOVAL, "CHANGES")):
+                with self.subTest(notice=notice, transaction=transaction):
+                    def resolver(argv, **kwargs):
+                        options = [argv[i + 1] for i, arg in enumerate(argv) if arg == "-o"]
+                        self.assertIn("--no-remove", argv)
+                        self.assertIn("APT::Get::AutomaticRemove=false", options)
+                        prefix = "" if "APT::Get::HideAutoRemove=true" in options else notice
+                        return Obj(stdout=prefix + transaction, stderr="")
+
+                    self.run.side_effect = resolver
+                    self.pkg.candidate.version = "1:1-1" if transaction == NOOP else "1:2-1"
+                    report = planner.plan()
+                    self.assertEqual(report["transaction"], expected)
+                    self.assertNotIn("example-package", json.dumps(report))
+                    if transaction == REMOVAL:
+                        self.assertEqual(report["outcome"], "BLOCKED")
+                        self.assertEqual(report["operations"][0]["action"], "remove")
+                    else:
+                        self.assertEqual(report["outcome"], "REVIEW_READY")
+
+    def test_unsuppressed_or_malformed_notice_fails_closed(self):
+        for notice in (SINGULAR, PLURAL, SINGULAR.split("Use")[0],
+                       PLURAL.replace("  example-package", "Remv example-package"),
+                       "Use 'apt autoremove' to remove it.\n"):
+            for transaction in (UPGRADE, NOOP, REMOVAL):
+                self.run.return_value.stdout = notice + transaction
+                report = planner.plan()
+                self.assertEqual(report["outcome"], "INSUFFICIENT_EVIDENCE")
+                self.assertIsNone(report["operations"])
+
     def test_deferred(self):
         for heading, reason in [("packages have been kept back", "unknown"),
                                 ("upgrades have been deferred due to phasing", "phased")]:
@@ -143,8 +187,7 @@ class Plans(unittest.TestCase):
                  .replace("following packages", "following NEW packages")
                  .replace("linux-demo:i386", "new:i386").replace(" [1:1-1]", "")
                  .replace("1 upgraded, 0", "0 upgraded, 1")),
-                ("removal", "The following packages will be REMOVED:\n  linux-demo:i386\n"
-                 + NOOP.replace("0 to remove", "1 to remove") + "\nRemv linux-demo:i386 [1:1-1]")]:
+                ("removal", REMOVAL)]:
             self.run.return_value.stdout = output
             report = planner.plan()
             self.assertEqual(report["outcome"], "BLOCKED")

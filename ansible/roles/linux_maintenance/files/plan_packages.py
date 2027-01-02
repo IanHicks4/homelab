@@ -22,6 +22,7 @@ COMMAND = ("/usr/bin/apt-get", "--simulate", "--no-remove",
            "-o", "APT::Get::Show-Upgraded=true", "-o", "quiet=1",
            "-o", "APT::Get::Upgrade-Allow-New=false",
            "-o", "APT::Get::AutomaticRemove=false",
+           "-o", "APT::Get::HideAutoRemove=true",
            "-o", "APT::Get::Fix-Broken=false",
            "-o", "APT::Ignore-Hold=false", "upgrade")
 POCKETS = {"noble", "noble-updates", "noble-security"}

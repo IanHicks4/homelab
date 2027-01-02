@@ -793,7 +793,9 @@ alone cannot establish readiness. No outcome authorizes installation.
   updates and security. Missing prerequisites never trigger repair.
 - A fixed 90-second C-locale `apt-get --simulate --no-remove upgrade`
   uses existing indexes with new dependencies, automatic removal, hold
-  overrides and broken-package recovery disabled. The planner rejects
+  overrides and broken-package recovery disabled. APT's separate
+  `APT::Get::HideAutoRemove=true` suppresses the unused-package advisory.
+  Any surviving notice fails closed as unexpected output. The planner rejects
   conflicting options, apt-get binary overrides, alternate state paths
   and forced phasing. Native phasing and normal policy selection remain
   with APT. This assumes trusted system configuration. Unprivileged
