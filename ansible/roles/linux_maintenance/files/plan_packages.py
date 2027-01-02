@@ -18,6 +18,7 @@ import collect_linux as assessment
 ENV = {"LC_ALL": "C", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}
 COMMAND = ("/usr/bin/apt-get", "--simulate", "--no-remove",
            "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=",
+           "-o", "Dir::Log::Planner=",
            "-o", "APT::Get::Show-User-Simulation-Note=false",
            "-o", "APT::Get::Show-Upgraded=true", "-o", "quiet=1",
            "-o", "APT::Get::Upgrade-Allow-New=false",
@@ -254,6 +255,23 @@ def validate(report, packages, output, compare, cache):
     report["resolver"]["validated"] = True
 
 
+def missing_indexes(cache, packages):
+    # libapt can register an empty Packages file. Require actual versions for
+    # each installed architecture, including the native one for Architecture: all.
+    arches = {p["architecture"] for p in packages.values()}
+    arches.discard("all")
+    arches.add("amd64")
+    missing = {(arch, pocket) for arch in arches for pocket in POCKETS}
+    for raw in cache._cache.packages:
+        for version in raw.version_list:
+            for source, _ in version.file_list:
+                if source.origin == "Ubuntu" and source.component == "main":
+                    missing.discard((source.architecture, source.archive))
+        if not missing:
+            break
+    return missing
+
+
 def resolve(report):
     import apt
     import apt_pkg
@@ -267,19 +285,18 @@ def resolve(report):
     for name in ("pkgcache", "srcpkgcache"):
         config.set("Dir::Cache::" + name, "")
     with apt.Cache(memonly=True) as cache:
-        pockets = sorted({f.archive for f in cache._cache.file_list
-                          if f.origin == "Ubuntu" and f.architecture == "amd64"
-                          and f.archive in POCKETS and f.component == "main"})
-        report["metadata"]["pockets"] = pockets
         packages, healthy = inventory(cache, apt_pkg)
+        missing = missing_indexes(cache, packages)
+        report["metadata"]["pockets"] = sorted(p for p in POCKETS if ("amd64", p) not in missing)
+        report["metadata"]["missing_indexes"] = [f"{arch}/{p}" for arch, p in sorted(missing)]
         report["database"] = dict(healthy=healthy, installed_count=len(packages),
                                   broken_count=cache.broken_count)
         report["held"] = [p for p in packages.values() if p["held"]]
-        if set(pockets) != POCKETS:
+        if missing:
             report["gaps"].append("missing_indexes")
         if not healthy:
             report["gaps"].append("unhealthy_database")
-        if not healthy or set(pockets) != POCKETS:
+        if not healthy or missing:
             return
         output = simulate()
         report["resolver"]["succeeded"] = True

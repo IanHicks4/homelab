@@ -735,9 +735,8 @@ separate. There is no apply option, selected-package mode or remote target.
 
 ### Offline validation
 
-From the repository root with the pinned environment active, use the
-synthetic suite and static checks. No package cache or live resolver is
-needed.
+From the repository root with the pinned environment active, run the
+mocked planner suite and static checks without invoking APT.
 
 ```bash
 python -B tests/ansible/test_linux_maintenance.py
@@ -746,6 +745,34 @@ yamllint roles/linux_maintenance playbooks/15-plan-linux-maintenance.yml
 ansible-lint --offline roles/linux_maintenance playbooks/15-plan-linux-maintenance.yml
 ansible-playbook -i inventories/lab/hosts.yml playbooks/15-plan-linux-maintenance.yml --limit localhost --syntax-check
 ```
+
+### Native offline integration
+
+From the repository root, run the [integration suite](../tests/ansible/test_apt_integration.py)
+as an unprivileged user. The suite targets Ubuntu 24.04 and was exercised
+with APT 2.8.4. Missing system Python, Python APT bindings, `apt-get` or
+the local file method produces a skip. A skip provides no resolver evidence.
+
+```bash
+.venv/bin/python -IB tests/ansible/test_apt_integration.py -v
+```
+
+Each case uses a new system-Python process and private temporary directory.
+The worker sets `APT_CONFIG` before libapt initialization, verifies resolved
+paths and checks the source list. It generates dpkg status, automatic marks,
+Release and Packages records directly. No update command, package archive
+or installation is needed. The only acquisition method is local file access.
+The dpkg executable path is deliberately absent. The suite restricts the
+command to bounded simulations, checks for workspace changes and verifies
+cleanup. Never run a fixture command against the host.
+
+The planner reads native package state and validates real C-locale output.
+One test replays an earlier simulation against a different synthetic
+candidate. Activity, freshness, reboot and space observations are simulated.
+Test-only path checks replace the operational configuration check. The
+operational playbook, account checks and publisher do not run. Synthetic
+`trusted=yes` file sources exercise origin comparisons without demonstrating
+Ubuntu signature trust. A fixed synthetic identifier drives phasing.
 
 ### Future authorized local preview
 
@@ -790,10 +817,16 @@ alone cannot establish readiness. No outcome authorizes installation.
 - The [helper](roles/linux_maintenance/files/plan_packages.py) reads system
   Python APT bindings with both binary caches disabled. It checks dpkg
   states, broken dependencies and local Ubuntu main indexes for release,
-  updates and security. Missing prerequisites never trigger repair.
+  updates and security. Each pocket must supply actual package versions for
+  amd64 and each installed foreign architecture. Empty indexes can otherwise
+  conceal upgrades. `metadata.missing_indexes` lists missing architecture and
+  pocket pairs. Nonempty indexes can still be incomplete. Missing prerequisites
+  never trigger repair.
 - A fixed 90-second C-locale `apt-get --simulate --no-remove upgrade`
   uses existing indexes with new dependencies, automatic removal, hold
-  overrides and broken-package recovery disabled. APT's separate
+  overrides and broken-package recovery disabled. `Dir::Log::Planner=`
+  disables the EIPP log that simulation can write to a writable log directory.
+  APT's separate
   `APT::Get::HideAutoRemove=true` suppresses the unused-package advisory.
   Any surviving notice fails closed as unexpected output. The planner rejects
   conflicting options, apt-get binary overrides, alternate state paths
@@ -803,7 +836,10 @@ alone cannot establish readiness. No outcome authorizes installation.
 - C-locale package lists, summary, unpack and matching configure records
   must agree. Standalone configuration, unknown output, stderr diagnostics
   and version or architecture conflicts prevent review. Text formats can
-  change. The reported resolver version comes from system libapt.
+  change. APT 2.8.4 can append transient dependency annotations during
+  simultaneous upgrades of the same package on two architectures. The
+  parser treats these as insufficient evidence. The reported resolver
+  version comes from system libapt.
 - Only upgrades of installed packages to a single trusted Ubuntu origin
   in noble, noble-updates or noble-security qualify. Multiple sources
   (even overlapping pockets), ESM, third parties, held changes, new installs,
