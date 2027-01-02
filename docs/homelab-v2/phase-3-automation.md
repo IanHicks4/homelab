@@ -117,7 +117,9 @@ The owner retains the original SSH bootstrap backup, pre-hardening privilege bac
 
 ### Deferred engineering improvements
 
-Consider detecting APT and dpkg activity before and after collection, flagging potentially inconsistent reports and recommending reassessment. Future maintenance automation must also account for competing package operations. Consider sanitized publication error categories because `no_log` hid the unsafe parent mode. Preserve report confidentiality and publisher safeguards.
+[PR #144](https://github.com/IanHicks4/homelab/pull/144) completed repository engineering for [Linux assessment reliability and publication diagnostics](../../ansible/README.md). Package activity, changes or missing required observations now trigger partial results and reassessment advice. Publication failures have sanitized categories. VM 170 formal commissioning remains pending.
+
+Milestone 5F.1C transaction planning remains the next patch-management engineering objective. Account for competing package operations and dependencies that conservative upgrades can defer, including new kernel packages. The [P360 maintenance](p360-network-incident-2027-01-01.md) illustrates why plans should preserve installation marks, verify fallback and final boot selections, and check actual services from a client after reboot. Immediate compatibility and long-term reliability require separate evidence.
 
 Defer reusable SSH and firewall roles until additional onboarding demonstrates a reuse requirement. See the [roadmap](migration-roadmap.md#working-priorities) for proposed maintenance ownership.
 

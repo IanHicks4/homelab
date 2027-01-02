@@ -9,7 +9,7 @@
 | Verizon CR1000B | Household gateway, DHCP, Wi-Fi | Gigabit Fios Ethernet WAN; existing unmanaged switch; observed wired server links negotiate gigabit. Coax inactive in router status. |
 | Raspberry Pi 4 (4 GB) | DNS and remote network connectivity | Bullseye-era installation, ARM64 kernel with ARM32 userspace; Pi-hole in Docker, host Unbound, Tailscale. Legacy packages are retirement candidates. Spare boot media available. |
 | Dell OptiPlex 7060 | Production Docker and bulk storage | Ubuntu 24.04 LTS; i5-8500T, 16 GB RAM, 256 GB NVMe, external 8 TB HDD. Short sample shows adequate but lower memory headroom than P360. |
-| Lenovo P360 Tiny | Proxmox and secondary DNS | i5-12600T, 32 GB DDR5, 512 GB NVMe, NVIDIA T400, integrated Intel graphics. LVM-thin storage, ample current compute headroom. |
+| Lenovo P360 Tiny | Proxmox and secondary DNS | i5-12600T, 32 GB DDR5, 512 GB NVMe, NVIDIA T400, integrated Intel graphics. LVM-thin storage, ample current compute headroom. [January 1 network recovery and kernel maintenance](p360-network-incident-2027-01-01.md). |
 | Desktop | Existing SMB backup target | Shared filesystem with other desktop data; independent host but same household. |
 
 PDU present, no UPS reported. Link speed is not measured end-to-end throughput. Switch model, precise port topology and long-term utilization remain unverified.
@@ -37,7 +37,7 @@ The P360 inventory showed one running secondary DNS LXC and stopped guest worklo
 | Bulk drive mostly contains rebuildable entertainment content | Critical photo data still needs independent protection. |
 | Local application backup directory accounts for much of root filesystem usage | Inventory retention and staging before cleanup. |
 | Desktop SMB backups exist for many applications | Freshness, completeness, consistency, destination validation and restoration need evidence. |
-| Both Pi-hole configurations, the Proxmox host configuration and guests 130 and 200 have independently stored backup archives | The scoped weekly guest job is enabled. First unattended execution, notification delivery and functional recovery remain unverified. [Phase 1.7 production evidence](backup-production-validation.md#phase-17-infrastructure-protection) |
+| Both Pi-hole configurations, the Proxmox host configuration and guests 130 and 200 have independently stored backup archives | The scoped weekly guest job is enabled. The owner reported two failed runs due to offline storage. Successful unattended backup, notification delivery and functional recovery remain unverified. [Phase 1.7 production evidence](backup-production-validation.md#phase-17-infrastructure-protection) |
 
 Owner reports critical/noncritical stale-backup alert thresholds of three/seven days and infrequent alerts. This is not proof of successful restores. No independent cloud photo copy was reported. Exact private capacity and security evidence belongs in operator-controlled records.
 

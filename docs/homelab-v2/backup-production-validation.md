@@ -400,7 +400,7 @@ Proxmox storage `desktop-proxmox` uses the dedicated Windows SMB share `ProxmoxB
 
 Both native `vzdump` snapshot backups succeeded and both guests remained running. The VM guest agent froze and thawed the filesystem. The LXC temporary snapshot was created and removed. The thin pool showed 44.43% data and 1.98% metadata utilization with 16 GiB of volume-group free space. Proxmox warned about overcommitment and disabled automatic extension. Storage reconfiguration remains outside the approval.
 
-The owner enabled `homelab-weekly` and confirmed that `pvescheduler` was active. The first expected unattended run was December 20, 2026 at noon EST. Unattended execution, native notification delivery and sustained backup reliability remain unverified. Desktop availability limits the schedule. [Recurring policy](recovery-objectives.md#infrastructure-backup-policy) · [Proxmox runbook](../../runbooks/proxmox-backup-recovery.md)
+The owner enabled `homelab-weekly` and confirmed that `pvescheduler` was active. The weekly job covers VM 130 and CT 200 on Sundays at noon Eastern using snapshot mode, Zstandard and `keep-last=4`. The owner reported that the December 20 and 27, 2026 runs both dispatched and failed because `desktop-proxmox` was offline. Why storage was unavailable remains unknown. [January 1 manual backups](p360-network-incident-2027-01-01.md#recovery-and-maintenance) succeeded. Successful unattended backup, native notification delivery and sustained backup reliability remain unverified. Desktop availability limits the schedule. [Recurring policy](recovery-objectives.md#infrastructure-backup-policy) · [Proxmox runbook](../../runbooks/proxmox-backup-recovery.md)
 
 ### Hypervisor configuration capture
 
