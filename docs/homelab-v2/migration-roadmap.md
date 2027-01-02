@@ -35,7 +35,14 @@ The owner approved the original priorities on December 30, 2026. The list reflec
 
 Development and lab validation remain on codex-lab. Under [ADR-026](architecture-decisions.md), operational automation on VM 170 remains owner-controlled and pending acceptance. Production target assessment and management require distinct approvals. Validate an owner-initiated assessment before considering separately approved scheduling. Maintenance requires explicit owner approval and manual initiation.
 
-**Proposed hybrid maintenance model.** Pending formal owner decisions, Ubuntu would retain automatic security maintenance where appropriate. Ansible would assess and report. General package work would require explicit owner approval with controlled reboots and post-maintenance checks. Decide separately for Proxmox, production Ubuntu hosts and containers. Review third-party repositories individually, including the newly added Tailscale repository. This proposal authorizes no automatic remediation. Track [assessment progress and deferred role work](phase-3-automation.md#deferred-engineering-improvements) alongside commissioning.
+**Hybrid maintenance model.** The owner approved the architecture on January 1, 2027. This approval grants no authorization for installation, scheduling, deployment or execution.
+
+- Retain Ubuntu automatic security maintenance where appropriate. Make separate maintenance decisions for Proxmox, production Ubuntu hosts and containers. Review each third-party repository individually, including the Tailscale repository.
+- Use Ansible for assessment and reporting. Support both conservative bulk upgrades and individual package selection. Implement conservative transactions first.
+- Tailor recovery preparation to the risk of each change. Ansible manages reboots only after explicit owner approval and then verifies host and service recovery.
+- Start with native Ansible playbooks. Defer any additional interface until operational experience informs that decision.
+
+Track [assessment progress and deferred role work](phase-3-automation.md#deferred-engineering-improvements) alongside commissioning.
 
 ## Deferred AI operating governance review
 
