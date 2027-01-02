@@ -70,8 +70,10 @@ class Plans(unittest.TestCase):
                                      origins=[self.origin]),
                        _pkg=Obj(inst_state=0, selected_state=1, current_state=6))
         self.cache = Cache([self.pkg])
-        self.cache._cache = Obj(packages=[], file_list=[Obj(origin="Ubuntu", architecture="amd64",
-                                               component="main", archive=p) for p in planner.POCKETS])
+        self.sources = [(Obj(origin="Ubuntu", architecture=arch, component="main", archive=p), 0)
+                        for arch in ("amd64", "i386") for p in sorted(planner.POCKETS)]
+        anchor = Obj(inst_state=0, current_state=0, version_list=[Obj(file_list=self.sources)])
+        self.cache._cache = Obj(packages=[anchor])
         self.config = Mock()
         self.config.find_dir.return_value = "/var/lib/apt/lists/"
         self.config.find_file.side_effect = lambda key: (
@@ -107,6 +109,7 @@ class Plans(unittest.TestCase):
         self.assertEqual(args[0][:3], ("/usr/bin/apt-get", "--simulate", "--no-remove"))
         self.assertEqual(args[0][-1], "upgrade")
         self.assertNotIn("update", args[0])
+        self.assertIn("Dir::Log::Planner=", args[0])
         self.assertFalse(kwargs.get("shell"))
         self.assertEqual(kwargs["env"]["LC_ALL"], "C")
         self.assertGreater(kwargs["timeout"], 0)
@@ -213,7 +216,7 @@ class Plans(unittest.TestCase):
         for fresh in (False, None):
             self.ready.side_effect = lambda: (dict(fresh=fresh), False, {})
             self.assertEqual(planner.plan()["outcome"], "INSUFFICIENT_EVIDENCE")
-        self.cache._cache.file_list.pop()
+        self.sources.pop()
         self.assertIn("missing_indexes", planner.plan()["gaps"])
 
     def test_unhealthy(self):
